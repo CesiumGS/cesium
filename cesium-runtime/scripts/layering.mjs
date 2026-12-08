@@ -21,6 +21,7 @@
 //            tiles           the 3D Tiles decoder, over the decoded tile
 //            source          the source framework and its readers, over the decoded tile
 //            tiler           the client tiler (CS-1796), over the decoded tile's budget
+//            text            text shaping and glyph outlines (CS-1326): harfrust, and no crate here
 //   layer 3  styling         the runtime: plans and evaluates over the tree
 //   layer 4  wasm            the WebAssembly module over the runtime
 //            c               the C interface over the runtime, for native hosts
@@ -56,6 +57,7 @@ export const LAYERS = Object.freeze({
   tiles: 2,
   source: 2,
   tiler: 2,
+  text: 2,
   styling: 3,
   wasm: 4,
   c: 4,
@@ -91,6 +93,8 @@ export const ALLOWED = Object.freeze({
   // The client tiler charges the job's budget and refuses as the decoded
   // tile does, and takes its arctangents from the math crate.
   tiler: ["math", "decoded-tile"],
+  // The text jobs stand apart: harfrust, and no crate of this workspace.
+  text: [],
   styling: [
     "math",
     "style-tree",
@@ -100,6 +104,7 @@ export const ALLOWED = Object.freeze({
     "front-mvt",
     "shader",
     "tiles",
+    "text",
   ],
   wasm: [
     "math",

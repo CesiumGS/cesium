@@ -3,8 +3,9 @@
 # reads this file and installs exactly this release, with the WebAssembly
 # target, on a development machine and in CI. Nothing else is fetched: the
 # third-party crates are naga (the shader module), pxfm (the math crate's
-# elementary functions) and miniz_oxide with adler2 (the source readers'
-# DEFLATE), each pinned in Cargo.lock.
+# elementary functions), miniz_oxide with adler2 (the source readers'
+# DEFLATE) and harfrust (the text crate's shaper, CS-1326), each pinned in
+# Cargo.lock.
 [toolchain]
 channel = "1.100.0"
 profile = "minimal"

@@ -35,7 +35,21 @@ export type JobType =
   | typeof SOURCE_TILE_JOB
   | typeof SOURCE_DECODE_JOB
   | typeof TILESET_DECODE_JOB
-  | typeof TIME_EVALUATE_JOB;
+  | typeof TIME_EVALUATE_JOB
+  | typeof SHAPE_LABELS_JOB
+  | typeof GLYPH_TABLE_JOB;
+
+/**
+ * Text shaping, label candidates and line windows. Provisional, as is the
+ * glyph table's name: CS-1328 (the collision stage's specification and data
+ * layouts) and the stage catalog, build item 1 in
+ * docs/design/styling-pipeline.md (section 12), reshape both as the styling
+ * pipeline's stages.
+ */
+export declare const SHAPE_LABELS_JOB: "cesium-runtime:shape-labels";
+
+/** A font's outlines as a glyph table. Provisional (see `SHAPE_LABELS_JOB`). */
+export declare const GLYPH_TABLE_JOB: "cesium-runtime:glyph-table";
 
 /**
  * This module's URL with the WebAssembly module's pinned in it, and the job
@@ -66,6 +80,91 @@ export interface TileKey {
   readonly level: number;
   readonly x: number;
   readonly y: number;
+}
+
+/**
+ * What `cesium-runtime:shape-labels` takes: one row per label unless said.
+ * Every column but `font` is transferred in.
+ */
+export interface ShapeLabelsPayload {
+  /** The font file's bytes (TrueType or OpenType); copied, never transferred, so one font serves many jobs. */
+  readonly font: Uint8Array;
+  /** All the labels' text, UTF-8, back to back. */
+  readonly text: Uint8Array;
+  /** `n + 1` byte offsets into `text`. */
+  readonly textOffsets: Uint32Array;
+  /** Three per label: x, y and z, passed through. */
+  readonly anchors: Float64Array;
+  /** Each label's feature key, passed through. */
+  readonly featureKeys: Uint32Array;
+  /** Each label's size, in pixels. */
+  readonly sizes: Float32Array;
+  /** The largest size, in pixels, each label may show at. */
+  readonly maxSizes: Float32Array;
+  /** Each label's placement: 0 point (eight candidates), 1 centered, 2 along a line. */
+  readonly placements: Uint32Array;
+  /** `n + 1` offsets, in vertices, into `line`. */
+  readonly lineOffsets: Uint32Array;
+  /** Two per vertex: x and y, in the line's units. */
+  readonly line: Float64Array;
+  /** Each line label's anchor, as a distance along its line, in the line's units. */
+  readonly anchorDistances: Float64Array;
+  /** The line's units in one pixel at the tile's level. Half of it is the window's tolerance. */
+  readonly unitsPerPixel: number;
+  /** The space, in em, between a point label and its anchor. */
+  readonly padding: number;
+}
+
+/**
+ * What it answers: columns over one transferred buffer. Lengths in em are at
+ * size 1, so a viewer multiplies by a label's size in pixels.
+ */
+export interface ShapeLabelsResult {
+  /** `n + 1`: label `i`'s glyphs are rows `glyphOffsets[i]` to `glyphOffsets[i + 1]`. */
+  readonly glyphOffsets: Uint32Array;
+  /** Per glyph: its row in the glyph table. */
+  readonly glyphId: Uint32Array;
+  /** Two per glyph: its x and y from the run's origin (the left end of the baseline), in em. */
+  readonly glyphOffset: Float32Array;
+  /** Per glyph: its advance, in em. */
+  readonly glyphAdvance: Float32Array;
+  /** Three per label: the run's width, then the line's ascent and descent, in em. */
+  readonly extent: Float32Array;
+  /** Per label: how many of its eight candidate slots are used. */
+  readonly candidateCount: Uint32Array;
+  /** Eight pairs per label: where the run's origin goes relative to the anchor, in em, most preferred first. */
+  readonly candidates: Float32Array;
+  /** Per label: bit 0 has a window, 1 the window is coarse, 2 no glyphs, 3 the line is shorter than the label, 4 the line has no length. */
+  readonly flags: Uint32Array;
+  /** Per label: how many of its sixteen window vertices are used. */
+  readonly windowCount: Uint32Array;
+  /** Sixteen pairs per label: the window's vertices relative to the anchor on the line, in the line's units. The unused slots repeat the last one. */
+  readonly window: Float32Array;
+  /** Per label: the distance along the window to the anchor's nearest point on it. */
+  readonly windowAnchorDistance: Float32Array;
+  /** Per label: how far the window may stray from the line. */
+  readonly windowError: Float32Array;
+  /** The input's anchors, keys, sizes and anchor distances, passed through. */
+  readonly anchors: Float64Array;
+  readonly featureKeys: Uint32Array;
+  readonly sizes: Float32Array;
+  readonly anchorDistances: Float64Array;
+  /** The package version that ran it. */
+  readonly version: string;
+}
+
+/** What `cesium-runtime:glyph-table` answers: a font's outlines, one row per glyph. */
+export interface GlyphTableResult {
+  /** `glyphs + 1`: glyph `g`'s curves are rows `curveOffsets[g]` to `curveOffsets[g + 1]` of `curves`. */
+  readonly curveOffsets: Uint32Array;
+  /** Six per curve: the x and y of a quadratic's start, control and end points, in em, y up. */
+  readonly curves: Float32Array;
+  /** Per glyph: its advance, in em, as the font states it. */
+  readonly advances: Float32Array;
+  /** Four per glyph: x min, y min, x max, y max of its control points; zeros for an empty glyph. */
+  readonly bounds: Float32Array;
+  /** The package version that ran it. */
+  readonly version: string;
 }
 
 /**
@@ -204,13 +303,24 @@ export interface TimeValues {
 /**
  * Runs one job of the type this instance was loaded for (`jobTypesUrl`) on
  * a worker; buffers in the answer are transferred back. Its request for the
- * WebAssembly module goes through `context.fetch`, which the host provides.
+ * WebAssembly module goes through `context.fetch`, which the host provides,
+ * and its compile through `context.wasmModule` when the host shares one.
  */
 export default function run(
   payload: Readonly<Record<string, unknown>>,
   context?: {
     readonly signal?: AbortSignal;
     readonly fetch?: (url: string) => Promise<Response>;
+    /**
+     * The module compiled once for the host's whole pool (CS-2004): given
+     * the module's URL and the function that fetches and compiles it, the
+     * host's one compiled module. Without it, each job type on each worker
+     * compiles its own.
+     */
+    readonly wasmModule?: (
+      url: string,
+      compile: () => Promise<WebAssembly.Module>,
+    ) => Promise<WebAssembly.Module>;
   },
 ): Promise<{
   result:
@@ -219,6 +329,8 @@ export default function run(
     | SourceTileNeeds
     | SourceDecoded
     | TilesetDecoded
-    | TimeValues;
+    | TimeValues
+    | ShapeLabelsResult
+    | GlyphTableResult;
   transfer: ArrayBuffer[];
 }>;

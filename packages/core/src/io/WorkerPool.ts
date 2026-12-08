@@ -33,6 +33,7 @@ import {
   decoderTypeRefusal,
   type DecoderLoadMessage,
 } from "./workerDecoders.ts";
+import { WasmModuleServer, isWorkerWasmMessage } from "./workerWasm.ts";
 import {
   WorkerHangError,
   WorkerWatchdog,
@@ -65,6 +66,12 @@ export class WorkerPool {
   private readonly servers: WorkerFetchServer[] = [];
   /** Each worker's data reads, made on the page (`workerData.ts`). */
   private readonly dataServers: WorkerDataServer[] = [];
+  /**
+   * The WebAssembly modules compiled once for all this pool's workers
+   * (`DecoderContext.wasmModule`, CS-2004): the pool's, so two engines
+   * never share one.
+   */
+  private readonly wasmModules = new WasmModuleServer();
   /** Decoders loaded into every worker, in the order registered (`loadDecoder`). */
   private readonly decoders: DecoderLoadMessage[] = [];
   /**
@@ -356,6 +363,7 @@ export class WorkerPool {
     this.workers.length = 0;
     this.servers.length = 0;
     this.dataServers.length = 0;
+    this.wasmModules.clear();
   }
 
   /**
@@ -371,6 +379,7 @@ export class WorkerPool {
     this.servers[index]?.closeAll();
     this.dataServers[index]?.closeAll();
     this.workers[index] = undefined;
+    this.wasmModules.workerLost(index);
     this.watchdog.forget(index);
     this.jobs.workerLost(index, error);
   }
@@ -379,6 +388,7 @@ export class WorkerPool {
     let worker = this.workers[index];
     if (!worker) {
       worker = this.start(index);
+      const started = worker;
       const server = new WorkerFetchServer(
         worker,
         undefined,
@@ -426,6 +436,12 @@ export class WorkerPool {
         }
         if (isWorkerDataMessage(event.data)) {
           data.serve(event.data);
+          return;
+        }
+        if (isWorkerWasmMessage(event.data)) {
+          this.wasmModules.serve(index, event.data, (reply) =>
+            started.postMessage(reply),
+          );
           return;
         }
         server.close(event.data.id);

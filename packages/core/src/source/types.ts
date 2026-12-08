@@ -351,6 +351,17 @@ export interface DecoderContext {
     url: string,
     init?: { readonly accept?: string },
   ) => Promise<Response>;
+  /**
+   * The WebAssembly module at `url`, compiled once for all the pool's
+   * workers: the first job to ask compiles it with `compile` (which fetches
+   * through `fetch`), and every later ask, from any job type on any worker,
+   * gets that compiled module, so its code is compiled and held once
+   * (CS-2004). Absent where the pool has no page.
+   */
+  readonly wasmModule?: (
+    url: string,
+    compile: () => Promise<WebAssembly.Module>,
+  ) => Promise<WebAssembly.Module>;
 }
 
 /**

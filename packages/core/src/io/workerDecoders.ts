@@ -80,22 +80,26 @@ interface Loading {
 /**
  * The decoders loaded into one worker, and the jobs they run. `load`
  * imports a module; `fetchFor` makes a job's requests (the page's provider,
- * through workerFetch.ts; absent on a thread with no page).
+ * through workerFetch.ts; absent on a thread with no page); `wasmModule`
+ * gets a WebAssembly module compiled once for the pool (workerWasm.ts).
  */
 export class WorkerDecoders {
   private readonly loading = new Map<string, Loading>();
   private readonly load: (url: string) => Promise<unknown>;
   private readonly fetchFor:
     ((id: number, signal: AbortSignal) => DecoderContext["fetch"]) | undefined;
+  private readonly wasmModule: DecoderContext["wasmModule"];
 
   constructor(
     load: (url: string) => Promise<unknown> = (url) =>
       import(/* @vite-ignore */ url),
     fetchFor?: (id: number, signal: AbortSignal) => DecoderContext["fetch"],
+    wasmModule?: DecoderContext["wasmModule"],
   ) {
     // Plain fields, not parameter properties: Node's type stripping runs this file.
     this.load = load;
     this.fetchFor = fetchFor;
+    this.wasmModule = wasmModule;
   }
 
   /**
@@ -159,7 +163,11 @@ export class WorkerDecoders {
       const decode = await Promise.race([decoder, aborted]);
       const fetch = this.fetchFor?.(id, signal);
       const out = await Promise.race([
-        decode(payload, { signal, ...(fetch ? { fetch } : {}) }),
+        decode(payload, {
+          signal,
+          ...(fetch ? { fetch } : {}),
+          ...(this.wasmModule ? { wasmModule: this.wasmModule } : {}),
+        }),
         aborted,
       ]);
       reply({ id, ok: true, result: out.result }, [...(out.transfer ?? [])]);

@@ -47,10 +47,13 @@ const at = (wasm: string): StylingRuntimeModules => ({
 });
 
 /** A pool of `size` Node threads running the content worker's decoder host. */
-function threadPool(size: number): WorkerPool {
+function threadPool(
+  size: number,
+  options: { share?: boolean; fetches?: Int32Array } = {},
+): WorkerPool {
   return new WorkerPool(size, () => {
     const thread = new NodeWorker(THREAD, {
-      workerData: { wasm: WASM_DATA_URL },
+      workerData: { wasm: WASM_DATA_URL, ...options },
     });
     const adapter = {
       onmessage: null as ((event: { data: unknown }) => void) | null,
@@ -288,6 +291,44 @@ describe("the styling runtime's job types on the pool's workers", () => {
       ).searchParams.get("v"),
     ).toBe("3");
   });
+
+  // CS-2004: the pool compiles the module once for every job type on every
+  // worker (`DecoderContext.wasmModule`), rather than once per job type per
+  // worker. The threads count their fetches of the module in shared memory.
+  it("compiles the module once for the whole pool, across job types and workers", async () => {
+    const font = new Uint8Array(
+      readFileSync(
+        new URL(
+          "../cesium-runtime/wasm/fonts/NotoSans-Latin-Regular.ttf",
+          import.meta.url,
+        ),
+      ),
+    );
+    const runJobs = async (share: boolean) => {
+      const fetches = new Int32Array(new SharedArrayBuffer(4));
+      pool = threadPool(2, { share, fetches });
+      const runtime = new StylingRuntime(
+        pool,
+        at("https://runtime.test/real.wasm"),
+      );
+      const jobs = Array.from({ length: 4 }, () => [
+        runtime.scale(Float32Array.of(1, 2), 3).promise,
+        runtime.glyphTable(font).promise,
+      ]).flat();
+      const out = await Promise.all(jobs);
+      pool.destroy();
+      pool = undefined;
+      return { out, fetched: Atomics.load(fetches, 0) };
+    };
+    const shared = await runJobs(true);
+    expect(shared.fetched).toBe(1);
+    for (const result of shared.out) {
+      expect(result.version).toBe(STYLING_RUNTIME_VERSION);
+    }
+    // Without it, each job type on each worker fetches and compiles its own.
+    const apart = await runJobs(false);
+    expect(apart.fetched).toBeGreaterThan(1);
+  }, 30_000);
 });
 
 describe("2.0's pin of the runtime's package", () => {
@@ -320,5 +361,14 @@ describe("2.0's pin of the runtime's package", () => {
     const [major, minor, patch] =
       STYLING_RUNTIME_VERSION.split(".").map(Number);
     expect(packed).toBe((major! << 16) | (minor! << 8) | patch!);
+  });
+
+  // The module's size record (CS-2004), as the shader module's: bytes here,
+  // and `build.mjs --check` holds the brotli figure.
+  it("records the committed module's size in bytes", () => {
+    const bytes = readFileSync(WASM);
+    expect(
+      JSON.parse(read("../cesium-runtime/wasm/cesium_runtime.size.json")),
+    ).toMatchObject({ bytes: bytes.length });
   });
 });

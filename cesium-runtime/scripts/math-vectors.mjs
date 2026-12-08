@@ -36,11 +36,16 @@
 //   npm run runtime:math     (from the repository's root; the same as
 //                             node cesium-runtime/scripts/math-vectors.mjs)
 //
+// Both examples are built as the module is (build.mjs): with the same
+// wasm32 flags (simd128) and, like the module, with no wasm-opt
+// (CS-2004), so what is checked is what ships.
+//
 // A NaN matches any NaN: WebAssembly doesn't fix a NaN's bits.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { WASM_RUSTFLAGS } from "./wasmFlags.mjs";
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TARGET = "wasm32-unknown-unknown";
@@ -64,7 +69,14 @@ for (const [crate, example] of [
         "--example",
         example,
       ],
-      { cwd: workspace, stdio: ["ignore", "inherit", "inherit"] },
+      {
+        cwd: workspace,
+        stdio: ["ignore", "inherit", "inherit"],
+        env: {
+          ...process.env,
+          CARGO_ENCODED_RUSTFLAGS: WASM_RUSTFLAGS.join("\u001f"),
+        },
+      },
     );
   } catch {
     console.error(`math-vectors: cargo build of ${crate} failed`);
@@ -72,9 +84,13 @@ for (const [crate, example] of [
   }
 }
 
-const bytes = readFileSync(
-  join(workspace, "target", TARGET, "release", "examples", "math_wasm.wasm"),
-);
+/** An example's module, as cargo links it. */
+const example = (name) =>
+  readFileSync(
+    join(workspace, "target", TARGET, "release", "examples", `${name}.wasm`),
+  );
+
+const bytes = example("math_wasm");
 const { instance } = await WebAssembly.instantiate(bytes);
 const {
   math_eval: evaluate,
@@ -228,11 +244,7 @@ if (seededOurs.length !== seededTheirs.length) {
 // The frames crate's time record: the leap-second table, then each
 // function's inputs and outputs.
 const frames = (
-  await WebAssembly.instantiate(
-    readFileSync(
-      join(workspace, "target", TARGET, "release", "examples", "frames_wasm.wasm"),
-    ),
-  )
+  await WebAssembly.instantiate(await example("frames_wasm"))
 ).instance.exports;
 const timeNames = namesIn("record.rs", frames.time_count(), "frames");
 const time = readFileSync(

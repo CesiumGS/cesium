@@ -1,6 +1,7 @@
 // Builds the runtime's WebAssembly package (CS-1324): the `cesium-runtime-wasm`
 // crate for `wasm32-unknown-unknown` with the pinned toolchain
-// (rust-toolchain.toml), copied to wasm/cesium_runtime.wasm.
+// (rust-toolchain.toml) and written to wasm/cesium_runtime.wasm as cargo
+// links it: no wasm-opt (CS-2004, the owner's answer of 2026-12-07).
 //
 //   node cesium-runtime/scripts/build.mjs           # build and write
 //   node cesium-runtime/scripts/build.mjs --check   # build, and fail unless the committed module matches
@@ -12,13 +13,18 @@
 // (`--remap-path-prefix`). It builds only the runtime's own crates: the shader
 // module's naga is no part of it.
 //
+// Its size, in bytes and brotli at quality 11, goes in
+// wasm/cesium_runtime.size.json, as the shader module's does.
+//
 // It also checks that wasm/package.json's version is the workspace's
 // (Cargo.toml), and that the module exports what the job types call.
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, readFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sizes } from "./build-shader.mjs";
+import { WASM_RUSTFLAGS } from "./wasmFlags.mjs";
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const check = process.argv.includes("--check");
@@ -32,6 +38,8 @@ const BUILT = join(
   "cesium_runtime_wasm.wasm",
 );
 const SHIPPED = join(workspace, "wasm", "cesium_runtime.wasm");
+/** Its size record, as the shader module's: bytes, and brotli at quality 11. */
+const SIZES = join(workspace, "wasm", "cesium_runtime.size.json");
 
 /** What the job types (wasm/cesium_runtime_jobs.js) call. */
 export const EXPORTS = [
@@ -40,6 +48,7 @@ export const EXPORTS = [
   "cesium_runtime_alloc",
   "cesium_runtime_free",
   "cesium_runtime_scale_f32",
+  "cesium_runtime_job",
   "cesium_runtime_source_open",
   "cesium_runtime_source_feed",
   "cesium_runtime_source_tile",
@@ -85,6 +94,7 @@ const cargoHome = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
 const rustflags = [
   `--remap-path-prefix=${workspace}=cesium-runtime`,
   `--remap-path-prefix=${cargoHome}=cargo`,
+  ...WASM_RUSTFLAGS,
 ].join("\u001f");
 
 try {
@@ -123,23 +133,35 @@ if (missing.length > 0) {
   fail(`the module doesn't export ${missing.join(", ")}`);
 }
 
+const record = `${JSON.stringify(sizes(built), null, 2)}\n`;
+
 if (check) {
   let shipped;
+  let recorded;
   try {
     shipped = readFileSync(SHIPPED);
+    recorded = readFileSync(SIZES, "utf8");
   } catch {
-    fail("wasm/cesium_runtime.wasm is missing; run `node scripts/build.mjs` in cesium-runtime/");
+    fail(
+      "wasm/cesium_runtime.wasm or its size record is missing; run `node scripts/build.mjs` in cesium-runtime/",
+    );
   }
   if (!shipped.equals(built)) {
     fail(
       `wasm/cesium_runtime.wasm (${shipped.length} bytes) isn't what the sources build to (${built.length} bytes); run \`node scripts/build.mjs\` in cesium-runtime/ and commit it`,
     );
   }
+  if (recorded !== record) {
+    fail(
+      "wasm/cesium_runtime.size.json isn't the module's size; run `node scripts/build.mjs` in cesium-runtime/ and commit it",
+    );
+  }
   console.log(
     `cesium-runtime: wasm/cesium_runtime.wasm matches the sources (version ${version}, ${built.length} bytes)`,
   );
 } else {
-  copyFileSync(BUILT, SHIPPED);
+  writeFileSync(SHIPPED, built);
+  writeFileSync(SIZES, record);
   // A data file, not a program: the linker marks its output executable.
   chmodSync(SHIPPED, 0o644);
   console.log(

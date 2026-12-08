@@ -9,12 +9,14 @@
 //   data:…                               its own bytes
 //   https://runtime.test/missing.wasm    404
 //   https://runtime.test/flaky.wasm      503 once, then the real module
-//   https://runtime.test/real.wasm       the real module
+//   https://runtime.test/real.wasm       the real module (counted in
+//                                        `workerData.fetches`, if given)
 // `workerData.wasm` is the real module, as a data: URL. Each answer is
 // counted, and `{ type: "test:requests" }` reports the URLs asked, so a test
 // can tell which module a job asked for.
 import { parentPort, workerData } from "node:worker_threads";
 import { WorkerDecoders } from "../../../packages/core/src/io/workerDecoders.ts";
+import { WorkerWasmModules } from "../../../packages/core/src/io/workerWasm.ts";
 
 const hostFetch = globalThis.fetch;
 globalThis.fetch = () => {
@@ -37,15 +39,28 @@ const fetchFor = () => async (url) => {
       : hostFetch(workerData.wasm);
   }
   if (url === "https://runtime.test/real.wasm") {
+    // Counted across threads when the test passes a counter.
+    if (workerData.fetches) {
+      Atomics.add(workerData.fetches, 0, 1);
+    }
     return hostFetch(workerData.wasm);
   }
   throw new Error("the host refuses this request");
 };
 
-const decoders = new WorkerDecoders(undefined, fetchFor);
+// With `workerData.share`, the pool compiles a module once for all its
+// threads (`DecoderContext.wasmModule`, CS-2004), as worker.ts does.
+const shared = workerData.share
+  ? new WorkerWasmModules((message) => parentPort.postMessage(message))
+  : undefined;
+const decoders = new WorkerDecoders(
+  undefined,
+  fetchFor,
+  shared ? (url, compile) => shared.get(url, compile) : undefined,
+);
 const controllers = new Map();
 parentPort.on("message", (data) => {
-  if (decoders.handleLoad(data)) {
+  if (shared?.settle(data) || decoders.handleLoad(data)) {
     return;
   }
   if (data.type === "test:requests") {

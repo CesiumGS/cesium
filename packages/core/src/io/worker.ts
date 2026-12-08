@@ -10,6 +10,7 @@ import { DECODER_DATA, useBundledFetch } from "./decoderWasm.ts";
 import { useDecoderSource } from "./decoders.ts";
 import { failedReply, requireOk } from "./fetchFailure.ts";
 import { BUILT_IN_JOB_TYPES, WorkerDecoders } from "./workerDecoders.ts";
+import { WorkerWasmModules } from "./workerWasm.ts";
 import decodeGltf from "../gltf/gltfDecoder.ts";
 import { GLTF_DECODER_MODULE } from "../gltf/modules.ts";
 import { answerWatchdog } from "./workerWatchdog.ts";
@@ -82,6 +83,11 @@ useBundledFetch((url) => workerFetch(url, { kind: "engine" }));
  * engine's own kinds' decoders (the `gltf` kind's, CS-556) are bundled
  * here, under reserved URLs that are never fetched.
  */
+/** The WebAssembly modules this worker shares with the pool's others (CS-2004). */
+const wasmModules = new WorkerWasmModules((message) =>
+  self.postMessage(message),
+);
+
 const decoders = new WorkerDecoders(
   (url) =>
     url === GLTF_DECODER_MODULE
@@ -94,6 +100,7 @@ const decoders = new WorkerDecoders(
       signal,
       ...(init?.accept ? { accept: init.accept } : {}),
     }),
+  (url, compile) => wasmModules.get(url, compile),
 );
 
 /** What a star field's reply hands over rather than copies. */
@@ -149,6 +156,7 @@ self.onmessage = async (
     answerWatchdog(event.data, (pong) => self.postMessage(pong)) ||
     settleWorkerFetch(event.data) ||
     settleWorkerData(event.data) ||
+    wasmModules.settle(event.data) ||
     decoders.handleLoad(event.data)
   ) {
     return;

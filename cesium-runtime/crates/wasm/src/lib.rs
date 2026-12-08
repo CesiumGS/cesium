@@ -3,9 +3,10 @@
 //! Its job types: the trivial `scale` job; the source framework's open,
 //! feed, tile and decode (CS-1795, `source.rs`), whose results are decoded
 //! tiles a viewer reads in place; the 3D Tiles decoder's tileset decode
-//! (CS-1437, `tileset.rs`), whose result is a tile table; and the time
-//! side channel's evaluate (CS-1804, `time.rs`), whose result is the
-//! evaluated columns.
+//! (CS-1437, `tileset.rs`), whose result is a tile table; the time side
+//! channel's evaluate (CS-1804, `time.rs`), whose result is the evaluated
+//! columns; and the text jobs (CS-1326), glyph tables and label shaping, as
+//! packet jobs (`cesium_runtime_job`).
 //!
 //! A plain C interface, with no bindings generator: a caller reserves
 //! memory in the module (`cesium_runtime_alloc`), copies a column in, runs a
@@ -45,6 +46,12 @@ const ALIGN: usize = 8;
 pub const STATUS_OK: u32 = 0;
 /// A job's status: its column's pointer was null, or wasn't aligned for its type.
 pub const STATUS_BAD_POINTER: u32 = 1;
+// `STATUS_REFUSED` (2), from `source.rs`, is also a packet job's status: the
+// job refused its input, and the result block holds the reason as UTF-8 text.
+/// A packet job's status: no job has that number.
+pub const STATUS_UNKNOWN_JOB: u32 = 3;
+/// A packet job's status: there was no memory for the result.
+pub const STATUS_NO_MEMORY: u32 = 4;
 
 /// A decimal part of a version string (`"12"` is 12), or `None` when it has
 /// no digits, any other character, or a value of 256 or more: the packed
@@ -153,6 +160,65 @@ pub unsafe extern "C" fn cesium_runtime_scale_f32(ptr: *mut f32, count: usize, f
     STATUS_OK
 }
 
+/// Runs a packet job (`cesium_styling::text_jobs`: glyph tables and label
+/// shaping): `input_len` bytes at `input` hold the job's packet
+/// (`cesium_styling::packet`), and the result's packet is written to a new
+/// block from `cesium_runtime_alloc`, its address at `*out_ptr` and its
+/// length at `*out_len`. The caller frees it with `cesium_runtime_free`.
+///
+/// On `STATUS_REFUSED` the block holds the reason as UTF-8 text instead, and
+/// on any other status no block was made and the outputs are zero.
+///
+/// # Safety
+///
+/// `input` points to `input_len` bytes inside one block from
+/// `cesium_runtime_alloc`, as for `cesium_runtime_scale_f32`; `out_ptr` and
+/// `out_len` point to room for a pointer and a `usize`. Null and misaligned
+/// pointers are refused, a length that runs past the block is undefined
+/// behavior.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cesium_runtime_job(
+    job: u32,
+    input: *const u8,
+    input_len: usize,
+    out_ptr: *mut *mut u8,
+    out_len: *mut usize,
+) -> u32 {
+    if out_ptr.is_null() || !out_ptr.is_aligned() || out_len.is_null() || !out_len.is_aligned() {
+        return STATUS_BAD_POINTER;
+    }
+    // SAFETY: both are non-null and aligned, and the caller owns the room.
+    unsafe {
+        out_ptr.write(std::ptr::null_mut());
+        out_len.write(0);
+    }
+    if input.is_null() {
+        return STATUS_BAD_POINTER;
+    }
+    // SAFETY: the caller's contract above; null is refused.
+    let bytes = unsafe { std::slice::from_raw_parts(input, input_len) };
+    let (status, result) = match cesium_styling::text_jobs::run_job(job, bytes) {
+        Ok(packet) => (STATUS_OK, packet),
+        Err(cesium_styling::text_jobs::JobError::UnknownJob) => {
+            return STATUS_UNKNOWN_JOB;
+        }
+        Err(cesium_styling::text_jobs::JobError::Refused(reason)) => {
+            (STATUS_REFUSED, reason.into_bytes())
+        }
+    };
+    let block = cesium_runtime_alloc(result.len());
+    if block.is_null() {
+        return STATUS_NO_MEMORY;
+    }
+    // SAFETY: the block holds `result.len()` bytes, and out_ptr and out_len are valid.
+    unsafe {
+        std::ptr::copy_nonoverlapping(result.as_ptr(), block, result.len());
+        out_ptr.write(block);
+        out_len.write(result.len());
+    }
+    status
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,6 +286,58 @@ mod tests {
             );
             cesium_runtime_free(block, 16);
             cesium_runtime_free(std::ptr::null_mut(), 16);
+        }
+    }
+
+    #[test]
+    fn runs_a_packet_job_and_frees_its_block() {
+        use cesium_styling::packet::{Reader, Writer};
+        let font = include_bytes!("../../../wasm/fonts/NotoSans-Latin-Regular.ttf");
+        let mut w = Writer::new();
+        w.bytes(font);
+        let packet = w.finish().unwrap();
+        let input = cesium_runtime_alloc(packet.len());
+        let (mut out, mut len) = (std::ptr::null_mut(), 0usize);
+        unsafe {
+            std::ptr::copy_nonoverlapping(packet.as_ptr(), input, packet.len());
+            let status = cesium_runtime_job(1, input, packet.len(), &mut out, &mut len);
+            assert_eq!(status, STATUS_OK);
+            assert!(!out.is_null());
+            assert_eq!(out as usize % ALIGN, 0);
+            let result = std::slice::from_raw_parts(out, len);
+            assert_eq!(Reader::parse(result).unwrap().u32s(0).unwrap().len(), 381);
+            cesium_runtime_free(out, len);
+            cesium_runtime_free(input, packet.len());
+        }
+    }
+
+    #[test]
+    fn a_packet_job_reports_a_refusal_an_unknown_job_and_a_bad_pointer() {
+        let bytes = cesium_runtime_alloc(8);
+        let (mut out, mut len) = (std::ptr::null_mut(), 0usize);
+        unsafe {
+            std::ptr::copy_nonoverlapping(b"not pack".as_ptr(), bytes, 8);
+            assert_eq!(
+                cesium_runtime_job(7, bytes, 8, &mut out, &mut len),
+                STATUS_UNKNOWN_JOB
+            );
+            assert!(out.is_null() && len == 0);
+            assert_eq!(
+                cesium_runtime_job(1, bytes, 8, &mut out, &mut len),
+                STATUS_REFUSED
+            );
+            let reason = std::str::from_utf8(std::slice::from_raw_parts(out, len)).unwrap();
+            assert_eq!(reason, "the packet doesn't start with its magic");
+            cesium_runtime_free(out, len);
+            assert_eq!(
+                cesium_runtime_job(1, std::ptr::null(), 8, &mut out, &mut len),
+                STATUS_BAD_POINTER
+            );
+            assert_eq!(
+                cesium_runtime_job(1, bytes, 8, std::ptr::null_mut(), &mut len),
+                STATUS_BAD_POINTER
+            );
+            cesium_runtime_free(bytes, 8);
         }
     }
 }

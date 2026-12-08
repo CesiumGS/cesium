@@ -127,14 +127,20 @@ export function Vector() {
             Labels will be drawn here. Shaping their text, placing them and
             hiding the ones that collide belong to the styling runtime: a shared
             component, written in Rust and compiled to WebAssembly, that turns
-            any styling language into work a viewer runs. Its first pieces,
-            collision on the GPU each tick among them, are planned as part of
-            the vector work, and labels wait for them.
+            any styling language into work a viewer runs. Its first pieces are
+            built: shaping a label&apos;s text with an open-licensed font,
+            writing the positions a label may take around its anchor and, for a
+            label along a line, a window of up to 16 simplified vertices of that
+            line, and turning the font&apos;s outlines into a glyph table. They
+            run as jobs on the worker pool and answer plain columns of numbers,
+            with nothing specific to a renderer. Nothing draws a glyph yet, and
+            collision, the part that hides labels that overlap, is not built; it
+            is planned on the GPU each tick, and labels wait for it.
           </li>
         </ul>
         <Written
-          from="the design note docs/design/vector-drawing.md and its plan"
-          on="2026-11-24"
+          from="the design note docs/design/vector-drawing.md and its plan, cesium-runtime/crates/text"
+          on="2026-12-05"
         />
       </Section>
 

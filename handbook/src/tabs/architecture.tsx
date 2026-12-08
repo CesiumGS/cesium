@@ -853,11 +853,40 @@ export function Architecture() {
             Nothing styles through the runtime yet.
           </li>
           <li>
+            Text jobs are its first real work. One shapes each label&apos;s text
+            with a font the caller gives it and writes the label&apos;s
+            candidate positions (eight around a point, or one along a line) and,
+            for a label along a line, a window of up to 16 simplified vertices
+            of that line. Another turns a font&apos;s outlines into a glyph
+            table of quadratic curves. They take and answer plain columns of
+            numbers, in em where a length depends on the font, so nothing in
+            them is specific to a renderer. The shaper is harfrust, a Rust port
+            of HarfBuzz (MIT), reviewed with every crate under it. A font comes
+            as bytes from the caller; the tests use Noto Sans (SIL Open Font
+            License) cut to Latin, which ships nowhere yet. A glyph table is
+            capped at 2²² curves and 2²³ outline points, and refused by name
+            past either, which bounds its memory but not its time: the font
+            reader allows each glyph a million PostScript operations, and they
+            need not draw anything, so a hostile font of 65,535 glyphs can ask
+            for tens of billions of operations. Nothing stops that but the
+            worker pool&apos;s watchdog, which ends a worker that hasn&apos;t
+            answered for 30 seconds; building the table only for the glyphs a
+            request names is the planned fix. A label is one run in one
+            direction: there is no bidirectional reordering or line breaking
+            yet. With the shaper the module is 1,286,639 bytes (374,945
+            brotli-compressed), built with no wasm-opt, about three quarters of
+            it the shaper and its font reader, and no budget is set (CS-2004).
+            The job names and their packet format are provisional: the styling
+            pipeline&apos;s design reshapes them as its stages once the
+            collision stage&apos;s data layouts are specified.
+          </li>
+          <li>
             The package ships inside <C>@cesium/core</C> as two files, the
             WebAssembly module and its job types. Each worker imports the job
             types when the pool first asks for the runtime; the module is
-            fetched, through the page&apos;s request provider, and instantiated
-            by a worker&apos;s first job, and a job can&apos;t name another
+            fetched, through the page&apos;s request provider, and compiled once
+            for the whole pool by the first job that needs it, and every worker
+            instantiates that compiled module; a job can&apos;t name another
             module. No size or start-time budget is set; Dyno&apos;s{" "}
             <C>stylingRuntime</C> harness records both.
           </li>
@@ -978,8 +1007,8 @@ export function Architecture() {
           </li>
         </ul>
         <Written
-          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md and docs/design/outside-sources-in-cesium-runtime.md, cesium-runtime/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source, cesium-runtime/reviews/source-readers.md, cesium-runtime/crates/tiler, cesium-runtime/crates/tiles and cesium-runtime/crates/time-channel"
-          on="2026-12-05"
+          from="the design notes docs/design/styling-runtime.md, docs/design/cesium-runtime-shared-math.md, docs/design/outside-sources-in-cesium-runtime.md and docs/design/styling-pipeline.md, cesium-runtime/README.md, cesium-runtime/wasm/README.md, cesium-runtime/crates/c, cesium-runtime/crates/decoded-tile, cesium-runtime/crates/source, cesium-runtime/reviews/source-readers.md, cesium-runtime/crates/text, cesium-runtime/crates/tiler, cesium-runtime/crates/tiles and cesium-runtime/crates/time-channel"
+          on="2026-12-07"
         />
       </Section>
 

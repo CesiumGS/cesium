@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Runtime module</title>
+  </head>
+  <body>
+    <!-- CS-2004's instrument (dyno lab runtimeModule): the runtime's module, its builds, and its compile and memory on the worker pool. -->
+    <div id="root"></div>
+    <script type="module">
+      import { harness } from "./runtimeModule.ts";
+      import { standalone } from "../lab/harness.ts";
+      standalone(harness, "runRuntimeModule");
+    </script>
+  </body>
+</html>

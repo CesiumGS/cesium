@@ -258,6 +258,16 @@ export const HARNESSES: HarnessInfo[] = [
     load: () => import("../bench/tilesetDecode.ts").then((m) => m.harness),
   },
   {
+    id: "runtime-module",
+    group: "microbenchmarks",
+    title: "cesium-runtime's module",
+    description:
+      "cesium-runtime's WebAssembly module as shipped and each build variant made on this machine: its size, its compile on the page, a large tileset JSON's decode, a font's glyph table and a label job; the Lab's runner adds the worker pool's start and memory (CS-2004).",
+    page: "/bench/runtimeModule.html",
+    entry: "runRuntimeModule",
+    load: () => import("../bench/runtimeModule.ts").then((m) => m.harness),
+  },
+  {
     id: "large-scene",
     group: "microbenchmarks",
     title: "Style evaluation and collision on a large scene",

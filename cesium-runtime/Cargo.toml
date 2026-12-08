@@ -1,10 +1,10 @@
 # The Cesium runtime's Rust workspace (CS-1129 A, CS-1324, CS-1435): the
 # math crate (CS-1825), the frames crate (CS-1927), the private style tree,
-# the language front ends over it, the shader module, the styling runtime
-# and the 3D Tiles decoder as separate crates, and the WebAssembly
-# module for browsers. It lives in Cesium 2.0's repository for now and
-# moves out to its own repository, cesium-runtime, later; nothing here
-# reads a file outside this folder.
+# the language front ends over it, the shader module, the text jobs
+# (CS-1326), the styling runtime and the 3D Tiles decoder as separate
+# crates, and the WebAssembly module for browsers. It lives in Cesium 2.0's
+# repository for now and moves out to its own repository, cesium-runtime,
+# later; nothing here reads a file outside this folder.
 [workspace]
 resolver = "3"
 members = [
@@ -20,6 +20,7 @@ members = [
   "crates/front-shapefile",
   "crates/front-mvt",
   "crates/shader",
+  "crates/text",
   "crates/styling",
   "crates/tiles",
   "crates/wasm",
@@ -38,12 +39,37 @@ rust-version = "1.100"
 license = "Apache-2.0"
 publish = false
 
+# The release profile (CS-2004, measured in Dyno's Lab, `dyno lab
+# runtimeModule`, runs 2026-12-08T01-08-49-865Z-apple-metal-3,
+# 2026-12-08T01-20-37-530Z-apple-metal-3 and
+# 2026-12-08T01-21-58-254Z-apple-metal-3; the sizes and ratios are in
+# crates/text/README.md, "The module's size, measured"):
+#
+# - opt-level "s", not "z" (the owner's answer, 2026-12-07: "A: \"s\", faster
+#   (Recommended)"). Measured after wasm-opt, which the build no longer runs:
+#   the runtime's module is about 6%
+#   larger (about 3% brotli-compressed), and its label job runs in about
+#   0.65 to 0.7 of the time, its glyph table in about 0.8, the math crate in
+#   about 0.85 and the tileset decode in about 0.9 to 0.95. naga stays at "z"
+#   (below).
+# - overflow-checks: an integer that wraps on hostile input traps, and the
+#   job types (every one of them) drop the instance, rather than pass a
+#   wrong value on. Measured with wasm-opt, it costs about 5% of the
+#   runtime's module and 2% of the shader module, and no clear time in any
+#   job measured.
 [profile.release]
-opt-level = "z"
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+overflow-checks = true
+
+# naga, which only the shader module links, stays at "z": at "s" that module
+# is about 14% larger (9% brotli-compressed), and no instrument measures its
+# speed yet; it translates shaders at load, not each tick.
+[profile.release.package.naga]
+opt-level = "z"
 
 # The 3D Tiles decoder for speed (CS-1437): at opt-level 3 its decode of a
 # 349,525-tile tileset JSON took about three quarters of the time it took at

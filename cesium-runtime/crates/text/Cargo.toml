@@ -1,0 +1,15 @@
+[package]
+name = "cesium-text"
+description = "Text shaping, label candidates and glyph outlines as plain-data jobs (CS-1326)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Reviewed for CS-1792 in README.md, with every crate under it. Default
+# features off and `std` alone: its `wasm` feature (wasmi, which runs shaper
+# code a font carries) and `icu` stay off; tests/supply.rs checks this line
+# and the lock.
+harfrust = { version = "=0.16.2", default-features = false, features = ["std"] }

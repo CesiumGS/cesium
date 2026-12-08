@@ -21,6 +21,13 @@
 //!
 //! And one trivial job, `scale_column`, which proves the path into a
 //! viewer's job system end to end (CS-1324).
+//!
+//! And the text jobs (CS-1326): shaping labels, their candidates and line
+//! windows, and a font's glyph table, as packets of plain columns
+//! (`packet`, `text_jobs`). Collision comes next (CS-1327, CS-1328).
+
+pub mod packet;
+pub mod text_jobs;
 
 pub mod formats;
 pub mod inputs;

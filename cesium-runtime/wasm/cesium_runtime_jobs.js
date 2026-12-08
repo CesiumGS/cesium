@@ -10,10 +10,11 @@
 // and `source-decode`, which read a source the host fetches for and return
 // its decoded tiles; the 3D Tiles decoder's `tileset-decode` (CS-1437),
 // tileset JSON's bytes in and a tile table out (crates/tiles/README.md);
-// and the time side channel's `time-evaluate` (CS-1804): a channel and a
-// scene time in, each object's availability and values out, as columns.
-// The runtime never fetches a source's bytes: a step lists what it needs,
-// and the host fetches it and feeds it back.
+// the time side channel's `time-evaluate` (CS-1804): a channel and a
+// scene time in, each object's availability and values out, as columns;
+// and the text jobs (CS-1326): `shape-labels` and `glyph-table`. The
+// runtime never fetches a source's bytes: a step lists what it needs, and
+// the host fetches it and feeds it back.
 //
 // The module imports nothing, so a bundler can ship it as a file of its own,
 // unchanged. Three things come from the host, never from a job's payload:
@@ -30,10 +31,20 @@
 //   `fetch` (test/fetchSeam.test.ts scans this file for it), and a host
 //   without one refuses the job.
 //
-// Each worker fetches and compiles the WebAssembly module once, and
-// instantiates it again only after a job leaves its memory past
+// The WebAssembly module is compiled once for the host's whole pool when
+// the job's context offers it (`context.wasmModule`, CS-2004): the first job
+// to need it fetches and compiles it, and every job type on every worker
+// gets that compiled module, so its code is compiled and held once. Without
+// it, each instance of this file (one per job type per worker) fetches and
+// compiles its own. Each instance makes its own instance of the module, and
+// makes it again only after a job leaves its memory past
 // `KEEP_MEMORY_BYTES`: a module's memory never shrinks, so a large decode
 // would otherwise hold the worker at its peak for the worker's life.
+//
+// The text jobs (CS-1326) move their columns as one packet each way
+// (crates/styling/src/packet.rs): the columns are written into the module's
+// memory, the job runs, and the result's columns come back as typed arrays
+// over one buffer, which is transferred.
 
 /** The package's version: the module's must be this one. */
 export const VERSION = "0.1.0";
@@ -58,6 +69,31 @@ export const TILESET_DECODE_JOB = "cesium-runtime:tileset-decode";
 /** Evaluates a time side channel: the channel and a time (TT) in, columns out. */
 export const TIME_EVALUATE_JOB = "cesium-runtime:time-evaluate";
 
+/**
+ * Text shaping, label candidates and line windows (CS-1326). Provisional, as
+ * are the glyph table's name and the packets both move in: CS-1328 (the
+ * collision stage's specification and data layouts) and the stage catalog,
+ * build item 1 in docs/design/styling-pipeline.md (section 12), reshape them
+ * as the styling pipeline's stages.
+ */
+export const SHAPE_LABELS_JOB = "cesium-runtime:shape-labels";
+
+/** A font's outlines as a glyph table (CS-1326). Provisional (see above). */
+export const GLYPH_TABLE_JOB = "cesium-runtime:glyph-table";
+
+/** Every job type these job types run (the keys of `JOBS`, below). */
+const JOB_TYPES = new Set([
+  SCALE_JOB,
+  SOURCE_OPEN_JOB,
+  SOURCE_FEED_JOB,
+  SOURCE_TILE_JOB,
+  SOURCE_DECODE_JOB,
+  TILESET_DECODE_JOB,
+  TIME_EVALUATE_JOB,
+  SHAPE_LABELS_JOB,
+  GLYPH_TABLE_JOB,
+]);
+
 /** The query parameter that carries the WebAssembly module's URL. */
 const WASM_PARAM = "cesium-runtime-wasm";
 /** The query parameter that names the job type an instance runs. */
@@ -72,10 +108,14 @@ const JOB_PARAM = "cesium-runtime-job";
  * @param {string} [job] the job type; the scale job when left out
  * @returns {string}
  */
-export function jobTypesUrl(jobsUrl, wasmUrl, job) {
+export function jobTypesUrl(jobsUrl, wasmUrl, job = SCALE_JOB) {
+  if (!JOB_TYPES.has(job)) {
+    throw new TypeError(`cesium-runtime: no job type "${job}"`);
+  }
   const url = new URL(String(jobsUrl));
   url.searchParams.set(WASM_PARAM, String(wasmUrl));
-  if (job !== undefined) {
+  // The trivial job is what a URL names by default, so its URL stays as it was.
+  if (job !== SCALE_JOB) {
     url.searchParams.set(JOB_PARAM, job);
   }
   return url.href;
@@ -89,6 +129,8 @@ const JOB = OWN_URL.get(JOB_PARAM) ?? SCALE_JOB;
 
 /** A job's status from the module (crates/wasm/src/lib.rs, source.rs). */
 const STATUS_OK = 0;
+/** The module's status for a refusal: its result is the reason, as text. */
+const STATUS_REFUSED = 2;
 
 /** `major << 16 | minor << 8 | patch`, as the module reports its version. */
 function packed(version) {
@@ -116,6 +158,37 @@ let compiling;
 let loading;
 /** The exports `loading` resolved to, once it has. */
 let loaded;
+/**
+ * Set once the host's shared module (`context.wasmModule`) turned out to be
+ * another version: from then on this instance fetches and compiles its own,
+ * so a redeployed module loads without a reload of the page.
+ */
+let compileOwn = false;
+
+/**
+ * The module instances that trapped. A trap leaves an instance's memory in an
+ * unknown state, so nothing more runs in it: `run` checks this right before
+ * each job's call, and loads a fresh instance for a job that awaited the
+ * same load as the job that trapped.
+ * @type {WeakSet<WebAssembly.Exports>}
+ */
+const trapped = new WeakSet();
+
+/** Marks `exports` as trapped and drops it, so the next job makes a fresh instance. */
+function dropTrapped(exports) {
+  trapped.add(exports);
+  if (exports === loaded) {
+    loading = undefined;
+    loaded = undefined;
+  }
+}
+
+/** Drops the instance when `error` is a trap (a `WebAssembly.RuntimeError`). */
+function noteTrap(exports, error) {
+  if (error instanceof WebAssembly.RuntimeError) {
+    dropTrapped(exports);
+  }
+}
 
 /**
  * `attempt`, which `reset` forgets when it fails while it is still the
@@ -135,21 +208,26 @@ function retryAfter(attempt, current, reset) {
 }
 
 /**
- * The pinned module, fetched and compiled once.
+ * The pinned module, fetched and compiled once: once for the host's pool
+ * when `share` is given (the job context's `wasmModule`), else once here.
  * @param {(url: string) => Promise<Response>} get the job context's fetch
+ * @param {((url: string, compile: () => Promise<WebAssembly.Module>) => Promise<WebAssembly.Module>) | undefined} share
  */
-function compiled(get) {
+function compiled(get, share) {
   if (compiling === undefined) {
+    const compile = async () => {
+      const response = await get(PINNED);
+      if (!response.ok) {
+        throw new Error(
+          `cesium-runtime: its WebAssembly module didn't load (HTTP ${response.status})`,
+        );
+      }
+      return WebAssembly.compile(await response.arrayBuffer());
+    };
     compiling = retryAfter(
-      (async () => {
-        const response = await get(PINNED);
-        if (!response.ok) {
-          throw new Error(
-            `cesium-runtime: its WebAssembly module didn't load (HTTP ${response.status})`,
-          );
-        }
-        return WebAssembly.compile(await response.arrayBuffer());
-      })(),
+      typeof share === "function" && !compileOwn
+        ? share(PINNED, compile)
+        : compile(),
       () => compiling,
       () => {
         compiling = undefined;
@@ -161,11 +239,13 @@ function compiled(get) {
 
 /**
  * The pinned module's instance. A failed load fails each job that waits on
- * it, and the next job loads it again (a module of another version is
- * fetched again too). No message carries the URL.
+ * it, and the next job loads it again. A module of another version is
+ * fetched again too: when it was the host's shared module, this instance
+ * compiles its own from then on (`compileOwn`), since the host keeps the
+ * module it shared. No message carries the URL.
  * @param {(url: string) => Promise<Response>} get the job context's fetch
  */
-function runtime(get) {
+function runtime(get, share) {
   if (loading === undefined) {
     if (PINNED === "") {
       return Promise.reject(
@@ -176,11 +256,15 @@ function runtime(get) {
     }
     loading = retryAfter(
       (async () => {
-        const instance = await WebAssembly.instantiate(await compiled(get), {});
+        const instance = await WebAssembly.instantiate(
+          await compiled(get, share),
+          {},
+        );
         const exports = instance.exports;
         const version = exports.cesium_runtime_version();
         if (version !== packed(VERSION)) {
           compiling = undefined;
+          compileOwn = true;
           throw new Error(
             `cesium-runtime: its WebAssembly module is version ${unpacked(version)}; these job types are ${VERSION}`,
           );
@@ -252,14 +336,103 @@ function scale(exports, payload) {
         throw new Error(`cesium-runtime:scale: the job failed (${status})`);
       }
       values.set(new Float32Array(exports.memory.buffer, ptr, values.length));
+    } catch (error) {
+      noteTrap(exports, error);
+      throw error;
     } finally {
-      exports.cesium_runtime_free(ptr, bytes);
+      // Nothing more runs in an instance that trapped (`trapped`).
+      if (!trapped.has(exports)) {
+        exports.cesium_runtime_free(ptr, bytes);
+      }
     }
   }
   return {
     result: { values, version: VERSION },
     transfer: [values.buffer],
   };
+}
+
+// ---- Packets (crates/styling/src/packet.rs) ------------------------------
+
+const MAGIC = 0x31505243; // "CRP1", little-endian
+const KIND_U8 = 1;
+const KIND_U32 = 2;
+const KIND_F32 = 3;
+const KIND_F64 = 4;
+const KIND_OF = new Map([
+  [Uint8Array, KIND_U8],
+  [Uint32Array, KIND_U32],
+  [Float32Array, KIND_F32],
+  [Float64Array, KIND_F64],
+]);
+/** The most columns a packet has. */
+const MAX_COLUMNS = 64;
+/** The most columns a packet has. */
+
+/**
+ * One packet from columns, each a typed array of a kind the packet holds.
+ * @param {ArrayBufferView[]} columns
+ * @returns {Uint8Array}
+ */
+function writePacket(columns) {
+  const table = 8 + 16 * columns.length;
+  let offset = Math.ceil(table / 8) * 8;
+  const offsets = columns.map((column) => {
+    const at = offset;
+    offset = Math.ceil((offset + column.byteLength) / 8) * 8;
+    return at;
+  });
+  const bytes = new Uint8Array(offset);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, MAGIC, true);
+  view.setUint32(4, columns.length, true);
+  columns.forEach((column, i) => {
+    const kind = KIND_OF.get(column.constructor);
+    const at = 8 + 16 * i;
+    view.setUint32(at, kind, true);
+    view.setUint32(at + 4, column.length, true);
+    view.setUint32(at + 8, offsets[i], true);
+    bytes.set(
+      new Uint8Array(column.buffer, column.byteOffset, column.byteLength),
+      offsets[i],
+    );
+  });
+  return bytes;
+}
+
+/**
+ * The columns of a result packet, as typed arrays over `buffer`, which holds
+ * nothing else.
+ * @param {ArrayBuffer} buffer
+ * @returns {(Uint8Array | Uint32Array | Float32Array | Float64Array)[]}
+ */
+function readPacket(buffer) {
+  const view = new DataView(buffer);
+  if (buffer.byteLength < 8 || view.getUint32(0, true) !== MAGIC) {
+    throw new Error("cesium-runtime: the module's result isn't a packet");
+  }
+  const count = view.getUint32(4, true);
+  if (count > MAX_COLUMNS || 8 + 16 * count > buffer.byteLength) {
+    throw new Error("cesium-runtime: the module's result has a bad table");
+  }
+  const types = [null, Uint8Array, Uint32Array, Float32Array, Float64Array];
+  const columns = [];
+  for (let i = 0; i < count; i++) {
+    const at = 8 + 16 * i;
+    const Type = types[view.getUint32(at, true)];
+    const length = view.getUint32(at + 4, true);
+    const offset = view.getUint32(at + 8, true);
+    if (
+      Type === undefined ||
+      Type === null ||
+      offset % 8 !== 0 ||
+      offset + length * Type.BYTES_PER_ELEMENT > buffer.byteLength
+    ) {
+      throw new Error("cesium-runtime: the module's result has a bad column");
+    }
+    columns.push(new Type(buffer, offset, length));
+  }
+  return columns;
 }
 
 // The source framework's jobs (CS-1795). Each copies its inputs into the
@@ -332,10 +505,17 @@ function withInputs(exports, inputs, job, call) {
       }
     }
     return call(blocks);
+  } catch (error) {
+    noteTrap(exports, error);
+    throw error;
   } finally {
-    for (const [ptr, length] of blocks) {
-      if (length > 0) {
-        exports.cesium_runtime_free(ptr, length);
+    // Nothing more runs in an instance that trapped (`trapped`): a free
+    // could trap again and hide the first error.
+    if (!trapped.has(exports)) {
+      for (const [ptr, length] of blocks) {
+        if (length > 0) {
+          exports.cesium_runtime_free(ptr, length);
+        }
       }
     }
   }
@@ -353,8 +533,13 @@ function take(exports, result, job) {
       );
     }
     return exports.memory.buffer.slice(ptr, ptr + length);
+  } catch (error) {
+    noteTrap(exports, error);
+    throw error;
   } finally {
-    exports.cesium_runtime_result_release(result);
+    if (!trapped.has(exports)) {
+      exports.cesium_runtime_result_release(result);
+    }
   }
 }
 
@@ -538,6 +723,201 @@ function readTimeValues(buffer, job) {
     objects,
     available: new Uint8Array(buffer, availabilityAt, objects),
     properties,
+  };
+}
+
+/**
+ * Runs a packet job in the module: writes `columns` in, calls
+ * `cesium_runtime_job`, and returns the result's columns over one new buffer.
+ * A refusal throws with the module's reason. A trap (the module's panic)
+ * marks the instance as trapped and drops it, so the next job starts a fresh
+ * one.
+ * @param {WebAssembly.Exports} exports
+ * @param {string} label the job type, for messages
+ * @param {number} job the module's job number
+ * @param {ArrayBufferView[]} columns
+ */
+function packetJob(exports, label, job, columns) {
+  const input = writePacket(columns);
+  // Unsigned addresses (see `scale`); each block is freed when done.
+  const inPtr = exports.cesium_runtime_alloc(input.length) >>> 0;
+  if (inPtr === 0) {
+    throw new RangeError(`${label}: no memory for ${input.length} bytes`);
+  }
+  // Room for the result's address and length: two 32-bit words.
+  const outRoom = exports.cesium_runtime_alloc(8) >>> 0;
+  if (outRoom === 0) {
+    exports.cesium_runtime_free(inPtr, input.length);
+    throw new RangeError(`${label}: no memory`);
+  }
+  let resultPtr = 0;
+  let resultLength = 0;
+  try {
+    new Uint8Array(exports.memory.buffer, inPtr, input.length).set(input);
+    let status;
+    try {
+      status = exports.cesium_runtime_job(
+        job,
+        inPtr,
+        input.length,
+        outRoom,
+        outRoom + 4,
+      );
+    } catch (error) {
+      // A trap leaves the module's memory in an unknown state.
+      dropTrapped(exports);
+      throw new Error(
+        `${label}: the module trapped (${error?.message ?? error})`,
+        { cause: error },
+      );
+    }
+    const words = new Uint32Array(exports.memory.buffer, outRoom, 2);
+    resultPtr = words[0];
+    resultLength = words[1];
+    if (status === STATUS_REFUSED) {
+      const reason = decoder.decode(
+        new Uint8Array(exports.memory.buffer, resultPtr, resultLength),
+      );
+      throw new Error(`${label}: refused: ${reason}`);
+    }
+    if (status !== STATUS_OK) {
+      throw new Error(`${label}: the job failed (${status})`);
+    }
+    // Copied out, so the module's memory holds nothing of the result.
+    const buffer = exports.memory.buffer.slice(
+      resultPtr,
+      resultPtr + resultLength,
+    );
+    return { columns: readPacket(buffer), buffer };
+  } finally {
+    // After a trap nothing more runs in the instance: not even the frees,
+    // which could trap again and hide the first error.
+    if (!trapped.has(exports)) {
+      if (resultPtr !== 0) {
+        exports.cesium_runtime_free(resultPtr, resultLength);
+      }
+      exports.cesium_runtime_free(outRoom, 8);
+      exports.cesium_runtime_free(inPtr, input.length);
+    }
+  }
+}
+
+/** A typed-array field of a payload, or a thrown error naming it. */
+function field(label, payload, name, Type) {
+  const value = payload[name];
+  if (!(value instanceof Type)) {
+    throw new TypeError(`${label}: \`${name}\` is a ${Type.name}`);
+  }
+  return value;
+}
+
+/** A number field of a payload. */
+function numberField(label, payload, name) {
+  const value = payload[name];
+  if (typeof value !== "number") {
+    throw new TypeError(`${label}: \`${name}\` is a number`);
+  }
+  return value;
+}
+
+/** The glyph table's input columns: the font's bytes. */
+function glyphTableColumns(payload) {
+  return [field(GLYPH_TABLE_JOB, payload, "font", Uint8Array)];
+}
+
+/**
+ * `cesium-runtime:glyph-table`: a font's outlines as a table (see
+ * `GlyphTableResult`). `font` is the font file's bytes; it is copied, not
+ * transferred, so one font serves many jobs.
+ */
+function glyphTable(exports, payload) {
+  const { columns, buffer } = packetJob(
+    exports,
+    GLYPH_TABLE_JOB,
+    1,
+    glyphTableColumns(payload),
+  );
+  const [curveOffsets, curves, advances, bounds] = columns;
+  return {
+    result: { curveOffsets, curves, advances, bounds, version: VERSION },
+    transfer: [buffer],
+  };
+}
+
+/** The label job's input columns, in the packet's order. */
+function shapeLabelsColumns(payload) {
+  const label = SHAPE_LABELS_JOB;
+  return [
+    field(label, payload, "font", Uint8Array),
+    field(label, payload, "text", Uint8Array),
+    field(label, payload, "textOffsets", Uint32Array),
+    field(label, payload, "anchors", Float64Array),
+    field(label, payload, "featureKeys", Uint32Array),
+    field(label, payload, "sizes", Float32Array),
+    field(label, payload, "maxSizes", Float32Array),
+    field(label, payload, "placements", Uint32Array),
+    field(label, payload, "lineOffsets", Uint32Array),
+    field(label, payload, "line", Float64Array),
+    field(label, payload, "anchorDistances", Float64Array),
+    Float64Array.of(
+      numberField(label, payload, "unitsPerPixel"),
+      numberField(label, payload, "padding"),
+    ),
+  ];
+}
+
+/**
+ * `cesium-runtime:shape-labels`: shapes each label's text with the font and
+ * writes its candidates and, for a label along a line, its window (see
+ * `ShapeLabelsPayload` and `ShapeLabelsResult`). Every column but `font` is
+ * transferred in.
+ */
+function shapeLabels(exports, payload) {
+  const { columns: out, buffer } = packetJob(
+    exports,
+    SHAPE_LABELS_JOB,
+    2,
+    shapeLabelsColumns(payload),
+  );
+  const [
+    glyphOffsets,
+    glyphId,
+    glyphOffset,
+    glyphAdvance,
+    extent,
+    candidateCount,
+    candidates,
+    flags,
+    windowCount,
+    window,
+    windowAnchorDistance,
+    windowError,
+    anchors,
+    featureKeys,
+    sizes,
+    anchorDistances,
+  ] = out;
+  return {
+    result: {
+      glyphOffsets,
+      glyphId,
+      glyphOffset,
+      glyphAdvance,
+      extent,
+      candidateCount,
+      candidates,
+      flags,
+      windowCount,
+      window,
+      windowAnchorDistance,
+      windowError,
+      anchors,
+      featureKeys,
+      sizes,
+      anchorDistances,
+      version: VERSION,
+    },
+    transfer: [buffer],
   };
 }
 
@@ -756,7 +1136,18 @@ const JOBS = {
       };
     },
   },
+  [SHAPE_LABELS_JOB]: {
+    check: shapeLabelsColumns,
+    run: shapeLabels,
+  },
+  [GLYPH_TABLE_JOB]: {
+    check: glyphTableColumns,
+    run: glyphTable,
+  },
 };
+
+/** How many times a job loads a fresh instance after finding its own trapped. */
+const RELOADS = 2;
 
 /**
  * Runs one job of the type this instance was loaded for (`jobTypesUrl`).
@@ -764,7 +1155,7 @@ const JOBS = {
  * @param {{ signal?: AbortSignal, fetch?: (url: string) => Promise<Response> }} [context]
  */
 export default async function run(payload, context) {
-  const job = JOBS[JOB];
+  const job = Object.hasOwn(JOBS, JOB) ? JOBS[JOB] : undefined;
   if (job === undefined) {
     throw new Error(
       "cesium-runtime: these job types were loaded for a job type they don't have",
@@ -777,10 +1168,29 @@ export default async function run(payload, context) {
       `${JOB}: the host gave its job no \`fetch\`, and these job types make no request of their own`,
     );
   }
-  const exports = await runtime(get);
+  const share = context.wasmModule;
+  let exports = await runtime(get, share);
+  // A job that awaited the same load as one that trapped holds the trapped
+  // instance: it loads a fresh one rather than run in it.
+  for (let i = 0; i < RELOADS && trapped.has(exports); i++) {
+    exports = await runtime(get, share);
+  }
+  if (trapped.has(exports)) {
+    throw new Error(`${JOB}: the module trapped in every instance it loaded`);
+  }
   context.signal?.throwIfAborted();
   try {
     return job.run(exports, payload);
+  } catch (error) {
+    // A trap in any job type, not only the text jobs' packets: the instance
+    // is dropped (`noteTrap`), and the job is refused with the first error.
+    if (error instanceof WebAssembly.RuntimeError) {
+      noteTrap(exports, error);
+      throw new Error(`${JOB}: the module trapped (${error.message})`, {
+        cause: error,
+      });
+    }
+    throw error;
   } finally {
     // A refusal's memory counts too: a budget refusal can come after the
     // module grew by hundreds of megabytes.

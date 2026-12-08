@@ -21,6 +21,7 @@
 // Chromium flags: WebGPU developer features (unquantized timestamp queries)
 // and the high-performance GPU on dual-GPU machines. Results record the
 // adapter so numbers from different GPUs are never mixed up.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { arch, platform, release, version as osVersion } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -188,6 +189,10 @@ export function labSuites(env = process.env) {
     // A large tileset JSON's decode by the runtime on a content worker,
     // against JSON.parse (CS-1437). Synthetic data from a seed; no token.
     tilesetDecode: ["/bench/tilesetDecode.html?bench", "runTilesetDecode"],
+    // cesium-runtime's module (CS-2004): its builds' size, compile and jobs
+    // on the page, then the worker pool's cold start and the renderer's
+    // memory, driven by `runtimeModuleSuite` below. Synthetic data; no token.
+    runtimeModule: ["/bench/runtimeModule.html?bench", "runRuntimeModule"],
     // Style evaluation and label collision on a large scene, per tick: the
     // CPU, the runtime's generated WGSL kernel, and the slots not built yet
     // (CS-1854). Synthetic data from a seed; no token.
@@ -251,6 +256,89 @@ async function throttledLod(page) {
 }
 
 const ALLOC_FRAMES = 300;
+
+/** Pools a run of `runtimeModuleSuite` measures, each this many times. */
+const RUNTIME_POOL_REPEATS = 3;
+
+/**
+ * The renderer processes' resident memory, in KiB: the page's and its
+ * workers' (a dedicated worker runs in its page's process). Undefined where
+ * `ps` can't read it (Windows).
+ */
+async function rendererKiB(cdp) {
+  if (platform() === "win32") {
+    return undefined;
+  }
+  const { processInfo } = await cdp.send("SystemInfo.getProcessInfo");
+  const pids = processInfo
+    .filter((p) => p.type === "renderer")
+    .map((p) => String(p.id));
+  if (pids.length === 0) {
+    return undefined;
+  }
+  const out = execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], {
+    encoding: "utf8",
+  });
+  return out
+    .split("\n")
+    .map((line) => Number(line.trim()))
+    .filter((n) => n > 0)
+    .reduce((sum, n) => sum + n, 0);
+}
+
+/**
+ * cesium-runtime's module (CS-2004): the page's part (each build's size,
+ * compile and jobs), then a new worker pool of one worker and of four, each
+ * running three of the runtime's job types on every worker, with the
+ * renderer's memory read before the pool starts and after its jobs answer.
+ * The pool of four less the pool of one, over three, is one more worker's
+ * memory: its own instances and, unless the compiled module is shared, its
+ * own compiled code.
+ */
+async function runtimeModuleSuite(page, browser) {
+  const builds = await page.evaluate(() => globalThis.runRuntimeModule());
+  const cdp = await browser.newBrowserCDPSession();
+  const pools = [];
+  for (let repeat = 0; repeat < RUNTIME_POOL_REPEATS; repeat++) {
+    for (const size of [1, 4]) {
+      await page.evaluate(() => globalThis.gc?.());
+      await page.waitForTimeout(500);
+      const before = await rendererKiB(cdp);
+      const batch = await page.evaluate(
+        (n) => globalThis.runtimeModuleWorkersStart(n),
+        size,
+      );
+      await page.evaluate(() => globalThis.gc?.());
+      await page.waitForTimeout(500);
+      const after = await rendererKiB(cdp);
+      await page.evaluate(() => globalThis.runtimeModuleWorkersStop());
+      pools.push({
+        ...batch,
+        repeat,
+        rendererGrowthKiB:
+          before === undefined || after === undefined ? null : after - before,
+      });
+    }
+  }
+  await cdp.detach();
+  const middle = (values) => {
+    const sorted = values.filter((v) => v !== null).sort((a, b) => a - b);
+    return sorted.length ? sorted[sorted.length >> 1] : null;
+  };
+  const growth = (size) =>
+    middle(pools.filter((p) => p.workers === size).map((p) => p.rendererGrowthKiB));
+  const one = growth(1);
+  const four = growth(4);
+  return {
+    ...builds,
+    pools,
+    coldBatchMs: {
+      one: middle(pools.filter((p) => p.workers === 1).map((p) => p.coldBatchMs)),
+      four: middle(pools.filter((p) => p.workers === 4).map((p) => p.coldBatchMs)),
+    },
+    perWorkerKiB: one === null || four === null ? null : (four - one) / 3,
+  };
+}
 
 /**
  * Steady-state allocation gate. Profiles allocations with the sampling heap
@@ -553,6 +641,8 @@ export async function main(names = [], { env = process.env } = {}) {
       results[name] = redactDeep(
         name === "alloc"
           ? await allocSuite(page)
+          : name === "runtimeModule"
+            ? await runtimeModuleSuite(page, browser)
           : name === "lod" && env.THROTTLE
             ? await throttledLod(page)
             : await page.evaluate((f) => globalThis[f](), fn),

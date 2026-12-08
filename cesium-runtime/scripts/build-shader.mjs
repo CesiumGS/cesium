@@ -1,7 +1,8 @@
 // Builds the shader module's WebAssembly (CS-57): the `cesium-shader` crate
-// for `wasm32-unknown-unknown` with the pinned toolchain, copied to
-// wasm/cesium_shader.wasm, with its size, brotli, recorded in
-// wasm/cesium_shader.size.json.
+// for `wasm32-unknown-unknown` with the pinned toolchain, as cargo links it
+// (no wasm-opt, as the runtime's own module: CS-2004), and written to
+// wasm/cesium_shader.wasm, with
+// its size, brotli, recorded in wasm/cesium_shader.size.json.
 //
 //   node cesium-runtime/scripts/build-shader.mjs           # build and write
 //   node cesium-runtime/scripts/build-shader.mjs --check   # build, and fail unless the committed files match
@@ -12,11 +13,12 @@
 // need no Rust, and CI runs `--check`. The build is offline (`--offline
 // --locked`) and leaves no machine's paths in the module.
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { brotliCompressSync, constants } from "node:zlib";
+import { WASM_RUSTFLAGS } from "./wasmFlags.mjs";
 
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const check = process.argv.includes("--check");
@@ -65,6 +67,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const rustflags = [
     `--remap-path-prefix=${workspace}=cesium-runtime`,
     `--remap-path-prefix=${cargoHome}=cargo`,
+    ...WASM_RUSTFLAGS,
   ].join("\u001f");
 
   try {
@@ -128,7 +131,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       `cesium-runtime: wasm/cesium_shader.wasm matches the sources (${record.replace(/\s+/g, " ").trim()})`,
     );
   } else {
-    copyFileSync(BUILT, SHIPPED);
+    writeFileSync(SHIPPED, built);
     chmodSync(SHIPPED, 0o644);
     writeFileSync(SIZES, record);
     console.log(
