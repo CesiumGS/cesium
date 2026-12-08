@@ -17,7 +17,6 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import pollToPromise from "../../../../../Specs/pollToPromise.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import Cesium3DTilesTester from "../../../../../Specs/Cesium3DTilesTester.js";
 
 describe(
@@ -88,7 +87,6 @@ describe(
       });
       pntsLoaders.push(loader);
       await loader.load();
-      await waitForLoaderProcess(loader, scene);
       return loader;
     }
 
@@ -899,11 +897,15 @@ describe(
       return loadPnts(pointCloudBatchedUrl).then(function (loader) {
         expect(loader.components).toBeDefined();
         expect(loader.isDestroyed()).toBe(false);
+        const attribute =
+          loader.components.nodes[0].primitives[0].attributes[0];
+        expect(attribute.typedArray).toBeDefined();
 
         loader.destroy();
 
         expect(loader.components).toBeUndefined();
         expect(loader.isDestroyed()).toBe(true);
+        expect(attribute.typedArray).toBeUndefined();
       });
     });
   },

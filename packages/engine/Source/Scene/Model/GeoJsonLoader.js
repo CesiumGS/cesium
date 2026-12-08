@@ -51,6 +51,7 @@ class GeoJsonLoader extends ResourceLoader {
 
     this._geoJson = options.geoJson;
     this._components = undefined;
+    this._unloaded = false;
   }
 
   /**
@@ -78,6 +79,17 @@ class GeoJsonLoader extends ResourceLoader {
   }
 
   /**
+   * Textures are never loaded separately, since GeoJSON has none.
+   *
+   * @type {boolean}
+   * @readonly
+   * @private
+   */
+  get incrementallyLoadTextures() {
+    return false;
+  }
+
+  /**
    * Loads the resource.
    * @returns {Promise<GeoJsonLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
@@ -91,15 +103,11 @@ class GeoJsonLoader extends ResourceLoader {
   }
 
   /**
-   * Processes the resource. The GeoJSON has no GPU resources of its own, so
-   * it's ready once loaded.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @returns {boolean} <code>true</code>
+   * Returns whether the resource has been unloaded.
    * @private
    */
-  process(frameState) {
-    return true;
+  isUnloaded() {
+    return this._unloaded;
   }
 
   /**
@@ -107,7 +115,30 @@ class GeoJsonLoader extends ResourceLoader {
    * @private
    */
   unload() {
+    this._unloaded = true;
+    if (defined(this._components)) {
+      clearTypedArrays(this._components);
+    }
     this._components = undefined;
+  }
+}
+
+/**
+ * Clears the values the component tree holds in memory.
+ *
+ * @param {ModelComponents.Components} components
+ * @private
+ */
+function clearTypedArrays(components) {
+  for (const node of components.nodes) {
+    for (const primitive of node.primitives) {
+      for (const attribute of primitive.attributes) {
+        attribute.typedArray = undefined;
+      }
+      if (defined(primitive.indices)) {
+        primitive.indices.typedArray = undefined;
+      }
+    }
   }
 }
 

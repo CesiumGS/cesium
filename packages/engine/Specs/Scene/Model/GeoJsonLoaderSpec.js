@@ -230,9 +230,14 @@ describe(
       return loadGeoJson(geoJsonPolygonUrl).then(function (loader) {
         expect(loader.components).toBeDefined();
         expect(loader.isDestroyed()).toBe(false);
+        const primitive = loader.components.nodes[0].primitives[0];
+        expect(primitive.attributes[0].typedArray).toBeDefined();
+        expect(primitive.indices.typedArray).toBeDefined();
         loader.destroy();
         expect(loader.components).toBeUndefined();
         expect(loader.isDestroyed()).toBe(true);
+        expect(primitive.attributes[0].typedArray).toBeUndefined();
+        expect(primitive.indices.typedArray).toBeUndefined();
       });
     });
   },

@@ -10,7 +10,6 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/Model/SelectedFeatureIdPipelineStage",
@@ -87,7 +86,6 @@ describe(
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
       await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
       return gltfLoader;
     }
 
