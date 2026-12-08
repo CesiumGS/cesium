@@ -17,7 +17,7 @@ class ResourceLoader {
    *
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   // eslint-disable-next-line getter-return
   get cacheKey() {
@@ -27,7 +27,7 @@ class ResourceLoader {
   /**
    * Loads the resource.
    * @returns {Promise<ResourceLoader>} A promise which resolves to the loader when the resource loading is completed.
-   * @private
+   * @ignore
    */
   load() {
     DeveloperError.throwInstantiationError();
@@ -35,7 +35,7 @@ class ResourceLoader {
 
   /**
    * Unloads the resource.
-   * @private
+   * @ignore
    */
   unload() {}
 
@@ -57,7 +57,7 @@ class ResourceLoader {
    * @param {Error} [error] The error.
    *
    * @returns {RuntimeError} The runtime error.
-   * @private
+   * @ignore
    */
   getError(errorMessage, error) {
     return getLoaderError(errorMessage, error);
@@ -72,7 +72,7 @@ class ResourceLoader {
    * @returns {boolean} <code>true</code> if this object was destroyed; otherwise, <code>false</code>.
    *
    * @see ResourceLoader#destroy
-   * @private
+   * @ignore
    */
   isDestroyed() {
     return false;

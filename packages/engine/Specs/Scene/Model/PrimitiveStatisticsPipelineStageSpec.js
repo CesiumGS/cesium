@@ -221,16 +221,21 @@ describe(
         expect(statistics.trianglesLength).toBe(12);
 
         const attributes = primitive.attributes;
+        const normalAttribute = attributes[0];
+        const positionAttribute = attributes[1];
+        const texCoordAttribute = attributes[2];
         let expectedLength = 0;
 
-        // A CPU copy of the positions is made
-        expectedLength += 2 * attributes[0].buffer.sizeInBytes;
+        // Normals and positions share a buffer view, so they share a buffer
+        expect(positionAttribute.buffer).toBe(normalAttribute.buffer);
+        expectedLength += normalAttribute.buffer.sizeInBytes;
 
-        // Normals are stored on the GPU only
-        expectedLength += attributes[1].buffer.sizeInBytes;
+        // A CPU copy of the positions is made
+        expect(normalAttribute.typedArray).toBeUndefined();
+        expectedLength += positionAttribute.typedArray.byteLength;
 
         // Texture coordinates
-        expectedLength += attributes[2].buffer.sizeInBytes;
+        expectedLength += texCoordAttribute.buffer.sizeInBytes;
 
         // indices
         expectedLength += 2 * primitive.indices.buffer.sizeInBytes;
