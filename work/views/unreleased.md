@@ -128,6 +128,7 @@ CS-190 Vector drawing and the styling language
   CS-258  The vector drawing design: lines, polygons, labels and CAD styles on one path
   CS-654  The surface-projection design: classification, draping and decals
   CS-1324  The styling runtime's Rust workspace and its WebAssembly package, loaded as job types
+  CS-1326  Text shaping and label candidates as runtime jobs
   CS-1333  Spike: glyphs by the coverage kernel or a distance-field atlas
   CS-1461  Design: an algorithm-neutral vector seam, so the engine can draw marks with different algorithms while the styling language stays the same
   CS-1938  Glyph spike round: A2 tuned toward Slug's published method, measured without halos, above 32 px, under perspective and at lower glyph counts, for CS-1934
@@ -380,11 +381,12 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1935  Design: application curvilinear functions as KHR_interactivity graphs in cesium-runtime's one IR: container, bounded iteration, autodiff, authoring, and which warps the GPU executor runs
   CS-1941  Design: Apache Arrow's C Data Interface and GeoArrow for cesium-runtime's column payloads, and what stays the runtime's own
   CS-1958  Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins
+  CS-2004  What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker
   CS-2005  cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources
   CS-2008  cesium-runtime/ builds and passes its own checks from a copy of the folder alone, and the move list in docs/orchestration/cesium-runtime-move.md is checked against it
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-327 merged item(s) not in a release
+329 merged item(s) not in a release
 ```

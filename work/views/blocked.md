@@ -386,7 +386,6 @@ CS-189 Frames and engineering coordinates follow-ups
 CS-190 Vector drawing and the styling language
   CS-259  Labels with GPU decluttering, and labels and pins drawn in the engine
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
-        CS-1326 Text shaping and label candidates as runtime jobs
         CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
   CS-260  CAD display extensions: planar fill, line and point styles, edge visibility
       ← CS-1329 Dashes and casing on the stroke path, in ground and pixel units
@@ -395,11 +394,9 @@ CS-190 Vector drawing and the styling language
       ← CS-1672 Design: the declarative expressive styling language, a cesium-runtime front end bounded by construction and exact on the CPU and the GPU
   CS-1327  Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor
       ← CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
-        CS-1326 Text shaping and label candidates as runtime jobs
         CS-1910 cesium-runtime's GPU executor: one submission per tick on a shared device, in WebAssembly for the engine's thread and through C and Rust natively
   CS-1328  The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors
-      ← CS-1326 Text shaping and label candidates as runtime jobs
-        CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs
+      ← CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs
   CS-1329  Dashes and casing on the stroke path, in ground and pixel units
       ← CS-261 Wide lines, polygons and decals, with vector sources and vector tiles
   CS-1330  Image marks: pins, sprites and picture markers on the point path

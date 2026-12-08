@@ -656,7 +656,7 @@ graph LR
     CS_1171["CS-1171 MapLibre style documents as a styling front end"]:::open
     CS_1324["CS-1324 The styling runtime's Rust workspace and its WebAssembly packa"]:::done
     CS_1325["CS-1325 cesium-runtime's private tree grows constant-bounded loops, th"]:::open
-    CS_1326["CS-1326 Text shaping and label candidates as runtime jobs"]:::open
+    CS_1326["CS-1326 Text shaping and label candidates as runtime jobs"]:::done
     CS_1327["CS-1327 Label collision and fading as cesium-runtime's fixed collide k"]:::open
     CS_1328["CS-1328 The label collision stage's specification, data layouts, CPU f"]:::open
     CS_1329["CS-1329 Dashes and casing on the stroke path, in ground and pixel unit"]:::open
@@ -1894,7 +1894,7 @@ graph LR
     CS_2000["CS-2000 cesium-runtime's hostile-kernel tests run on wasm32, the way s"]:::proposed
     CS_2002["CS-2002 The runtime's C interface exports the feature-table input, the"]:::proposed
     CS_2003["CS-2003 cesium-runtime's README lists its folders and crate dependenci"]:::proposed
-    CS_2004["CS-2004 What makes cesium-runtime's module about 1 MB with the text jo"]:::open
+    CS_2004["CS-2004 What makes cesium-runtime's module about 1 MB with the text jo"]:::done
     CS_2005["CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: Rust"]:::done
     CS_2006["CS-2006 cesium-runtime's native release builds keep line-table debug i"]:::proposed
     CS_2008["CS-2008 cesium-runtime/ builds and passes its own checks from a copy o"]:::done

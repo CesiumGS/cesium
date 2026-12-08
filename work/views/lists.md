@@ -869,7 +869,7 @@ No milestone
 
 ### Vector drawing and the styling language
 
-CS-190, Planned, led by owner: 18 of 61 done, 15 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
+CS-190, Planned, led by owner: 19 of 61 done, 14 ready, 28 blocked, 4 dropped. Plan: [styling-language.md](docs/design/styling-language.md).
 
 Milestone: Lines, polygons, labels and CAD styles draw on one path (CS-499, Planned)
 
@@ -923,7 +923,7 @@ No milestone
 - [ ] CS-1170 A MapLibre expressions front end lowers to cesium-runtime's private expression tree. Needs CS-1169 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1459 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
 - [x] CS-1324 The styling runtime's Rust workspace and its WebAssembly package, loaded as job types. Done.
 - [ ] CS-1325 cesium-runtime's private tree grows constant-bounded loops, the item rate and the strings collision needs. Needs CS-1324, CS-1435 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1643 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering) and CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
-- [ ] CS-1326 Text shaping and label candidates as runtime jobs. Needs CS-1324 and CS-1435 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering).
+- [x] CS-1326 Text shaping and label candidates as runtime jobs. Done.
 - [ ] CS-1327 Label collision and fading as cesium-runtime's fixed collide kernel, run by its GPU executor. Needs CS-1328, CS-1326, CS-1206 (Shading and styling input: WGSL, Slang and cesium-runtime's private lowering), CS-1907 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native) and CS-1910 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [ ] CS-1328 The label collision stage's specification, data layouts, CPU form as runtime jobs and reference vectors. Needs CS-1853 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native), CS-1326, CS-1325 and CS-1907 (cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native).
 - [-] CS-1331 3D Tiles vector content through the vector path. Dropped: Dropped on the owner's word, triaging waiting proposals ("drop all 23"): may be overtaken by the 2026-12-04/05 cesium-runtime decisions. Tile decoding moves into cesium-runtime (CS-1651), and 3D Tiles and transcoded sources share one pipeline into the decoded tile (CS-1787, CS-1754). The done-when's TypeScript decode path may no longer be where this belongs.
@@ -2330,7 +2330,7 @@ CS-1456, Planned, led by owner: 4 of 5 done, 1 ready, 0 blocked.
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-CS-1648, Planned, led by owner: 62 of 112 done, 18 ready, 23 blocked, 9 proposed, 1 dropped.
+CS-1648, Planned, led by owner: 63 of 112 done, 17 ready, 23 blocked, 9 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types (CS-1342, Planned)
 
@@ -2458,7 +2458,7 @@ No milestone
 - [?] CS-2000 cesium-runtime's hostile-kernel tests run on wasm32, the way scripts/math-vectors.mjs runs the math crate. Proposed. Needs CS-1928.
 - [?] CS-2002 The runtime's C interface exports the feature-table input, the result columns and a decoded tile's property tables as Arrow C Data Interface arrays, with a test that reads each through nanoarrow. Proposed. Needs CS-1941.
 - [?] CS-2003 cesium-runtime's README lists its folders and crate dependencies one line per crate, not as a padded table, and the handbook's architecture tab reads its source list from per-crate lines, so branches that add a crate stop conflicting. Proposed. Needs nothing.
-- [ ] CS-2004 What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker. Needs CS-1898 (Vector drawing and the styling language).
+- [x] CS-2004 What makes cesium-runtime's module about 1 MB with the text jobs, and what cuts it: a measured breakdown by crate and function, wasm-opt, unused read-fonts and harfrust features, and one compile per page shared with every worker. Done.
 - [x] CS-2005 cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources. Done.
 - [?] CS-2006 cesium-runtime's native release builds keep line-table debug info and ship split debug symbols beside the static library, so hosts can symbolicate crash reports. Proposed. Needs nothing.
 - [x] CS-2008 cesium-runtime/ builds and passes its own checks from a copy of the folder alone, and the move list in docs/orchestration/cesium-runtime-move.md is checked against it. Done.
