@@ -1,9 +1,14 @@
 // @ts-check
 
-import { destroyObject } from "@cesium/core";
+import { defined, destroyObject } from "@cesium/core";
 import VectorPrimitive from "./VectorPrimitive.js";
 
+/** @import BufferPrimitive from "./BufferPrimitive.js"; */
+/** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
+/** @import FeatureLayer from "./FeatureLayer.js"; */
 /** @import FrameState from "./FrameState.js"; */
+/** @import VectorGltf3DTileContent from "./VectorGltf3DTileContent.js"; */
+/** @import VectorStyle from "./VectorStyle.js"; */
 
 /**
  * @typedef {object} VectorPrimitiveGroupOptions
@@ -52,6 +57,50 @@ class VectorPrimitiveGroup {
      * @default true
      */
     this.show = options.show ?? true;
+
+    /**
+     * The style that tile contents draw the feature layer with, for a group
+     * returned by {@link VectorStyle#compile}.
+     * @type {VectorStyle|undefined}
+     * @ignore
+     */
+    this._style = undefined;
+
+    /**
+     * The feature layer of a group returned by {@link VectorStyle#compile}.
+     * @type {FeatureLayer|undefined}
+     * @ignore
+     */
+    this._featureLayer = undefined;
+
+    /**
+     * Collections owned by the group and destroyed with it.
+     * @type {Array<BufferPrimitiveCollection<BufferPrimitive>>}
+     * @ignore
+     */
+    this._collections = [];
+
+    /**
+     * Owned collections that no symbolizer applies to, drawn with their default appearance.
+     * @type {Array<BufferPrimitiveCollection<BufferPrimitive>>}
+     * @ignore
+     */
+    this._unstyledCollections = [];
+
+    /**
+     * The frame number of the last update, which tile contents check to draw
+     * only while the scene updates the group.
+     * @type {number}
+     * @ignore
+     */
+    this._updatedFrameNumber = -1;
+
+    /**
+     * Tile contents holding primitives for the group, released when it is destroyed.
+     * @type {Set<VectorGltf3DTileContent>}
+     * @ignore
+     */
+    this._contents = new Set();
   }
 
   /**
@@ -123,10 +172,21 @@ class VectorPrimitiveGroup {
    * @ignore
    */
   update(frameState) {
-    if (!this.show) {
+    // Tile contents updated earlier in this frame drew their default appearance.
+    if (
+      defined(this._featureLayer) &&
+      this._updatedFrameNumber < frameState.frameNumber - 1
+    ) {
+      frameState.afterRender.push(() => true);
+    }
+    this._updatedFrameNumber = frameState.frameNumber;
+    if (!this.show || this._featureLayer?.show === false) {
       return;
     }
 
+    for (const collection of this._unstyledCollections) {
+      collection.update(frameState);
+    }
     for (const primitive of this._primitives) {
       primitive.update(frameState);
     }
@@ -145,10 +205,20 @@ class VectorPrimitiveGroup {
    * Destroys the members of the group.
    */
   destroy() {
+    this._featureLayer?._vectorPrimitiveGroups.delete(this);
+    for (const content of this._contents) {
+      content._removeStyledPrimitives(this);
+    }
+    this._contents.clear();
     for (const primitive of this._primitives) {
       primitive.destroy();
     }
     this._primitives.length = 0;
+    for (const collection of this._collections) {
+      collection.destroy();
+    }
+    this._collections.length = 0;
+    this._unstyledCollections.length = 0;
     return destroyObject(this);
   }
 }
