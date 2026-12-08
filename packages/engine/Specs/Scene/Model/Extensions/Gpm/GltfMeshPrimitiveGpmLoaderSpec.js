@@ -305,7 +305,6 @@ describe(
       expect(sigzProperty.textureReader.imageLoader).toBeInstanceOf(
         GltfImageLoader,
       );
-      expect(sigzProperty.textureReader.texture).toBeUndefined();
     });
 
     it("destroys structural metadata", async function () {
@@ -392,8 +391,9 @@ describe(
       const sigzProperty = structuralMetadata
         .getPropertyTexture(0)
         .getProperty("SIGZ");
-      expect(sigzProperty.textureReader.texture.width).toBe(16);
-      expect(sigzProperty.textureReader.texture.height).toBe(16);
+      const texture = model.gpuResources.getTexture(sigzProperty.textureReader);
+      expect(texture.width).toBe(16);
+      expect(texture.height).toBe(16);
     });
   },
   "WebGL",

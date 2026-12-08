@@ -72,7 +72,7 @@ class GltfImageLoader extends ResourceLoader {
    *
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   get cacheKey() {
     return this._cacheKey;

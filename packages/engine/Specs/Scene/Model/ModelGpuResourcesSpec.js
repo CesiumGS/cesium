@@ -8,9 +8,11 @@ import {
   ModelGpuResources,
   Resource,
   ResourceCache,
+  Texture,
   VertexAttributeSemantic,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
+import pollToPromise from "../../../../../Specs/pollToPromise.js";
 import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import loadModelGpuResources from "./loadModelGpuResources.js";
 
@@ -25,6 +27,9 @@ describe(
       "./Data/Models/glTF-2.0/BoxWithPrimitiveOutline/glTF/BoxWithPrimitiveOutline.gltf";
     const boxInstancedInterleaved =
       "./Data/Models/glTF-2.0/BoxInstancedInterleaved/glTF/box-instanced-interleaved.gltf";
+    const boxTextured =
+      "./Data/Models/glTF-2.0/BoxTextured/glTF/BoxTextured.gltf";
+    const microcosm = "./Data/Models/glTF-2.0/Microcosm/glTF/microcosm.gltf";
     const instancedOrientationUrl =
       "./Data/Cesium3DTiles/Instanced/InstancedOrientation/instancedOrientation.i3dm";
     const instancedWithTransformUrl =
@@ -58,12 +63,12 @@ describe(
       ResourceCache.clearForSpecs();
     });
 
-    function createGltfLoader(gltfPath) {
+    function createGltfLoader(gltfPath, incrementallyLoadTextures) {
       return new GltfLoader({
         gltfResource: new Resource({
           url: gltfPath,
         }),
-        incrementallyLoadTextures: false,
+        incrementallyLoadTextures: incrementallyLoadTextures ?? false,
       });
     }
 
@@ -242,31 +247,44 @@ describe(
       // The loader and the GPU resources each hold a reference
       expect(cacheEntry.referenceCount).toBe(2);
 
+      loader.unload();
+      expect(cacheEntry.referenceCount).toBe(1);
+
       await waitForLoaderProcess(gpuResources, scene);
 
-      // The glTF loader released its reference on its first process call, and
-      // the GPU resources and the vertex buffer loader once they were done
+      // The GPU resources and the vertex buffer loader released their
+      // references once they were done
       expect(cacheEntry.referenceCount).toBe(0);
       expect(vertexDataLoader.isDestroyed()).toBe(true);
       expect(gpuResources.getTypedArray(positions)).toBeDefined();
     });
 
-    it("creates buffers for values held in memory and clears them from the tree", async function () {
-      const gpuResources = await loadGltf(boxWithPrimitiveOutline);
-      const primitive = getPrimitive(gpuResources);
-      const outlineCoordinates = primitive.outlineCoordinates;
-      const positions = getAttribute(
-        primitive.attributes,
-        VertexAttributeSemantic.POSITION,
-      );
+    it("creates buffers from values held in memory, leaving them in the tree until the source unloads", async function () {
+      const loader = createGltfLoader(boxWithPrimitiveOutline);
+      await loader.load();
+      const first = new ModelGpuResources({ modelSource: loader });
+      gpuResourcesToDestroy.push(first);
+      await waitForLoaderProcess(first, scene);
 
-      expect(gpuResources.getVertexBuffer(outlineCoordinates)).toBeDefined();
-      expect(gpuResources.getTypedArray(outlineCoordinates)).toBeUndefined();
+      const primitive = getPrimitive(first);
+      const outlineCoordinates = primitive.outlineCoordinates;
+      expect(first.getVertexBuffer(outlineCoordinates)).toBeDefined();
+      expect(first.getTypedArray(outlineCoordinates)).toBeUndefined();
+      expect(first.getIndexBuffer(primitive.indices)).toBeDefined();
+      expect(outlineCoordinates.typedArray).toBeDefined();
+      expect(primitive.indices.typedArray).toBeDefined();
+
+      // A second one constructed from the same source creates its buffers
+      // after the source unloads
+      const second = new ModelGpuResources({ modelSource: loader });
+      gpuResourcesToDestroy.push(second);
+      loader.unload();
       expect(outlineCoordinates.typedArray).toBeUndefined();
-      expect(gpuResources.getVertexBuffer(positions)).toBeDefined();
-      expect(positions.typedArray).toBeUndefined();
-      expect(gpuResources.getIndexBuffer(primitive.indices)).toBeDefined();
       expect(primitive.indices.typedArray).toBeUndefined();
+
+      await waitForLoaderProcess(second, scene);
+      expect(second.getVertexBuffer(outlineCoordinates)).toBeDefined();
+      expect(second.getIndexBuffer(primitive.indices)).toBeDefined();
     });
 
     it("creates instance buffers for instances without rotations", async function () {
@@ -363,6 +381,7 @@ describe(
       );
 
       const gpuResources = new ModelGpuResources({ modelSource: loader });
+      loader.unload();
       gpuResourcesToDestroy.push(gpuResources);
       await expectAsync(
         waitForLoaderProcess(gpuResources, scene),
@@ -396,21 +415,140 @@ describe(
       }
     });
 
-    it("destroys its buffers, releases its loaders, and destroys the model source", async function () {
+    it("creates material textures before it's ready", async function () {
+      const gpuResources = await loadGltf(boxTextured);
+      const material = getPrimitive(gpuResources).material;
+      const textureReader = material.metallicRoughness.baseColorTexture;
+
+      expect(gpuResources.getTexture(textureReader)).toBeInstanceOf(Texture);
+      expect(gpuResources.incrementallyLoadTextures).toBe(false);
+      expect(gpuResources.texturesLoaded).toBe(true);
+    });
+
+    async function createIncrementalGpuResources(gltfPath) {
+      const loader = createGltfLoader(gltfPath, true);
+      await loader.load();
+      const gpuResources = new ModelGpuResources({ modelSource: loader });
+      loader.unload();
+      gpuResourcesToDestroy.push(gpuResources);
+      return gpuResources;
+    }
+
+    it("becomes ready before material textures load incrementally", async function () {
+      let resolveImage;
+      spyOn(Resource.prototype, "fetchImage").and.returnValue(
+        new Promise(function (resolve) {
+          resolveImage = resolve;
+        }),
+      );
+
+      const gpuResources = await createIncrementalGpuResources(boxTextured);
+      expect(gpuResources.incrementallyLoadTextures).toBe(true);
+      await waitForLoaderProcess(gpuResources, scene);
+
+      const material = getPrimitive(gpuResources).material;
+      const textureReader = material.metallicRoughness.baseColorTexture;
+      expect(gpuResources.texturesLoaded).toBe(false);
+      expect(gpuResources.getTexture(textureReader)).toBeUndefined();
+
+      const image = new Image();
+      image.src =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
+      resolveImage(image);
+
+      await pollToPromise(function () {
+        gpuResources.process(scene.frameState);
+        return gpuResources.texturesLoaded;
+      });
+      expect(gpuResources.getTexture(textureReader)).toBeInstanceOf(Texture);
+    });
+
+    it("throws a TextureError when a texture fails to load incrementally, and continues loading", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
+        return Promise.reject(new Error("404 Not Found"));
+      });
+
+      const gpuResources = await createIncrementalGpuResources(boxTextured);
+
+      let textureError;
+      await pollToPromise(function () {
+        try {
+          gpuResources.process(scene.frameState);
+        } catch (error) {
+          textureError = error;
+        }
+        return defined(textureError);
+      });
+
+      expect(textureError).toBeInstanceOf(RuntimeError);
+      expect(textureError.name).toBe("TextureError");
+      expect(textureError.message).toContain(
+        "Failed to load image: CesiumLogoFlat.png",
+      );
+
+      await waitForLoaderProcess(gpuResources, scene);
+      expect(gpuResources.texturesLoaded).toBe(false);
+    });
+
+    it("throws if a needed texture fails to load", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
+        return Promise.reject(new Error("404 Not Found"));
+      });
+
+      const loader = createGltfLoader(boxTextured);
+      await loader.load();
+      const gpuResources = new ModelGpuResources({ modelSource: loader });
+      loader.unload();
+      gpuResourcesToDestroy.push(gpuResources);
+
+      await expectAsync(
+        waitForLoaderProcess(gpuResources, scene),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        "Failed to load texture\nFailed to load image: CesiumLogoFlat.png\n404 Not Found",
+      );
+    });
+
+    it("creates metadata textures before it's ready, even when textures load incrementally", async function () {
+      const gpuResources = await createIncrementalGpuResources(microcosm);
+      await waitForLoaderProcess(gpuResources, scene);
+
+      const structuralMetadata = gpuResources.components.structuralMetadata;
+      const propertyTable = structuralMetadata.getPropertyTable(0);
+      const propertyTableTexture =
+        gpuResources.getPropertyTableTexture(propertyTable);
+      expect(propertyTableTexture).toBeInstanceOf(Texture);
+      expect(propertyTableTexture.width).toBe(256);
+
+      const vegetationReader = structuralMetadata
+        .getPropertyTexture(0)
+        .getProperty("vegetationDensity").textureReader;
+      expect(gpuResources.getTexture(vegetationReader)).toBeInstanceOf(Texture);
+    });
+
+    it("destroys its textures", async function () {
+      const gpuResources = await loadGltf(microcosm);
+      const propertyTable =
+        gpuResources.components.structuralMetadata.getPropertyTable(0);
+      const propertyTableTexture =
+        gpuResources.getPropertyTableTexture(propertyTable);
+
+      gpuResources.destroy();
+
+      expect(propertyTableTexture.isDestroyed()).toBe(true);
+      expect(Object.keys(ResourceCache.cacheEntries).length).toBe(0);
+    });
+
+    it("destroys its buffers and releases its loaders", async function () {
       const gpuResources = await loadGltf(boxWithPrimitiveOutline);
       const primitive = getPrimitive(gpuResources);
       const outlineBuffer = gpuResources.getVertexBuffer(
         primitive.outlineCoordinates,
       );
-      const modelSource = gpuResources._modelSource;
-      const cacheKeys = Object.keys(ResourceCache.cacheEntries);
-      expect(cacheKeys.length).toBeGreaterThan(0);
-
       gpuResources.destroy();
 
       expect(gpuResources.isDestroyed()).toBe(true);
       expect(outlineBuffer.isDestroyed()).toBe(true);
-      expect(modelSource.isDestroyed()).toBe(true);
       expect(Object.keys(ResourceCache.cacheEntries).length).toBe(0);
     });
   },
