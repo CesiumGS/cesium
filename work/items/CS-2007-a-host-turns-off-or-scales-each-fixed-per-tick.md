@@ -2,13 +2,13 @@
 id: CS-2007
 title: A host turns off or scales each fixed per-tick pass, and a mid-size mesh tileset reaches its first image and settles in GPU memory near 1.x's
 kind: work
-state: proposed
+state: planned
 created: 2026-12-07
 project: CS-198
 needs: [CS-1177]
 ---
 
-> **Proposed.** Source: an outside host's measurement, relayed on 2026-12-07 (CS-1177's note of that date has the numbers). Why now: on a mid-size BIM model exported to a mesh tileset (261 tiles, about 100 MB), 2.0 reached its first image in 1.17 s against WebGL's 0.40 s, used 755 MB of GPU-process memory against 467 MB, and paid about 20 ms of GPU time per tick whatever the camera did. A host embedding the engine needs to know which of those costs it can control. Unblocks: hosts that draw CAD and BIM content without the sky, atmosphere or post stages they don't use. Decider: owner. Filed 2026-12-07.
+> **Planned** by the owner on 2026-12-07: "Plan it". Source: an outside host's measurement, relayed on 2026-12-07 (CS-1177's note of that date has the numbers). Why now: on a mid-size BIM model exported to a mesh tileset (261 tiles, about 100 MB), 2.0 reached its first image in 1.17 s against WebGL's 0.40 s, used 755 MB of GPU-process memory against 467 MB, and paid about 20 ms of GPU time per tick whatever the camera did. A host embedding the engine needs to know which of those costs it can control. Unblocks: hosts that draw CAD and BIM content without the sky, atmosphere or post stages they don't use. Decider: owner. Filed 2026-12-07.
 
 ## Done when
 
