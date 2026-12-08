@@ -46,6 +46,14 @@ Runtime designs:
 - `tile-pipeline-in-cesium-runtime.md`: tile selection and content decoding move into the runtime. Covers the seam, threads and memory.
 - `outside-sources-in-cesium-runtime.md`: client-side readers of vector sources and documents into 3D Tiles, and of imagery and terrain services.
 - `frames-graph-in-cesium-runtime.md`: the reference-frame and transform graph, with the measured crossing cost.
+- `frames-time-crs-runtime-api.md` (CS-2012): frames, time, CRS and core's non-rendering math as the runtime binding's surface, which 2.0, 1.x and hosts call directly; the host data seam, with PROJ and other providers outside the runtime; and what stays in 2.0 as engine glue.
+  What lands in the runtime from its answers (the owner, 2026-12-07):
+  - **The data seam:** the host's providers supply CRS definitions, resolved operations, grid files and reference-frame data; the runtime binds them by hash, refuses what it wasn't given by name, and does no I/O.
+  - **The EOP file:** leap seconds and the IAU 2006/2000A series stay embedded; the EOP table is a release-pinned file served through the seam, known by hash (decision 12.1).
+  - **The PROJ provider:** an optional package in this repository, beside the bindings, its default grid source Cesium's fork of OSGeo's PROJ-data, pinned by its catalog's SHA-256 (decision 12.3).
+  - **2.0's packages:** `@cesium/frames`, `@cesium/time` and `@cesium/crs` stay as thin re-exports of the binding (decision 12.4).
+  - **Warps:** an operation with no GPU form is refused for warped drawing, by name, pointing to application curvilinear functions (decision 12.5).
+  - **Grid decoding:** the runtime decodes grid files through reviewed crates, sharing CS-1807's TIFF reader, as a sandboxed job (decision 12.6).
 - `cesium-runtime-shared-math.md`: what the runtime shares across viewers, math first.
 - `cesium-runtime-and-cesium-native.md`: the boundary with Cesium Native, the native interface, the integrations and the build.
 - `application-curvilinear-functions.md`: KHR_interactivity graphs as application curvilinear functions in the runtime.
@@ -162,6 +170,7 @@ Gaps that can't be fixed inside the folder, and why:
 - **The frames data store.** `store_kernels` and 2.0's `test/data/runtimeEphemeris.test.ts` read NAIF's `de440s.bsp` and `moon_pa_de440_200625.bpc` from the store 2.0's `npm run setup` fills (checked against pinned SHA-256). Without `FRAMES_DATA` the test skips. The new repository needs its own fetch of the two kernels, with the same pins, to run it; that is a download, so it is the new repository's call.
 - **The C linker on this Mac.** Above: the machine's SDK and linker disagree. CI's Ubuntu runner isn't affected.
 - **Node's version.** CI takes it from 2.0's workflow-level `NODE_VERSION` (24). The new repository's workflow sets its own.
+- **The PROJ provider** (CS-2012's decision 12.3, answered B on 2026-12-07): an optional package beside the bindings, outside the runtime's module. The new repository takes on proj.js, PROJ's pins, the grid catalog's trust chain and a JavaScript test runner for it. Grids, `proj.db` and PROJ's WebAssembly never go in the repository: they come through the data seam (grid files decoded by the runtime), by default from Cesium's fork of OSGeo's PROJ-data, pinned by its catalog's SHA-256 (`docs/design/frames-time-crs-runtime-api.md`, section 7.6).
 
 ## The new repository's CI
 

@@ -873,7 +873,7 @@ export function Architecture() {
             answered for 30 seconds; building the table only for the glyphs a
             request names is the planned fix. A label is one run in one
             direction: there is no bidirectional reordering or line breaking
-            yet. With the shaper the module is 1,286,639 bytes (374,945
+            yet. With the shaper the module is 1,286,639 bytes (374,476
             brotli-compressed), built with no wasm-opt, about three quarters of
             it the shaper and its font reader, and no budget is set (CS-2004).
             The job names and their packet format are provisional: the styling
