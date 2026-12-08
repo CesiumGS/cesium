@@ -1,12 +1,12 @@
 import { RuntimeError, defined } from "@cesium/core";
 import {
-  GltfTextureLoader,
+  GltfImageLoader,
+  GltfLoader,
   Resource,
   ResourceCache,
   GltfMeshPrimitiveGpmLoader,
 } from "../../../../../index.js";
 import createScene from "../../../../../../../Specs/createScene.js";
-import loaderProcess from "../../../../../../../Specs/loaderProcess.js";
 import waitForLoaderProcess from "../../../../../../../Specs/waitForLoaderProcess.js";
 import loadAndZoomToModelAsync from "../../loadAndZoomToModelAsync.js";
 
@@ -187,12 +187,6 @@ describe(
       url: gltfUri,
     });
 
-    const mockFrameState = {
-      context: {
-        id: "01234",
-      },
-    };
-
     let scene;
 
     beforeAll(function () {
@@ -222,7 +216,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
     });
@@ -237,7 +230,6 @@ describe(
           extension: extension,
           gltfResource: undefined,
           baseResource: gltfResource,
-          frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
     });
@@ -252,22 +244,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: undefined,
-          frameState: mockFrameState,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if frameState is undefined", function () {
-      const extension = undefined;
-      const gltf = undefined;
-
-      expect(function () {
-        return new GltfMeshPrimitiveGpmLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-          frameState: undefined,
         });
       }).toThrowDeveloperError();
     });
@@ -281,12 +257,9 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await loader.load();
-      await waitForLoaderProcess(loader, scene);
-      expect(() => loaderProcess(loader, scene)).not.toThrow();
 
       const gpmData = loader.meshPrimitiveGpmLocal;
       expect(gpmData).toBeDefined();
@@ -319,12 +292,9 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await loader.load();
-      await waitForLoaderProcess(loader, scene);
-      expect(() => loaderProcess(loader, scene)).not.toThrow();
 
       const structuralMetadata = loader.structuralMetadata;
       expect(structuralMetadata).toBeDefined();
@@ -334,41 +304,39 @@ describe(
 
       const sigzProperty = ppePropertyTexture.getProperty("SIGZ");
 
-      expect(sigzProperty.textureReader.texture.width).toBe(16);
-      expect(sigzProperty.textureReader.texture.height).toBe(16);
+      expect(sigzProperty.textureReader.imageLoader).toBeInstanceOf(
+        GltfImageLoader,
+      );
+      expect(sigzProperty.textureReader.texture).toBeUndefined();
     });
 
-    it("process throws if texture fails to load", async function () {
+    it("GltfLoader throws if a GPM texture fails to load", async function () {
       spyOn(Resource.prototype, "fetchImage").and.callFake(() =>
         Promise.reject(new Error("404 Not Found")),
       );
 
-      const extension = ngaGpmLocalExtension;
-      const gltf = createEmbeddedGltf(extension);
-
-      const loader = new GltfMeshPrimitiveGpmLoader({
-        gltf: gltf,
-        extension: extension,
+      const gltfLoader = new GltfLoader({
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
+        gltfJson: createEmbeddedGltf(ngaGpmLocalExtension),
       });
 
-      await loader.load();
+      await gltfLoader.load();
       await expectAsync(
-        waitForLoaderProcess(loader, scene),
+        waitForLoaderProcess(gltfLoader, scene),
       ).toBeRejectedWithError(
         RuntimeError,
-        /^Failed to load GPM data\nFailed to load texture\n/,
+        "Failed to load glTF\nFailed to load GPM data\nFailed to load texture\nFailed to load embedded image\n404 Not Found",
       );
+      gltfLoader.destroy();
     });
 
     it("destroys structural metadata", async function () {
       const extension = ngaGpmLocalExtension;
       const gltf = createEmbeddedGltf(extension);
 
-      const destroyTexture = spyOn(
-        GltfTextureLoader.prototype,
+      const destroyImage = spyOn(
+        GltfImageLoader.prototype,
         "destroy",
       ).and.callThrough();
 
@@ -377,12 +345,10 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await loader.load();
 
-      await waitForLoaderProcess(loader, scene);
       expect(loader.structuralMetadata).toBeDefined();
       expect(loader.isDestroyed()).toBe(false);
 
@@ -391,15 +357,15 @@ describe(
       expect(loader.structuralMetadata).not.toBeDefined();
       expect(loader.isDestroyed()).toBe(true);
 
-      expect(destroyTexture.calls.count()).toBe(1);
+      expect(destroyImage.calls.count()).toBe(1);
     });
 
     async function resolveAfterDestroy(rejectPromise) {
       const extension = ngaGpmLocalExtension;
       const gltf = createEmbeddedGltf(extension);
 
-      const destroyTexture = spyOn(
-        GltfTextureLoader.prototype,
+      const destroyImage = spyOn(
+        GltfImageLoader.prototype,
         "destroy",
       ).and.callThrough();
 
@@ -408,7 +374,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
       expect(loader.structuralMetadata).not.toBeDefined();
       const promise = loader.load();
@@ -417,7 +382,7 @@ describe(
       expect(loader.structuralMetadata).not.toBeDefined();
       expect(loader.isDestroyed()).toBe(true);
 
-      expect(destroyTexture.calls.count()).toBe(1);
+      expect(destroyImage.calls.count()).toBe(1);
       await expectAsync(promise).toBeResolved();
     }
 
@@ -446,6 +411,12 @@ describe(
       const structuralMetadata = components.structuralMetadata;
       expect(structuralMetadata).toBeDefined();
       expect(primitive.propertyTextureIds).toEqual([0]);
+
+      const sigzProperty = structuralMetadata
+        .getPropertyTexture(0)
+        .getProperty("SIGZ");
+      expect(sigzProperty.textureReader.texture.width).toBe(16);
+      expect(sigzProperty.textureReader.texture.height).toBe(16);
     });
   },
   "WebGL",

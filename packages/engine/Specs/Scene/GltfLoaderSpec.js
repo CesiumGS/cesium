@@ -1387,6 +1387,9 @@ describe(
         expect(propertyTable.getProperty(255, "color")).toEqual(
           new Cartesian3(194, 194, 194),
         );
+        // One row of texels for the GPU-compatible color property
+        expect(propertyTable.texture.width).toBe(256);
+        expect(propertyTable.texture.height).toBe(1);
 
         const propertyTexture = structuralMetadata.getPropertyTexture(0);
         expect(propertyTexture.id).toEqual(0);
@@ -3524,6 +3527,28 @@ describe(
       expect(destroyVertexBufferLoader.calls.count()).toBe(2);
       expect(destroyIndexBufferLoader.calls.count()).toBe(1);
       expect(destroyTextureLoader.calls.count()).toBe(1);
+    });
+
+    it("process throws if a structural metadata texture fails to load", async function () {
+      const fetchImage = Resource.prototype.fetchImage;
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function (options) {
+        // Only the property texture uses this image
+        if (this.url.includes("vegetation.png")) {
+          return Promise.reject(new Error("404 Not Found"));
+        }
+        return fetchImage.call(this, options);
+      });
+
+      const gltfLoader = new GltfLoader(getOptions(microcosm));
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      await expectAsync(
+        waitForLoaderProcess(gltfLoader, scene),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        "Failed to load glTF\nFailed to load structural metadata\nFailed to load texture\nFailed to load image: vegetation.png\n404 Not Found",
+      );
     });
 
     it("process throws one TextureError for textures that fail to load together with incrementallyLoadTextures", async function () {
