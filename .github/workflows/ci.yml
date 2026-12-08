@@ -356,6 +356,10 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: The committed WebAssembly module matches the sources
         run: node cesium-runtime/scripts/build.mjs --check
+      - name: Every linked crate has a third-party notice (CS-1958)
+        run: |
+          node cesium-runtime/scripts/notices.mjs --check
+          node scripts/runtimeNotices.mjs --check
       - name: naga built as the shader module's WebAssembly, and its recorded size
         run: node cesium-runtime/scripts/build-shader.mjs --check
       - name: naga built natively, for build-time translation

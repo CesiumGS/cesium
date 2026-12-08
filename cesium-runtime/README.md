@@ -122,6 +122,7 @@ cargo test --workspace --offline --locked   # the workspace's tests
 node scripts/build.mjs                      # build, and write wasm/cesium_runtime.wasm (--check compares)
 node scripts/build-shader.mjs               # build, and write wasm/cesium_shader.wasm with its size record (--check compares)
 node scripts/header.mjs                     # generate c/cesium_runtime.h (--check compares)
+node scripts/notices.mjs                    # write wasm/THIRD-PARTY-NOTICES.md after Cargo.lock changes (--check compares); 2.0's runtime:notices also copies it into the license files
 node scripts/ctest.mjs                      # build the C library and run the C test program against it
 node scripts/math-vectors.mjs               # the math and frames crates as WebAssembly, against the native tests' vector records
 node scripts/math-cross-build.mjs           # the seeded cross-build check: native, x86_64 (Rosetta, on a Mac) and wasm32, line by line

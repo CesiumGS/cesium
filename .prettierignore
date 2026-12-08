@@ -63,3 +63,6 @@ work/
 
 # Written by scripts/frameFixtures.py; a reformat would be undone on regeneration.
 test/fixtures/frames/*.json
+
+# Generated from Cargo.lock and the toolchain by cesium-runtime/scripts/notices.mjs; license texts byte for byte (CS-1958).
+cesium-runtime/wasm/THIRD-PARTY-NOTICES.md

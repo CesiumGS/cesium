@@ -11,7 +11,9 @@ publish.workspace = true
 # The static library native hosts link is libcesium_runtime.a
 # (cesium_runtime.lib with MSVC). Build it with the `native` profile, which
 # unwinds (Cargo.toml at the workspace root); the rlib is for this crate's
-# own tests.
+# own tests. The third-party notices (scripts/notices.mjs) list the crates
+# linked per target: when the targets this library is built for change, change
+# ARTIFACTS there too.
 name = "cesium_runtime"
 crate-type = ["staticlib", "rlib"]
 

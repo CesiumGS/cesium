@@ -22,6 +22,7 @@
     },
     "./cesium_shader.wasm": "./cesium_shader.wasm",
     "./cesium_shader.size.json": "./cesium_shader.size.json",
+    "./THIRD-PARTY-NOTICES.md": "./THIRD-PARTY-NOTICES.md",
     "./package.json": "./package.json"
   },
   "files": [
@@ -31,6 +32,7 @@
     "cesium_runtime_tile.js",
     "cesium_runtime_tile.d.ts",
     "README.md",
+    "THIRD-PARTY-NOTICES.md",
     "cesium_shader.wasm",
     "cesium_shader.js",
     "cesium_shader.d.ts",

@@ -2,9 +2,10 @@
 id: CS-1958
 title: "Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins"
 kind: work
-state: planned
+state: done
 created: 2026-12-05
 project: CS-1648
+claimed_by: orch-11-CS-1958
 ---
 
 > **Source:** CS-1909's review, relayed by orch-11 on 2026-12-05: pxfm (confirmed in the shipped module), Rust's std and compiler-builtins aren't credited in `@cesium/core`'s LICENSE.md.
