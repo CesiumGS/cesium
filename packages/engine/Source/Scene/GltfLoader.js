@@ -108,7 +108,7 @@ const GltfLoaderState = {
    */
   LOADED: 2,
   /**
-   * The state of the loader while creating GPU resources.
+   * The state of the loader while creating textures.
    *
    * @type {number}
    * @constant
@@ -116,31 +116,6 @@ const GltfLoaderState = {
    * @private
    */
   PROCESSING: 3,
-  /**
-   * For some features like handling CESIUM_primitive_outlines, the geometry
-   * is modified while loading. The post-processing state creates the buffers
-   * of the modified geometry once the other geometry is ready.
-   * <p>
-   * This state is not used for asynchronous texture loading.
-   * </p>
-   *
-   * @type {number}
-   * @constant
-   *
-   * @private
-   */
-  POST_PROCESSING: 4,
-  /**
-   * Once the processing/post-processing states are finished, the loader
-   * enters the processed state (sometimes from a promise chain). The next
-   * call to process() will advance to the ready state.
-   *
-   * @type {number}
-   * @constant
-   *
-   * @private
-   */
-  PROCESSED: 5,
   /**
    * When the loader reaches the ready state, the loaders' promise will be
    * resolved.
@@ -150,7 +125,7 @@ const GltfLoaderState = {
    *
    * @private
    */
-  READY: 6,
+  READY: 4,
   /**
    * If an error occurs at any point, the loader switches to the failed state.
    *
@@ -159,7 +134,7 @@ const GltfLoaderState = {
    *
    * @private
    */
-  FAILED: 7,
+  FAILED: 5,
   /**
    * If unload() is called, the loader switches to the unloaded state.
    *
@@ -168,7 +143,7 @@ const GltfLoaderState = {
    *
    * @private
    */
-  UNLOADED: 8,
+  UNLOADED: 6,
 };
 
 /**
@@ -191,9 +166,6 @@ class GltfLoader extends ResourceLoader {
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.Z] The forward-axis of the glTF model.
-   * @param {boolean} [options.loadAttributesFor2D=false] If <code>true</code>, load the positions buffer and any instanced attribute buffers as typed arrays for accurately projecting models to 2D.
-   * @param {boolean} [options.enablePick=false]  If <code>true</code>, load the positions buffer, any instanced attribute buffers, and index buffer as typed arrays for CPU-enabled picking in WebGL1.
-   * @param {boolean} [options.loadIndicesForWireframe=false] If <code>true</code>, load the index buffer as both a buffer and typed array. The latter is useful for creating wireframe indices in WebGL1.
    * @param {boolean} [options.loadPrimitiveOutline=true] If <code>true</code>, load outlines from the {@link https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/CESIUM_primitive_outline|CESIUM_primitive_outline} extension. This can be set false to avoid post-processing geometry at load time.
    * @param {boolean} [options.loadForClassification=false] If <code>true</code> and if the model has feature IDs, load the feature IDs and indices as typed arrays. This is useful for batching features for classification.
    * @param {boolean} [options.renameBatchIdSemantic=false] If <code>true</code>, rename _BATCHID or BATCHID to _FEATURE_ID_0. This is used for .b3dm models
@@ -210,9 +182,6 @@ class GltfLoader extends ResourceLoader {
       incrementallyLoadTextures = true,
       upAxis = Axis.Y,
       forwardAxis = Axis.Z,
-      loadAttributesFor2D = false,
-      enablePick = false,
-      loadIndicesForWireframe = false,
       loadPrimitiveOutline = true,
       loadForClassification = false,
       renameBatchIdSemantic = false,
@@ -233,9 +202,6 @@ class GltfLoader extends ResourceLoader {
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
-    this._loadAttributesFor2D = loadAttributesFor2D;
-    this._enablePick = enablePick;
-    this._loadIndicesForWireframe = loadIndicesForWireframe;
     this._loadPrimitiveOutline = loadPrimitiveOutline;
     this._loadForClassification = loadForClassification;
     this._renameBatchIdSemantic = renameBatchIdSemantic;
@@ -250,36 +216,25 @@ class GltfLoader extends ResourceLoader {
     this._state = GltfLoaderState.NOT_LOADED;
     this._textureState = GltfLoaderState.NOT_LOADED;
     this._promise = undefined;
-    this._processError = undefined;
     this._textureErrors = [];
 
-    // Information about whether to load primitives as typed arrays or buffers,
-    // and whether post-processing is needed after loading (e.g. for
-    // generating outlines), by primitive
-    this._primitiveLoadPlans = new Map();
+    // Information about whether post-processing is needed after loading
+    // (e.g. for generating outlines)
+    this._primitiveLoadPlans = [];
 
     // Promises of the data loaded before load() resolves
     this._loaderPromises = [];
-    // Promises of the typed arrays that process() loads from data loaders
-    this._typedArrayPromises = [];
     this._textureLoaders = [];
     this._textureCallbacks = [];
     this._failedTextureLoaders = new Set();
     this._bufferViewLoaders = [];
     this._dataLoaders = [];
     this._imageLoaders = [];
-    this._geometryLoaders = [];
-    this._geometryCallbacks = [];
+    this._metadataTextureLoaders = [];
+    this._metadataTextureCallbacks = [];
     this._structuralMetadataLoader = undefined;
     this._meshPrimitiveGpmLoader = undefined;
-    this._loadResourcesPromise = undefined;
-    this._resourcesLoaded = false;
     this._texturesLoaded = false;
-
-    // In some cases where geometry post-processing is needed (like generating
-    // outlines) new attributes are added that may have GPU resources attached.
-    // The GltfLoader will own the resources and store them here.
-    this._postProcessBuffers = [];
 
     // Loaded results
     this._components = undefined;
@@ -380,27 +335,10 @@ class GltfLoader extends ResourceLoader {
     }
 
     if (this._state === GltfLoaderState.PROCESSING) {
-      processLoaders(this, frameState);
+      processMetadataTextures(this, frameState);
     }
 
-    if (
-      this._resourcesLoaded &&
-      this._state === GltfLoaderState.POST_PROCESSING
-    ) {
-      generateBuffers(this, frameState.context);
-      this._state = GltfLoaderState.PROCESSED;
-    }
-
-    if (this._resourcesLoaded && this._state === GltfLoaderState.PROCESSED) {
-      // The data loaders can be unloaded once the buffers and typed arrays
-      // are created
-      unloadDataLoaders(this);
-
-      this._state = GltfLoaderState.READY;
-      return true;
-    }
-
-    return false;
+    return this._state === GltfLoaderState.READY;
   }
 
   /**
@@ -473,13 +411,6 @@ class GltfLoader extends ResourceLoader {
     Check.typeOf.object("frameState", frameState);
     //>>includeEnd('debug');
 
-    if (defined(this._processError)) {
-      this._state = GltfLoaderState.FAILED;
-      const error = this._processError;
-      this._processError = undefined;
-      handleError(this, error);
-    }
-
     // Pop the next error of the list in case there are multiple
     const textureError = this._textureErrors.pop();
     if (defined(textureError)) {
@@ -539,8 +470,7 @@ class GltfLoader extends ResourceLoader {
     unloadBufferViewLoaders(this);
     unloadDataLoaders(this);
     unloadImageLoaders(this);
-    unloadGeometry(this);
-    unloadGeneratedAttributes(this);
+    unloadMetadataTextures(this);
     unloadStructuralMetadata(this);
     unloadMeshPrimitiveGpm(this);
 
@@ -633,7 +563,7 @@ function setStructuralMetadata(loader) {
 }
 
 function generateOutlines(loader) {
-  for (const loadPlan of loader._primitiveLoadPlans.values()) {
+  for (const loadPlan of loader._primitiveLoadPlans) {
     if (loadPlan.needsOutlines) {
       loadPlan.generateOutlines();
     }
@@ -641,8 +571,7 @@ function generateOutlines(loader) {
 }
 
 /**
- * Requests the GPU resources of the component tree, and loads the typed
- * arrays it needs from the data loaders.
+ * Requests the textures of the component tree.
  *
  * @param {GltfLoader} loader
  * @param {FrameState} frameState
@@ -657,22 +586,9 @@ function createGpuResources(loader, frameState) {
   const components = loader._components;
   const nodes = components.nodes;
   for (let i = 0; i < nodes.length; i++) {
-    const node = nodes[i];
-    const instances = node.instances;
-    const hasInstances = defined(instances);
-
-    const primitives = node.primitives;
+    const primitives = nodes[i].primitives;
     for (let j = 0; j < primitives.length; j++) {
-      createPrimitiveGpuResources(
-        loader,
-        primitives[j],
-        hasInstances,
-        frameState,
-      );
-    }
-
-    if (hasInstances) {
-      createInstancesGpuResources(loader, instances, frameState);
+      createPrimitiveTextures(loader, primitives[j], frameState);
     }
   }
 
@@ -681,77 +597,16 @@ function createGpuResources(loader, frameState) {
     createMetadataGpuResources(loader, structuralMetadata, frameState);
   }
 
-  // The texture loaders hold their own references to the image loaders
+  // The texture loaders hold their own references to the image loaders, and
+  // the model's GPU resources hold their own references to the data loaders
   unloadImageLoaders(loader);
-
-  loader._loadResourcesPromise = Promise.all(loader._typedArrayPromises)
-    .then(() => {
-      loader._resourcesLoaded = true;
-    })
-    .catch((error) => {
-      loader._processError = error;
-    });
+  unloadDataLoaders(loader);
 
   loader._state = GltfLoaderState.PROCESSING;
   loader._textureState = GltfLoaderState.PROCESSING;
 }
 
-function createPrimitiveGpuResources(
-  loader,
-  primitive,
-  hasInstances,
-  frameState,
-) {
-  const loadPlan = loader._primitiveLoadPlans.get(primitive);
-  const isGaussianSplat = loadPlan.needsGaussianSplats;
-
-  const attributes = primitive.attributes;
-  for (let i = 0; i < attributes.length; i++) {
-    const attribute = attributes[i];
-    const usage = getVertexAttributeUsage(
-      loader,
-      attribute,
-      hasInstances,
-      isGaussianSplat,
-      frameState,
-    );
-    createAttributeGpuResources(loader, attribute, usage, loadPlan, frameState);
-  }
-
-  // Morph target positions are projected to 2D even when the node has instances
-  const morphTargets = primitive.morphTargets;
-  for (let i = 0; i < morphTargets.length; i++) {
-    const morphTargetAttributes = morphTargets[i].attributes;
-    for (let j = 0; j < morphTargetAttributes.length; j++) {
-      const attribute = morphTargetAttributes[j];
-      const usage = getVertexAttributeUsage(
-        loader,
-        attribute,
-        false,
-        isGaussianSplat,
-        frameState,
-      );
-      createAttributeGpuResources(
-        loader,
-        attribute,
-        usage,
-        loadPlan,
-        frameState,
-      );
-    }
-  }
-
-  const indices = primitive.indices;
-  if (defined(indices)) {
-    const usage = getIndicesUsage(
-      loader,
-      primitive,
-      isGaussianSplat,
-      frameState,
-    );
-    createIndicesGpuResources(loader, indices, usage, loadPlan, frameState);
-  }
-
+function createPrimitiveTextures(loader, primitive, frameState) {
   const material = primitive.material;
   if (defined(material)) {
     const textureReaders = getMaterialTextureReaders(material);
@@ -766,277 +621,6 @@ function createPrimitiveGpuResources(
     if (featureId instanceof FeatureIdTexture) {
       createTextureGpuResources(loader, featureId.textureReader, frameState);
     }
-  }
-}
-
-function createInstancesGpuResources(loader, instances, frameState) {
-  const attributes = instances.attributes;
-  let hasRotation = false;
-  for (let i = 0; i < attributes.length; i++) {
-    if (attributes[i].semantic === InstanceAttributeSemantic.ROTATION) {
-      hasRotation = true;
-    }
-  }
-
-  for (let i = 0; i < attributes.length; i++) {
-    const attribute = attributes[i];
-    const usage = getInstanceAttributeUsage(
-      loader,
-      attribute,
-      hasRotation,
-      frameState,
-    );
-    createAttributeGpuResources(
-      loader,
-      attribute,
-      usage,
-      undefined,
-      frameState,
-    );
-  }
-}
-
-/**
- * @typedef {object} GltfLoader.GpuResourceUsage
- * @property {boolean} loadBuffer Whether to create a GPU buffer.
- * @property {boolean} loadTypedArray Whether to keep a tightly packed typed array.
- * @private
- */
-
-/**
- * Decides whether a vertex attribute needs a buffer, a typed array, or both.
- *
- * @param {GltfLoader} loader
- * @param {ModelComponents.Attribute} attribute
- * @param {boolean} hasInstances
- * @param {boolean} isGaussianSplat
- * @param {FrameState} frameState
- * @returns {GltfLoader.GpuResourceUsage}
- * @private
- */
-function getVertexAttributeUsage(
-  loader,
-  attribute,
-  hasInstances,
-  isGaussianSplat,
-  frameState,
-) {
-  if (isGaussianSplat) {
-    // Gaussian splats are sorted and rendered from typed arrays
-    return { loadBuffer: false, loadTypedArray: true };
-  }
-
-  const semantic = attribute.semantic;
-  const isPositionAttribute = semantic === VertexAttributeSemantic.POSITION;
-  const isFeatureIdAttribute = semantic === VertexAttributeSemantic.FEATURE_ID;
-
-  const loadTypedArrayFor2D =
-    isPositionAttribute &&
-    !hasInstances &&
-    loader._loadAttributesFor2D &&
-    !frameState.scene3DOnly;
-  const loadTypedArrayForPicking =
-    isPositionAttribute && loader._enablePick && !frameState.context.webgl2;
-  const loadTypedArrayForClassification =
-    loader._loadForClassification && isFeatureIdAttribute;
-
-  return {
-    loadBuffer: true,
-    loadTypedArray:
-      loadTypedArrayFor2D ||
-      loadTypedArrayForPicking ||
-      loadTypedArrayForClassification,
-  };
-}
-
-/**
- * Decides whether an instance attribute needs a buffer, a typed array, or both.
- *
- * @param {GltfLoader} loader
- * @param {ModelComponents.Attribute} attribute
- * @param {boolean} hasRotation
- * @param {FrameState} frameState
- * @returns {GltfLoader.GpuResourceUsage}
- * @private
- */
-function getInstanceAttributeUsage(loader, attribute, hasRotation, frameState) {
-  const semantic = attribute.semantic;
-  const isTransformAttribute =
-    semantic === InstanceAttributeSemantic.TRANSLATION ||
-    semantic === InstanceAttributeSemantic.ROTATION ||
-    semantic === InstanceAttributeSemantic.SCALE;
-  const isTranslationAttribute =
-    semantic === InstanceAttributeSemantic.TRANSLATION;
-
-  // Load the attributes as typed arrays only if:
-  // - the instances have rotations. This only applies to the transform attributes,
-  //   since The instance matrices are computed on the CPU. This avoids the
-  //   expensive quaternion -> rotation matrix conversion in the shader.
-  // - GPU instancing is not supported.
-  const loadAsTypedArrayOnly =
-    (hasRotation && isTransformAttribute) ||
-    !frameState.context.instancedArrays;
-  const loadTypedArrayForPicking =
-    loader._enablePick && !frameState.context.webgl2;
-
-  // Load the translations as a typed array in addition to the buffer if
-  // - the accessor does not have a min and max. The values will be used
-  //   for computing an accurate bounding volume.
-  // - the model will be projected to 2D.
-  const hasTranslationMinMax = defined(attribute.min) && defined(attribute.max);
-  const loadFor2D = loader._loadAttributesFor2D && !frameState.scene3DOnly;
-  const loadTranslationAsTypedArray =
-    isTranslationAttribute &&
-    (!hasTranslationMinMax || loadFor2D || loadTypedArrayForPicking);
-
-  return {
-    loadBuffer: !loadAsTypedArrayOnly,
-    loadTypedArray: loadAsTypedArrayOnly || loadTranslationAsTypedArray,
-  };
-}
-
-/**
- * Decides whether indices need a buffer, a typed array, or both.
- *
- * @param {GltfLoader} loader
- * @param {ModelComponents.Primitive} primitive
- * @param {boolean} isGaussianSplat
- * @param {FrameState} frameState
- * @returns {GltfLoader.GpuResourceUsage}
- * @private
- */
-function getIndicesUsage(loader, primitive, isGaussianSplat, frameState) {
-  if (isGaussianSplat) {
-    return { loadBuffer: false, loadTypedArray: true };
-  }
-
-  let hasFeatureIds = false;
-  const attributes = primitive.attributes;
-  for (let i = 0; i < attributes.length; i++) {
-    if (attributes[i].semantic === VertexAttributeSemantic.FEATURE_ID) {
-      hasFeatureIds = true;
-    }
-  }
-
-  // Load the index buffer as a typed array to generate wireframes or pick in WebGL1.
-  const loadForCpuOperations =
-    (loader._loadIndicesForWireframe || loader._enablePick) &&
-    !frameState.context.webgl2;
-
-  // Load the index buffer as a typed array to batch features together for classification.
-  const loadForClassification = loader._loadForClassification && hasFeatureIds;
-
-  const hasEdgeVisibility = defined(primitive.edgeVisibility);
-
-  return {
-    loadBuffer: true,
-    loadTypedArray:
-      loadForCpuOperations || loadForClassification || hasEdgeVisibility,
-  };
-}
-
-function createAttributeGpuResources(
-  loader,
-  attribute,
-  usage,
-  loadPlan,
-  frameState,
-) {
-  const vertexDataLoader = attribute.vertexDataLoader;
-  if (!defined(vertexDataLoader)) {
-    // Outline results are in typed arrays, and get buffers once the other
-    // geometry is ready
-    if (defined(attribute.typedArray) && defined(loadPlan)) {
-      for (const attributePlan of loadPlan.attributePlans) {
-        if (attributePlan.attribute === attribute) {
-          attributePlan.loadBuffer = usage.loadBuffer;
-          attributePlan.loadTypedArray = usage.loadTypedArray;
-        }
-      }
-    }
-    return;
-  }
-
-  attribute.vertexDataLoader = undefined;
-
-  if (usage.loadBuffer) {
-    const vertexBufferLoader = getVertexBufferLoader(
-      loader,
-      vertexDataLoader,
-      frameState,
-    );
-
-    const index = loader._geometryLoaders.length;
-    loader._geometryLoaders.push(vertexBufferLoader);
-
-    // This can only execute once vertexBufferLoader.process() has run and returns true
-    // Save this finish callback by the loader index so it can be called
-    // in process().
-    loader._geometryCallbacks[index] = () => {
-      attribute.buffer = vertexBufferLoader.buffer;
-      if (defined(vertexBufferLoader.quantization)) {
-        attribute.quantization = vertexBufferLoader.quantization;
-      }
-    };
-  }
-
-  if (usage.loadTypedArray) {
-    const isSpzPosition =
-      defined(loadPlan) &&
-      loadPlan.needsGaussianSplats &&
-      attribute.semantic === VertexAttributeSemantic.POSITION;
-    const promise = loadAttributeTypedArray(
-      loader,
-      attribute,
-      vertexDataLoader,
-      usage.loadBuffer,
-      isSpzPosition,
-    );
-    loader._typedArrayPromises.push(promise);
-  }
-}
-
-function createIndicesGpuResources(
-  loader,
-  indices,
-  usage,
-  loadPlan,
-  frameState,
-) {
-  const indexDataLoader = indices.indexDataLoader;
-  if (!defined(indexDataLoader)) {
-    // Outline results are in typed arrays, and get buffers once the other
-    // geometry is ready
-    if (defined(indices.typedArray)) {
-      loadPlan.indicesPlan.loadBuffer = usage.loadBuffer;
-      loadPlan.indicesPlan.loadTypedArray = usage.loadTypedArray;
-    }
-    return;
-  }
-
-  indices.indexDataLoader = undefined;
-
-  if (usage.loadBuffer) {
-    const indexBufferLoader = getIndexBufferLoader(
-      loader,
-      indexDataLoader,
-      frameState,
-    );
-
-    const index = loader._geometryLoaders.length;
-    loader._geometryLoaders.push(indexBufferLoader);
-    // This can only execute once indexBufferLoader.process() has run and returns true
-    // Save this finish callback by the loader index so it can be called
-    // in process().
-    loader._geometryCallbacks[index] = () => {
-      indices.indexDatatype = indexBufferLoader.indexDatatype;
-      indices.buffer = indexBufferLoader.buffer;
-    };
-  }
-
-  if (usage.loadTypedArray) {
-    const promise = loadIndicesTypedArray(loader, indices, indexDataLoader);
-    loader._typedArrayPromises.push(promise);
   }
 }
 
@@ -1102,21 +686,20 @@ function createTextureGpuResources(loader, textureReader, frameState) {
   };
 }
 
-function processLoaders(loader, frameState) {
+function processMetadataTextures(loader, frameState) {
   let ready = true;
-  const geometryLoaders = loader._geometryLoaders;
-  for (let i = 0; i < geometryLoaders.length; ++i) {
-    const geometryReady = geometryLoaders[i].process(frameState);
-    if (geometryReady && defined(loader._geometryCallbacks[i])) {
-      loader._geometryCallbacks[i]();
-      loader._geometryCallbacks[i] = undefined;
+  const textureLoaders = loader._metadataTextureLoaders;
+  for (let i = 0; i < textureLoaders.length; ++i) {
+    const textureReady = textureLoaders[i].process(frameState);
+    if (textureReady && defined(loader._metadataTextureCallbacks[i])) {
+      loader._metadataTextureCallbacks[i]();
+      loader._metadataTextureCallbacks[i] = undefined;
     }
-    ready = ready && geometryReady;
+    ready = ready && textureReady;
   }
 
   if (ready) {
-    // Geometry requires further processing
-    loader._state = GltfLoaderState.POST_PROCESSING;
+    loader._state = GltfLoaderState.READY;
   }
 }
 
@@ -1143,52 +726,13 @@ function createMetadataGpuResources(loader, structuralMetadata, frameState) {
           asynchronous: loader._asynchronous,
         });
 
-        const index = loader._geometryLoaders.length;
-        loader._geometryLoaders.push(textureLoader);
-        loader._geometryCallbacks[index] = () => {
+        const index = loader._metadataTextureLoaders.length;
+        loader._metadataTextureLoaders.push(textureLoader);
+        loader._metadataTextureCallbacks[index] = () => {
           textureReader.texture = textureLoader.texture;
         };
       }
     }
-  }
-}
-
-function generateBuffers(loader, context) {
-  for (const loadPlan of loader._primitiveLoadPlans.values()) {
-    if (loadPlan.needsOutlines) {
-      loadPlan.generateBuffers(context);
-      // The glTF loader takes ownership of the buffers generated from the
-      // outline results. This way they can be destroyed when the loader is
-      // destroyed.
-      gatherPostProcessBuffers(loader, loadPlan);
-    }
-  }
-}
-
-function gatherPostProcessBuffers(loader, primitiveLoadPlan) {
-  const buffers = loader._postProcessBuffers;
-  const primitive = primitiveLoadPlan.primitive;
-
-  const outlineCoordinates = primitive.outlineCoordinates;
-  if (defined(outlineCoordinates)) {
-    // outline coordinates are always loaded as a buffer.
-    buffers.push(outlineCoordinates.buffer);
-  }
-
-  // to do post-processing, all the attributes are loaded as typed arrays
-  // so if a buffer exists, it was newly generated
-  const attributes = primitive.attributes;
-  for (let i = 0; i < attributes.length; i++) {
-    const attribute = attributes[i];
-    if (defined(attribute.buffer)) {
-      buffers.push(attribute.buffer);
-    }
-  }
-
-  // Similarly for the indices.
-  const indices = primitive.indices;
-  if (defined(indices) && defined(indices.buffer)) {
-    buffers.push(indices.buffer);
   }
 }
 
@@ -1217,14 +761,6 @@ function getVertexDataLoader(
   });
 }
 
-function getVertexBufferLoader(loader, vertexDataLoader, frameState) {
-  return ResourceCache.getVertexBufferLoader({
-    vertexDataLoader: vertexDataLoader,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
-  });
-}
-
 function getIndexDataLoader(loader, accessorId, primitive, draco) {
   return ResourceCache.getIndexDataLoader({
     gltf: loader.gltfJson,
@@ -1233,14 +769,6 @@ function getIndexDataLoader(loader, accessorId, primitive, draco) {
     baseResource: loader._baseResource,
     primitive: primitive,
     draco: draco,
-  });
-}
-
-function getIndexBufferLoader(loader, indexDataLoader, frameState) {
-  return ResourceCache.getIndexBufferLoader({
-    indexDataLoader: indexDataLoader,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
   });
 }
 
@@ -1599,72 +1127,30 @@ function isClassificationAttribute(attributeSemantic) {
   return isPositionAttribute || isFeatureIdAttribute || isTexcoordAttribute;
 }
 
-function computeSpzPositionMinMax(attribute) {
-  const positions = attribute.typedArray;
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-
-  for (let i = 0; i < positions.length; i += 3) {
-    const x = positions[i];
-    const y = positions[i + 1];
-    const z = positions[i + 2];
-
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-    minY = Math.min(minY, y);
-    maxY = Math.max(maxY, y);
-    minZ = Math.min(minZ, z);
-    maxZ = Math.max(maxZ, z);
-  }
-
-  attribute.min = new Cartesian3(minX, minY, minZ);
-  attribute.max = new Cartesian3(maxX, maxY, maxZ);
-}
-
 /**
- * Sets the packed values of an attribute from its loaded data loader.
+ * Loads the tightly packed values of an attribute into its typed array.
  *
+ * @param {GltfLoader} loader
  * @param {ModelComponents.Attribute} attribute
  * @param {GltfVertexDataLoader} vertexDataLoader
- * @param {boolean} hasBuffer Whether the attribute also has a buffer of the data loader's values.
+ * @returns {Promise<void>}
  * @private
  */
-function setPackedTypedArray(attribute, vertexDataLoader, hasBuffer) {
-  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
-  if (defined(vertexDataLoader.quantization)) {
-    attribute.quantization = vertexDataLoader.quantization;
-  }
-
-  if (!hasBuffer) {
-    // If the buffer isn't loaded, then the accessor's byteOffset and
-    // byteStride should be ignored, since values are only available in a
-    // tightly packed typed array
-    attribute.byteOffset = 0;
-    attribute.byteStride = undefined;
-  }
-}
-
-async function loadAttributeTypedArray(
-  loader,
-  attribute,
-  vertexDataLoader,
-  hasBuffer,
-  computeMinMax,
-) {
+async function loadPackedAttribute(loader, attribute, vertexDataLoader) {
   await vertexDataLoader.load();
   if (loader.isDestroyed() || vertexDataLoader.isDestroyed()) {
     return;
   }
 
-  setPackedTypedArray(attribute, vertexDataLoader, hasBuffer);
-
-  if (computeMinMax && defined(attribute.typedArray)) {
-    computeSpzPositionMinMax(attribute);
+  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
+  if (defined(vertexDataLoader.quantization)) {
+    attribute.quantization = vertexDataLoader.quantization;
   }
+
+  // The values are only available tightly packed, so the accessor's
+  // byteOffset and byteStride no longer apply
+  attribute.byteOffset = 0;
+  attribute.byteStride = undefined;
 }
 
 function loadAttribute(
@@ -1782,17 +1268,15 @@ function loadIndices(loader, accessorId, primitive) {
  */
 function loadOutlineGeometry(loader, loadPlan) {
   const promises = [];
-  for (const { attribute } of loadPlan.attributePlans) {
+  for (const attribute of loadPlan.attributes) {
     const vertexDataLoader = attribute.vertexDataLoader;
     if (defined(vertexDataLoader)) {
       attribute.vertexDataLoader = undefined;
-      promises.push(
-        loadAttributeTypedArray(loader, attribute, vertexDataLoader, false),
-      );
+      promises.push(loadPackedAttribute(loader, attribute, vertexDataLoader));
     }
   }
 
-  const indices = loadPlan.indicesPlan?.indices;
+  const indices = loadPlan.primitive.indices;
   if (defined(indices)) {
     const indexDataLoader = indices.indexDataLoader;
     indices.indexDataLoader = undefined;
@@ -2270,9 +1754,7 @@ function loadMorphTarget(loader, target, primitiveLoadPlan) {
 
     // The load plan doesn't need to distinguish morph target attributes from
     // regular attributes
-    primitiveLoadPlan.attributePlans.push(
-      new PrimitiveLoadPlan.AttributeLoadPlan(attribute),
-    );
+    primitiveLoadPlan.attributes.push(attribute);
   }
 
   return morphTarget;
@@ -2430,7 +1912,7 @@ function loadEdgeVisibility(loader, edgeVisibilityExtension) {
 function loadPrimitive(loader, gltfPrimitive) {
   const primitive = new Primitive();
   const primitivePlan = new PrimitiveLoadPlan(primitive);
-  loader._primitiveLoadPlans.set(primitive, primitivePlan);
+  loader._primitiveLoadPlans.push(primitivePlan);
 
   const materialId = gltfPrimitive.material;
   if (defined(materialId)) {
@@ -2475,10 +1957,6 @@ function loadPrimitive(loader, gltfPrimitive) {
   //support the latest glTF spec and the legacy extension
   const spzExtension = fetchSpzExtensionFrom(extensions);
 
-  if (defined(spzExtension)) {
-    primitivePlan.needsGaussianSplats = true;
-  }
-
   const loadForClassification = loader._loadForClassification;
   const draco = extensions.KHR_draco_mesh_compression;
 
@@ -2509,9 +1987,7 @@ function loadPrimitive(loader, gltfPrimitive) {
         spzExtension,
       );
 
-      primitivePlan.attributePlans.push(
-        new PrimitiveLoadPlan.AttributeLoadPlan(attribute),
-      );
+      primitivePlan.attributes.push(attribute);
       primitive.attributes.push(attribute);
     }
   }
@@ -2528,13 +2004,7 @@ function loadPrimitive(loader, gltfPrimitive) {
 
   const indices = gltfPrimitive.indices;
   if (defined(indices)) {
-    const loadedIndices = loadIndices(loader, indices, gltfPrimitive);
-    if (defined(loadedIndices)) {
-      primitivePlan.indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(
-        loadedIndices,
-      );
-      primitive.indices = loadedIndices;
-    }
+    primitive.indices = loadIndices(loader, indices, gltfPrimitive);
   }
 
   if (primitivePlan.needsOutlines) {
@@ -3400,25 +2870,14 @@ function unloadImageLoaders(loader) {
   loader._imageLoaders.length = 0;
 }
 
-function unloadGeometry(loader) {
-  const geometryLoaders = loader._geometryLoaders;
-  for (let i = 0; i < geometryLoaders.length; ++i) {
-    geometryLoaders[i] =
-      !geometryLoaders[i].isDestroyed() &&
-      ResourceCache.unload(geometryLoaders[i]);
-  }
-  loader._geometryLoaders.length = 0;
-}
-
-function unloadGeneratedAttributes(loader) {
-  const buffers = loader._postProcessBuffers;
-  for (let i = 0; i < buffers.length; i++) {
-    const buffer = buffers[i];
-    if (!buffer.isDestroyed()) {
-      buffer.destroy();
+function unloadMetadataTextures(loader) {
+  const textureLoaders = loader._metadataTextureLoaders;
+  for (let i = 0; i < textureLoaders.length; ++i) {
+    if (!textureLoaders[i].isDestroyed()) {
+      ResourceCache.unload(textureLoaders[i]);
     }
   }
-  buffers.length = 0;
+  loader._metadataTextureLoaders.length = 0;
 }
 
 function unloadStructuralMetadata(loader) {

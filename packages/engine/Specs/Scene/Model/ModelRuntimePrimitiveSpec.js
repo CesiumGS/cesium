@@ -40,7 +40,12 @@ describe("Scene/Model/ModelRuntimePrimitive", function () {
     attributes: [],
   };
   const mockNode = {};
+  // Hand-built attributes keep their quantization on themselves
+  const mockGpuResources = {
+    getQuantization: (attribute) => attribute.quantization,
+  };
   const mockModel = {
+    gpuResources: mockGpuResources,
     type: ModelType.GLTF,
     allowPicking: true,
     featureIdLabel: "featureId_0",
@@ -231,6 +236,7 @@ describe("Scene/Model/ModelRuntimePrimitive", function () {
         allowPicking: true,
         featureIdLabel: "pickingIds",
         content: {},
+        gpuResources: mockGpuResources,
       },
     });
 

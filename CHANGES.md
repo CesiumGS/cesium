@@ -33,6 +33,7 @@
 - Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
 - Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
+- Fixed point cloud and GeoJSON tiles that fail to decode or parse not raising `Cesium3DTileset.tileFailed`. [#14170](https://github.com/CesiumGS/cesium/pull/14170)
 
 ## 1.148.1 - 2026-12-02
 

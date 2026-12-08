@@ -23,7 +23,6 @@ import AlphaMode from "./AlphaMode.js";
 /** @import StructuralMetadata from "./StructuralMetadata.js"; */
 /** @import Texture from "../Renderer/Texture.js"; */
 /** @import VertexAttributeSemantic from "./VertexAttributeSemantic.js"; */
-/** @import Buffer from "../Renderer/Buffer.js"; */
 
 /**
  * Components for building models.
@@ -269,21 +268,14 @@ export class Attribute {
     this.vertexDataLoader = undefined;
 
     /**
-     * A typed array containing tightly-packed attribute values held in
-     * memory, such as the results of generating outlines.
+     * A typed array containing tightly-packed attribute values that the
+     * source holds in memory: the results of generating outlines, and the
+     * values of I3DM, PNTS, and GeoJSON content.
      *
      * @type {Uint8Array|Int8Array|Uint16Array|Int16Array|Uint32Array|Int32Array|Float32Array}
      * @ignore
      */
     this.typedArray = undefined;
-
-    /**
-     * A vertex buffer. Attribute values are accessed using byteOffset and byteStride.
-     *
-     * @type {Buffer}
-     * @ignore
-     */
-    this.buffer = undefined;
 
     /**
      * The byte offset of elements in the buffer.
@@ -328,14 +320,6 @@ export class Indices {
     this.count = undefined;
 
     /**
-     * An index buffer containing indices.
-     *
-     * @type {Buffer}
-     * @ignore
-     */
-    this.buffer = undefined;
-
-    /**
      * The loader holding the indices.
      *
      * @type {GltfIndexDataLoader|undefined}
@@ -344,8 +328,8 @@ export class Indices {
     this.indexDataLoader = undefined;
 
     /**
-     * A typed array containing indices held in memory, such as the results of
-     * generating outlines.
+     * A typed array containing indices that the source holds in memory: the
+     * results of generating outlines, and the indices of GeoJSON content.
      *
      * @type {Uint8Array|Uint16Array|Uint32Array}
      * @ignore

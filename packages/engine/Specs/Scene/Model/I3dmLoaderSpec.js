@@ -1,4 +1,5 @@
 import {
+  AttributeType,
   Cartesian3,
   Math as CesiumMath,
   Matrix4,
@@ -111,7 +112,6 @@ describe(
       const structuralMetadata = components.structuralMetadata;
       expect(structuralMetadata).toBeDefined();
 
-      let bufferCount = 0;
       for (let i = 0; i < components.nodes.length; i++) {
         const node = components.nodes[i];
 
@@ -123,9 +123,6 @@ describe(
           const attributesLength = instances.attributes.length;
           expect(attributesLength).toEqual(expectedSemantics.length);
 
-          const hasRotation =
-            expectedSemantics.indexOf(InstanceAttributeSemantic.ROTATION) >= 0;
-
           // Iterate through the attributes of the node with instances and check for all expected semantics.
           for (let j = 0; j < attributesLength; j++) {
             const attribute = node.instances.attributes[j];
@@ -134,31 +131,16 @@ describe(
             );
             expect(attribute.count).toEqual(instancesLength);
 
-            const isTransformAttribute =
-              attribute.semantic === InstanceAttributeSemantic.TRANSLATION ||
-              attribute.semantic === InstanceAttributeSemantic.ROTATION ||
-              attribute.semantic === InstanceAttributeSemantic.SCALE;
-
-            const isTranslationAttribute =
-              attribute.semantic === InstanceAttributeSemantic.TRANSLATION;
-
-            if (hasRotation && isTransformAttribute) {
-              expect(attribute.typedArray).toBeDefined();
-              expect(attribute.buffer).toBeUndefined();
-            } else if (isTranslationAttribute) {
-              expect(attribute.typedArray).toBeDefined();
-              expect(attribute.buffer).toBeDefined();
-              bufferCount++;
-            } else {
-              expect(attribute.typedArray).toBeUndefined();
-              expect(attribute.buffer).toBeDefined();
-              bufferCount++;
-            }
+            // The values are held in memory, and the model's GPU resources
+            // create the buffers
+            expect(attribute.typedArray).toBeDefined();
+            expect(attribute.typedArray.length).toEqual(
+              instancesLength *
+                AttributeType.getNumberOfComponents(attribute.type),
+            );
           }
         }
       }
-
-      expect(loader._buffers.length).toEqual(bufferCount);
     }
 
     it("releases array buffer when finished loading", function () {
@@ -432,19 +414,6 @@ describe(
           ],
           25,
         );
-      });
-    });
-
-    it("destroys buffers when unloaded", function () {
-      return loadI3dm(instancedGltfExternalUrl).then(function (loader) {
-        // This i3dm has a rotation attribute, so only the feature IDs
-        // are loaded in a buffer.
-        const buffers = loader._buffers;
-        expect(buffers.length).toBe(1);
-
-        const buffer = buffers[0];
-        loader.destroy();
-        expect(buffer.isDestroyed()).toBe(true);
       });
     });
 

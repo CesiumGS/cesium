@@ -107,7 +107,7 @@ class GltfIndexDataLoader extends ResourceLoader {
    *
    * @type {Uint8Array|Uint16Array|Uint32Array}
    * @readonly
-   * @private
+   * @ignore
    */
   get typedArray() {
     return this._typedArray;
@@ -119,7 +119,7 @@ class GltfIndexDataLoader extends ResourceLoader {
    *
    * @type {IndexDatatype}
    * @readonly
-   * @private
+   * @ignore
    */
   get indexDatatype() {
     return this._indexDatatype;

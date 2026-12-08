@@ -90,7 +90,7 @@ class ModelPrimitiveAccessSession {
   static createGeometryReader(primitive, gpuResources) {
     return new GeometryReader({
       availableAttributes: primitive.attributes.map((attribute) =>
-        ModelPrimitiveAccessSession.#getDescriptor(attribute),
+        ModelPrimitiveAccessSession.#getDescriptor(attribute, gpuResources),
       ),
       createReadSession: (options) =>
         new ModelPrimitiveAccessSession(primitive, gpuResources, options),
@@ -113,7 +113,7 @@ class ModelPrimitiveAccessSession {
           ModelPrimitiveAccessSession.#isWritable(attribute, gpuResources),
         )
         .map((attribute) =>
-          ModelPrimitiveAccessSession.#getDescriptor(attribute),
+          ModelPrimitiveAccessSession.#getDescriptor(attribute, gpuResources),
         ),
       createWriteSession: (options) =>
         new ModelPrimitiveAccessSession(
@@ -145,7 +145,7 @@ class ModelPrimitiveAccessSession {
     this.#onCommit = onCommit;
     const attributes = primitive.attributes;
     const descriptors = attributes.map((attribute) =>
-      ModelPrimitiveAccessSession.#getDescriptor(attribute),
+      ModelPrimitiveAccessSession.#getDescriptor(attribute, gpuResources),
     );
 
     const requested = options.attributes.map((requestedDescriptor) => {
@@ -256,6 +256,7 @@ class ModelPrimitiveAccessSession {
 
     let reader = ModelPrimitiveAccessSession.#createDecodedReader(
       attribute,
+      this.#gpuResources,
       attributeValues,
     );
 
@@ -306,6 +307,7 @@ class ModelPrimitiveAccessSession {
       if (attribute.semantic === VertexAttributeSemantic.POSITION) {
         ModelPrimitiveAccessSession.#updatePositionMinMax(
           attribute,
+          gpuResources,
           attributeValues,
         );
       }
@@ -318,7 +320,10 @@ class ModelPrimitiveAccessSession {
       // We must update the GPU buffer with the CPU values, and replace the attribute's typed array with them.
       if (!defined(bufferBytes)) {
         const cpuValues = /** @type {any} */ (values);
-        buffer?.copyFromArrayView(cpuValues, attribute.byteOffset);
+        buffer?.copyFromArrayView(
+          cpuValues,
+          gpuResources.getVertexLayout(attribute).byteOffset,
+        );
         gpuResources.setTypedArray(attribute, cpuValues);
         continue;
       }
@@ -334,6 +339,7 @@ class ModelPrimitiveAccessSession {
       if (defined(cpuCopy)) {
         ModelPrimitiveAccessSession.#packBufferValuesIntoTypedArray(
           attribute,
+          gpuResources,
           cpuCopy,
           attributeValues,
         );
@@ -399,7 +405,7 @@ class ModelPrimitiveAccessSession {
    */
   static #isWritable(attribute, gpuResources) {
     return (
-      !defined(attribute.quantization) &&
+      !defined(gpuResources.getQuantization(attribute)) &&
       !attribute.normalized &&
       (defined(gpuResources.getVertexBuffer(attribute)) ||
         defined(gpuResources.getTypedArray(attribute)))
@@ -412,10 +418,11 @@ class ModelPrimitiveAccessSession {
    * their glTF name, e.g. _TEMPERATURE.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @returns {GeometryAttributeDescriptor}
    * @ignore
    */
-  static #getDescriptor(attribute) {
+  static #getDescriptor(attribute, gpuResources) {
     const { semantic, setIndex } = attribute;
     let name = attribute.name;
     if (defined(semantic)) {
@@ -429,7 +436,7 @@ class ModelPrimitiveAccessSession {
         : attribute.type;
 
     const componentDatatype =
-      defined(attribute.quantization) || attribute.normalized
+      defined(gpuResources.getQuantization(attribute)) || attribute.normalized
         ? ComponentDatatype.FLOAT
         : attribute.componentDatatype;
 
@@ -445,21 +452,29 @@ class ModelPrimitiveAccessSession {
    * differs from how they decode when the attribute is quantized.
    *
    * @param {Attribute} attribute
-   * @returns {{componentDatatype: ComponentDatatype, componentCount: number, bytesPerComponent: number, byteStride: number}}
+   * @param {ModelGpuResources} gpuResources
+   * @returns {{componentDatatype: ComponentDatatype, componentCount: number, bytesPerComponent: number, byteOffset: number, byteStride: number}}
    * @ignore
    */
-  static #getAttributeLayout(attribute) {
-    const { componentDatatype, type } = attribute.quantization ?? attribute;
+  static #getAttributeLayout(attribute, gpuResources) {
+    const { componentDatatype, type } =
+      gpuResources.getQuantization(attribute) ?? attribute;
     const componentCount = ModelPrimitiveAccessSession.#getComponentCount(type);
 
     const bytesPerComponent = /** @type {any} */ (
       ComponentDatatype
     ).getSizeInBytes(componentDatatype);
 
-    const byteStride =
-      attribute.byteStride ?? componentCount * bytesPerComponent;
+    const layout = gpuResources.getVertexLayout(attribute);
+    const byteStride = layout.byteStride ?? componentCount * bytesPerComponent;
 
-    return { componentDatatype, componentCount, bytesPerComponent, byteStride };
+    return {
+      componentDatatype,
+      componentCount,
+      bytesPerComponent,
+      byteOffset: layout.byteOffset,
+      byteStride,
+    };
   }
 
   /**
@@ -497,6 +512,7 @@ class ModelPrimitiveAccessSession {
       if (readBackBuffers.has(buffer)) {
         return ModelPrimitiveAccessSession.#readGpuValues(
           attribute,
+          gpuResources,
           /** @type {Buffer} */ (buffer),
           readBackBytes,
         );
@@ -506,6 +522,7 @@ class ModelPrimitiveAccessSession {
       if (defined(cpuCopy)) {
         return ModelPrimitiveAccessSession.#readCpuValues(
           attribute,
+          gpuResources,
           cpuCopy,
           writable,
         );
@@ -535,7 +552,7 @@ class ModelPrimitiveAccessSession {
     }
 
     const { componentCount, bytesPerComponent, byteStride } =
-      ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
+      ModelPrimitiveAccessSession.#getAttributeLayout(attribute, gpuResources);
     const interleaved = byteStride !== componentCount * bytesPerComponent;
 
     return !(writable && interleaved);
@@ -546,14 +563,17 @@ class ModelPrimitiveAccessSession {
    * copy, so writes aren't applied until they're committed.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @param {TypedArray} cpuCopy The attribute's values retained in memory.
    * @param {boolean} writable
    * @returns {AttributeValues}
    * @ignore
    */
-  static #readCpuValues(attribute, cpuCopy, writable) {
-    const { componentCount } =
-      ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
+  static #readCpuValues(attribute, gpuResources, cpuCopy, writable) {
+    const { componentCount } = ModelPrimitiveAccessSession.#getAttributeLayout(
+      attribute,
+      gpuResources,
+    );
 
     return {
       values: writable ? cpuCopy.slice() : cpuCopy,
@@ -566,14 +586,15 @@ class ModelPrimitiveAccessSession {
    * once, even if several attributes are interleaved in it.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @param {Buffer} buffer The attribute's vertex buffer.
    * @param {Map<Buffer, Uint8Array>} readBackBytes The bytes of the buffers read back so far.
    * @returns {AttributeValues}
    * @ignore
    */
-  static #readGpuValues(attribute, buffer, readBackBytes) {
-    const { componentDatatype, bytesPerComponent, byteStride } =
-      ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
+  static #readGpuValues(attribute, gpuResources, buffer, readBackBytes) {
+    const { componentDatatype, bytesPerComponent, byteOffset, byteStride } =
+      ModelPrimitiveAccessSession.#getAttributeLayout(attribute, gpuResources);
 
     let bytes = readBackBytes.get(buffer);
     if (!defined(bytes)) {
@@ -587,8 +608,8 @@ class ModelPrimitiveAccessSession {
     const values = /** @type {any} */ (ComponentDatatype).createArrayBufferView(
       componentDatatype,
       bytes.buffer,
-      attribute.byteOffset,
-      Math.floor((bytes.byteLength - attribute.byteOffset) / bytesPerComponent),
+      byteOffset,
+      Math.floor((bytes.byteLength - byteOffset) / bytesPerComponent),
     );
 
     return {
@@ -603,12 +624,14 @@ class ModelPrimitiveAccessSession {
    * values, decoded.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @param {AttributeValues} attributeValues
    * @ignore
    */
-  static #updatePositionMinMax(attribute, attributeValues) {
+  static #updatePositionMinMax(attribute, gpuResources, attributeValues) {
     const read = ModelPrimitiveAccessSession.#createDecodedReader(
       attribute,
+      gpuResources,
       attributeValues,
     );
     const min = Cartesian3.fromElements(Infinity, Infinity, Infinity);
@@ -632,15 +655,23 @@ class ModelPrimitiveAccessSession {
    * be interleaved with other attributes, into its CPU typed array.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @param {TypedArray} cpuCopy The attribute's values retained in memory.
    * @param {AttributeValues} attributeValues
    * @ignore
    */
-  static #packBufferValuesIntoTypedArray(attribute, cpuCopy, attributeValues) {
+  static #packBufferValuesIntoTypedArray(
+    attribute,
+    gpuResources,
+    cpuCopy,
+    attributeValues,
+  ) {
     const { values, stride } = attributeValues;
     const valuesArray = /** @type {TypedArray} */ (values);
-    const { componentCount } =
-      ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
+    const { componentCount } = ModelPrimitiveAccessSession.#getAttributeLayout(
+      attribute,
+      gpuResources,
+    );
 
     for (let i = 0; i < attribute.count; ++i) {
       for (let c = 0; c < componentCount; ++c) {
@@ -655,25 +686,31 @@ class ModelPrimitiveAccessSession {
    * is stored.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @param {AttributeValues} attributeValues
    * @returns {GeometryAttributeReader}
    * @ignore
    */
-  static #createDecodedReader(attribute, attributeValues) {
+  static #createDecodedReader(attribute, gpuResources, attributeValues) {
     if (!defined(attributeValues.values)) {
       return ModelPrimitiveAccessSession.#createConstantReader(attribute);
     }
 
-    if (attribute.quantization?.octEncoded) {
+    const quantization = gpuResources.getQuantization(attribute);
+    if (quantization?.octEncoded) {
       return ModelPrimitiveAccessSession.#createOctDecodedReader(
         attribute,
+        gpuResources,
+        quantization,
         attributeValues,
       );
     }
 
-    if (defined(attribute.quantization)) {
+    if (defined(quantization)) {
       return ModelPrimitiveAccessSession.#createDequantizedReader(
         attribute,
+        gpuResources,
+        quantization,
         attributeValues,
       );
     }
@@ -681,6 +718,7 @@ class ModelPrimitiveAccessSession {
     if (attribute.normalized) {
       return ModelPrimitiveAccessSession.#createNormalizedReader(
         attribute,
+        gpuResources,
         attributeValues,
       );
     }
@@ -757,18 +795,21 @@ class ModelPrimitiveAccessSession {
    * Reads integers that the GPU normalizes to [0, 1] or [-1, 1].
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @param {AttributeValues} attributeValues
    * @returns {GeometryAttributeReader}
    * @ignore
    */
-  static #createNormalizedReader(attribute, attributeValues) {
+  static #createNormalizedReader(attribute, gpuResources, attributeValues) {
     const { values, stride } = attributeValues;
     const valuesArray = /** @type {TypedArray} */ (values);
     const componentCount = ModelPrimitiveAccessSession.#getComponentCount(
       attribute.type,
     );
-    const { scale, min } =
-      ModelPrimitiveAccessSession.#getNormalization(attribute);
+    const { scale, min } = ModelPrimitiveAccessSession.#getNormalization(
+      attribute,
+      gpuResources,
+    );
 
     return (vertexIndex, result, offset = 0) => {
       const base = vertexIndex * stride;
@@ -783,20 +824,28 @@ class ModelPrimitiveAccessSession {
    * Reads quantized values, scaling and offsetting them back to their original range.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
+   * @param {Quantization} quantization
    * @param {AttributeValues} attributeValues
    * @returns {GeometryAttributeReader}
    * @ignore
    */
-  static #createDequantizedReader(attribute, attributeValues) {
+  static #createDequantizedReader(
+    attribute,
+    gpuResources,
+    quantization,
+    attributeValues,
+  ) {
     const { values, stride } = attributeValues;
     const valuesArray = /** @type {TypedArray} */ (values);
     const componentCount = ModelPrimitiveAccessSession.#getComponentCount(
       attribute.type,
     );
-    const { scale, min } =
-      ModelPrimitiveAccessSession.#getNormalization(attribute);
+    const { scale, min } = ModelPrimitiveAccessSession.#getNormalization(
+      attribute,
+      gpuResources,
+    );
 
-    const quantization = /** @type {Quantization} */ (attribute.quantization);
     const stepSizes = ModelPrimitiveAccessSession.#pack(
       quantization.quantizedVolumeStepSize,
       attribute.type,
@@ -820,17 +869,25 @@ class ModelPrimitiveAccessSession {
    * Reads unit vectors, such as normals, stored as two oct-encoded components.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
+   * @param {Quantization} quantization
    * @param {AttributeValues} attributeValues
    * @returns {GeometryAttributeReader}
    * @ignore
    */
-  static #createOctDecodedReader(attribute, attributeValues) {
+  static #createOctDecodedReader(
+    attribute,
+    gpuResources,
+    quantization,
+    attributeValues,
+  ) {
     const { values, stride } = attributeValues;
     const valuesArray = /** @type {TypedArray} */ (values);
-    const { scale, min } =
-      ModelPrimitiveAccessSession.#getNormalization(attribute);
+    const { scale, min } = ModelPrimitiveAccessSession.#getNormalization(
+      attribute,
+      gpuResources,
+    );
 
-    const quantization = /** @type {Quantization} */ (attribute.quantization);
     const range = /** @type {number} */ (quantization.normalizationRange);
     const zxy = quantization.octEncodedZXY;
     const decoded = ModelPrimitiveAccessSession.#scratchCartesian3;
@@ -905,16 +962,17 @@ class ModelPrimitiveAccessSession {
    * isn't normalized, since quantized values must not be clamped.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @returns {{scale: number, min: number}}
    * @ignore
    */
-  static #getNormalization(attribute) {
+  static #getNormalization(attribute, gpuResources) {
     if (!attribute.normalized) {
       return { scale: 1.0, min: -Infinity };
     }
 
     const { componentDatatype } =
-      ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
+      ModelPrimitiveAccessSession.#getAttributeLayout(attribute, gpuResources);
 
     const divisor = /** @type {any} */ (
       ComponentDatatype
@@ -946,7 +1004,7 @@ class ModelPrimitiveAccessSession {
 
     // IndexDatatype values are the same WebGL constants as their ComponentDatatype counterparts.
     const typedArray = /** @type {any} */ (ComponentDatatype).createTypedArray(
-      indices.indexDatatype,
+      gpuResources.getIndexDatatype(indices),
       indices.count,
     );
 

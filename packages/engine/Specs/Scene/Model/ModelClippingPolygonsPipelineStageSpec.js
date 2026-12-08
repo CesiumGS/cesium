@@ -22,7 +22,7 @@ describe("Scene/Model/ModelClippingPolygonsPipelineStage", function () {
   // The stage reads the vector-based clipping data that is normally produced
   // during Model update; provide the pieces it consumes, then run the stage.
   function processWithRectangle(rectangle) {
-    const model = new Model({ loader: {}, resource: {} });
+    const model = new Model({ gpuResources: {}, resource: {} });
     model.clippingPolygons = new ClippingPolygonCollection({
       polygons: [new ClippingPolygon({ positions })],
     });
