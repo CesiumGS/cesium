@@ -41,3 +41,13 @@ The owner's reads (2026-11-23), to check first:
 ## Note (2026-12-04, alpha.1)
 
 Moved to alpha.1, in CS-1776, on the owner's word ("Move CS-1177 to alpha.1"). The starting point is CS-1152's ion run, 2026-12-04T23-16-15-224Z-mac-apple (84 of 84 runs valid). There, 2.0's CPU time per tick is about a third below 1.x's in the geometric mean, but its GPU-paced frame interval is above 1.x's in terrain-rainier, google-manhattan and osm-philadelphia, and equal in aec-design-site and nyc-buildings. The two GPU timers cover different work, so the GPU-paced frame interval is the like-for-like measure. A default found to be a cause (MSAA, HDR, resolution) comes back to the owner as a decision with its measured cost.
+
+## Note (2026-12-07): a host's measurement of a mid-size BIM model
+
+An outside host measured a public BIM model exported to a mesh tileset (261 tiles, about 100 MB), five runs each on one machine, in 1.x-era WebGL and in 2.0, through the same mesh export. Its findings, as reported:
+
+- 2.0 is GPU-bound at about 20 ms per tick by its own GPU timer (19.3 to 20.2 ms), flat across orbit, dolly and pan; WebGL takes about 9 to 13 ms. Pan is 21.9 against 8.9 ms, outside both noise bands.
+- A cost that is flat across camera paths points to a fixed per-tick or per-pixel cost (the sky and atmosphere, post stages, resolves), not to content. This item's sky-on-and-off step answers it first.
+- In 2.0's favor: CPU per tick 0.3 to 0.4 ms against 1.0 ms, and a JS heap of 35 MB against 90 MB.
+
+Time to the first image and GPU memory on that content are in CS-2007, with whether a host can turn off or scale each fixed pass.
