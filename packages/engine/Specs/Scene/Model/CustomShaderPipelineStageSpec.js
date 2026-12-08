@@ -96,12 +96,18 @@ describe("Scene/Model/CustomShaderPipelineStage", function () {
     fragmentShaderText: emptyFragmentShader,
   });
 
+  // Hand-built attributes keep their quantization on themselves
+  const mockGpuResources = {
+    getQuantization: (attribute) => attribute.quantization,
+  };
+
   function mockRenderResources(customShader) {
     return {
       shaderBuilder: new ShaderBuilder(),
       uniformMap: {},
       model: {
         customShader: customShader,
+        gpuResources: mockGpuResources,
       },
       lightingOptions: new ModelLightingOptions(),
       alphaOptions: new ModelAlphaOptions(),

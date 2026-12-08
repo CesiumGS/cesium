@@ -161,9 +161,12 @@ class ImageryPipelineStage {
   ) {
     const imageryTexCoordAttributes =
       modelPrimitiveImagery.imageryTexCoordAttributesPerProjection();
-    for (const imageryTexCoordAttribute of imageryTexCoordAttributes) {
+    const imageryTexCoordBuffers =
+      modelPrimitiveImagery.imageryTexCoordBuffersPerProjection();
+    for (let i = 0; i < imageryTexCoordAttributes.length; i++) {
       ImageryPipelineStage._addImageryTexCoordAttributeToRenderResources(
-        imageryTexCoordAttribute,
+        imageryTexCoordAttributes[i],
+        imageryTexCoordBuffers[i],
         primitiveRenderResources,
       );
     }
@@ -173,10 +176,12 @@ class ImageryPipelineStage {
    * Add the given attribute to the render resources
    *
    * @param {ModelComponents.Attribute} imageryTexCoordAttribute The attribute
+   * @param {Buffer} imageryTexCoordBuffer The vertex buffer of the attribute
    * @param {PrimitiveRenderResources} primitiveRenderResources The render resources
    */
   static _addImageryTexCoordAttributeToRenderResources(
     imageryTexCoordAttribute,
+    imageryTexCoordBuffer,
     primitiveRenderResources,
   ) {
     const componentsPerAttribute = AttributeType.getNumberOfComponents(
@@ -187,10 +192,10 @@ class ImageryPipelineStage {
     // properties having slightly different names. Shrug.
     const renderResourcesAttribute = {
       index: primitiveRenderResources.attributeIndex++,
-      value: defined(imageryTexCoordAttribute.buffer)
+      value: defined(imageryTexCoordBuffer)
         ? undefined
         : imageryTexCoordAttribute.constant,
-      vertexBuffer: imageryTexCoordAttribute.buffer,
+      vertexBuffer: imageryTexCoordBuffer,
       count: imageryTexCoordAttribute.count,
       componentsPerAttribute: componentsPerAttribute,
       componentDatatype: imageryTexCoordAttribute.componentDatatype,

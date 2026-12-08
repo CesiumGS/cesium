@@ -40,7 +40,7 @@ describe(
 
     let scene;
     let context;
-    const gltfLoaders = [];
+    const loadedGpuResources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -63,7 +63,7 @@ describe(
     }
 
     afterEach(function () {
-      cleanup(gltfLoaders);
+      cleanup(loadedGpuResources);
       scene.primitives.removeAll();
       ResourceCache.clearForSpecs();
     });
@@ -73,8 +73,9 @@ describe(
         gltfResource: new Resource({ url: gltfPath }),
         incrementallyLoadTextures: false,
       });
-      gltfLoaders.push(gltfLoader);
-      return loadModelGpuResources(gltfLoader, scene);
+      const gpuResources = await loadModelGpuResources(gltfLoader, scene);
+      loadedGpuResources.push(gpuResources);
+      return gpuResources;
     }
 
     function mockRenderResources(gpuResources, options) {

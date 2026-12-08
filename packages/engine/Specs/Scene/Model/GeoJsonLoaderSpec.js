@@ -5,8 +5,6 @@ import {
   ResourceCache,
   VertexAttributeSemantic,
 } from "../../../index.js";
-import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/Model/GeoJsonLoader",
@@ -31,16 +29,7 @@ describe(
     const geoJsonMultipleFeaturesUrl =
       "./Data/Cesium3DTiles/GeoJson/MultipleFeatures/multipleFeatures.geojson";
 
-    let scene;
     const geoJsonLoaders = [];
-
-    beforeAll(function () {
-      scene = createScene();
-    });
-
-    afterAll(function () {
-      scene.destroyForSpecs();
-    });
 
     afterEach(function () {
       for (let i = 0; i < geoJsonLoaders.length; i++) {
@@ -64,7 +53,6 @@ describe(
 
       geoJsonLoaders.push(loader);
       await loader.load();
-      await waitForLoaderProcess(loader, scene);
       return loader;
     }
 
@@ -105,23 +93,21 @@ describe(
         const structuralMetadata = components.structuralMetadata;
         const propertyTable = structuralMetadata.getPropertyTable(0);
 
-        expect(positionAttribute.buffer).toBeDefined();
-        expect(positionAttribute.buffer.sizeInBytes).toBe(
-          expected.vertexCount * 3 * 4,
+        expect(positionAttribute.typedArray).toBeInstanceOf(Float32Array);
+        expect(positionAttribute.typedArray.length).toBe(
+          expected.vertexCount * 3,
         );
         expect(positionAttribute.count).toBe(expected.vertexCount);
         expect(positionAttribute.min).toBeDefined();
         expect(positionAttribute.max).toBeDefined();
 
-        expect(featureIdAttribute.buffer).toBeDefined();
-        expect(featureIdAttribute.buffer.sizeInBytes).toBe(
-          expected.vertexCount * 4,
-        );
+        expect(featureIdAttribute.typedArray).toBeInstanceOf(Float32Array);
+        expect(featureIdAttribute.typedArray.length).toBe(expected.vertexCount);
         expect(featureIdAttribute.count).toBe(expected.vertexCount);
 
         if (primitive.primitiveType === PrimitiveType.LINES) {
-          expect(indices.buffer).toBeDefined();
-          expect(indices.buffer.sizeInBytes).toBe(expected.indexCount * 2);
+          expect(indices.typedArray).toBeInstanceOf(Uint16Array);
+          expect(indices.typedArray.length).toBe(expected.indexCount);
           expect(indices.count).toBe(expected.indexCount);
           expect(indices.indexDatatype).toBe(IndexDatatype.UNSIGNED_SHORT);
         }

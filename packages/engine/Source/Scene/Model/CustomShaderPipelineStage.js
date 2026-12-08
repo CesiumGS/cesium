@@ -164,12 +164,16 @@ CustomShaderPipelineStage.process = function (
 /**
  * @private
  * @param {ModelComponents.Attribute[]} attributes
+ * @param {ModelGpuResources} gpuResources
  * @returns {Object<string, ModelComponents.Attribute>}
  */
-function getAttributesByName(attributes) {
+function getAttributesByName(attributes, gpuResources) {
   const names = {};
   for (let i = 0; i < attributes.length; i++) {
-    const attributeInfo = ModelUtility.getAttributeInfo(attributes[i]);
+    const attributeInfo = ModelUtility.getAttributeInfo(
+      attributes[i],
+      gpuResources,
+    );
     names[attributeInfo.variableName] = attributeInfo;
   }
   return names;
@@ -511,7 +515,10 @@ function getAttributesNeedingDefaults(
 function generateShaderLines(customShader, primitive, renderResources) {
   // Attempt to generate vertex and fragment shader lines before adding any
   // code to the shader.
-  const attributesByName = getAttributesByName(primitive.attributes);
+  const attributesByName = getAttributesByName(
+    primitive.attributes,
+    renderResources.model.gpuResources,
+  );
   const primitivePropertyIds = getAllPropertyIds(
     primitive,
     renderResources.model.structuralMetadata,

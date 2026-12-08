@@ -218,7 +218,10 @@ function processAttribute(
   interpolationQualifier,
 ) {
   const shaderBuilder = renderResources.shaderBuilder;
-  const attributeInfo = ModelUtility.getAttributeInfo(attribute);
+  const attributeInfo = ModelUtility.getAttributeInfo(
+    attribute,
+    renderResources.model.gpuResources,
+  );
 
   // This indicates to only modify the resources for 2D if the model is
   // not instanced.
@@ -284,7 +287,9 @@ function addAttributeToRenderResources(
   attributeIndex,
   modifyFor2D,
 ) {
-  const { quantization, semantic, setIndex } = attribute;
+  const gpuResources = renderResources.model.gpuResources;
+  const { semantic, setIndex } = attribute;
+  const quantization = gpuResources.getQuantization(attribute);
   const { type, componentDatatype } = defined(quantization)
     ? quantization
     : attribute;
@@ -300,8 +305,8 @@ function addAttributeToRenderResources(
   const isPositionAttribute = semantic === VertexAttributeSemantic.POSITION;
   const index = isPositionAttribute ? 0 : attributeIndex;
   const componentsPerAttribute = AttributeType.getNumberOfComponents(type);
-  const vertexBuffer =
-    renderResources.model.gpuResources.getVertexBuffer(attribute);
+  const vertexBuffer = gpuResources.getVertexBuffer(attribute);
+  const { byteOffset, byteStride } = gpuResources.getVertexLayout(attribute);
 
   const vertexAttribute = {
     index: index,
@@ -310,8 +315,8 @@ function addAttributeToRenderResources(
     count: attribute.count,
     componentsPerAttribute: componentsPerAttribute,
     componentDatatype: componentDatatype,
-    offsetInBytes: attribute.byteOffset,
-    strideInBytes: attribute.byteStride,
+    offsetInBytes: byteOffset,
+    strideInBytes: byteStride,
     normalize: attribute.normalized,
   };
 
@@ -343,7 +348,9 @@ function addMatrixAttributeToRenderResources(
   attributeIndex,
   columnCount,
 ) {
-  const { quantization, normalized } = attribute;
+  const gpuResources = renderResources.model.gpuResources;
+  const normalized = attribute.normalized;
+  const quantization = gpuResources.getQuantization(attribute);
   const { type, componentDatatype } = defined(quantization)
     ? quantization
     : attribute;
@@ -360,12 +367,12 @@ function addMatrixAttributeToRenderResources(
 
   // The stride between corresponding columns of two matrices is constant
   // regardless of where you start
-  const strideInBytes = attribute.byteStride;
-  const vertexBuffer =
-    renderResources.model.gpuResources.getVertexBuffer(attribute);
+  const { byteOffset, byteStride } = gpuResources.getVertexLayout(attribute);
+  const strideInBytes = byteStride;
+  const vertexBuffer = gpuResources.getVertexBuffer(attribute);
 
   for (let i = 0; i < columnCount; i++) {
-    const offsetInBytes = attribute.byteOffset + i * columnLengthInBytes;
+    const offsetInBytes = byteOffset + i * columnLengthInBytes;
 
     // upload a single column vector.
     const columnAttribute = {

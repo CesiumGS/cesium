@@ -40,6 +40,7 @@ DequantizationPipelineStage.process = function (
 ) {
   const shaderBuilder = renderResources.shaderBuilder;
   const model = renderResources.model;
+  const gpuResources = model.gpuResources;
   const hasClassification = defined(model.classificationType);
 
   shaderBuilder.addDefine(
@@ -57,7 +58,7 @@ DequantizationPipelineStage.process = function (
   const attributes = primitive.attributes;
   for (let i = 0; i < attributes.length; i++) {
     const attribute = attributes[i];
-    const quantization = attribute.quantization;
+    const quantization = gpuResources.getQuantization(attribute);
     if (!defined(quantization)) {
       // Non-quantized attributes were already handled in GeometryPipelineStage
       continue;
@@ -72,7 +73,10 @@ DequantizationPipelineStage.process = function (
       continue;
     }
 
-    const attributeInfo = ModelUtility.getAttributeInfo(attribute);
+    const attributeInfo = ModelUtility.getAttributeInfo(
+      attribute,
+      gpuResources,
+    );
     updateDequantizationFunction(shaderBuilder, attributeInfo);
     addDequantizationUniforms(renderResources, attributeInfo);
   }
@@ -82,7 +86,7 @@ function addDequantizationUniforms(renderResources, attributeInfo) {
   const shaderBuilder = renderResources.shaderBuilder;
   const uniformMap = renderResources.uniformMap;
   const variableName = attributeInfo.variableName;
-  const quantization = attributeInfo.attribute.quantization;
+  const quantization = attributeInfo.quantization;
 
   if (quantization.octEncoded) {
     const normalizationRange = `model_normalizationRange_${variableName}`;
@@ -133,7 +137,7 @@ function promoteToVec4(value, defaultAlpha) {
 
 function updateDequantizationFunction(shaderBuilder, attributeInfo) {
   const variableName = attributeInfo.variableName;
-  const quantization = attributeInfo.attribute.quantization;
+  const quantization = attributeInfo.quantization;
 
   let line;
   if (quantization.octEncoded) {

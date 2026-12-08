@@ -18,7 +18,7 @@ describe(
       "./Data/Models/glTF-2.0/BoxTextured/glTF-Binary/BoxTextured.glb";
 
     const resources = [];
-    const gltfLoaders = [];
+    const loadedGpuResources = [];
 
     let scene;
     let sceneWithWebgl2;
@@ -48,7 +48,7 @@ describe(
 
     afterEach(function () {
       cleanup(resources);
-      cleanup(gltfLoaders);
+      cleanup(loadedGpuResources);
       ResourceCache.clearForSpecs();
     });
 
@@ -65,8 +65,13 @@ describe(
 
     async function loadGltf(gltfPath, scene, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      return loadModelGpuResources(gltfLoader, scene);
+      const gpuResources = await loadModelGpuResources(
+        gltfLoader,
+        scene,
+        options,
+      );
+      loadedGpuResources.push(gpuResources);
+      return gpuResources;
     }
 
     function mockRenderResources(primitive, gpuResources) {
@@ -146,7 +151,7 @@ describe(
 
     it("Creates wireframe indices from typedArray (WebGL 1)", function () {
       const options = {
-        loadIndicesForWireframe: true,
+        enableDebugWireframe: true,
       };
       return loadGltf(boxTexturedBinary, scene, options).then(
         function (gpuResources) {

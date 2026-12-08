@@ -3,100 +3,9 @@ import {
   Check,
   ComponentDatatype,
   IndexDatatype,
-  defined,
 } from "@cesium/core";
-import Buffer from "../Renderer/Buffer.js";
-import BufferUsage from "../Renderer/BufferUsage.js";
 import ModelComponents from "./ModelComponents.js";
 import PrimitiveOutlineGenerator from "./Model/PrimitiveOutlineGenerator.js";
-
-/**
- * Simple struct for tracking whether an attribute will be loaded as a buffer
- * or typed array after post-processing.
- *
- * @alias PrimitiveLoadPlan.AttributeLoadPlan
- * @constructor
- *
- * @param {ModelComponents.Attribute} attribute The attribute to be updated
- *
- * @private
- */
-function AttributeLoadPlan(attribute) {
-  //>>includeStart('debug', pragmas.debug);
-  Check.typeOf.object("attribute", attribute);
-  //>>includeEnd('debug');
-
-  /**
-   * The attribute to track.
-   *
-   * @type {ModelComponents.Attribute}
-   * @readonly
-   * @private
-   */
-  this.attribute = attribute;
-
-  /**
-   * Whether the attribute will be loaded as a GPU buffer by the time
-   * {@link PrimitiveLoadPlan#generateBuffers} is finished.
-   *
-   * @type {boolean}
-   * @private
-   */
-  this.loadBuffer = false;
-
-  /**
-   * Whether the attribute will be loaded as a packed typed array by the time
-   * {@link PrimitiveLoadPlan#generateBuffers} is finished.
-   *
-   * @type {boolean}
-   * @private
-   */
-  this.loadTypedArray = false;
-}
-
-/**
- * Simple struct for tracking whether an index buffer will be loaded as a buffer
- * or typed array after post-processing.
- *
- * @alias PrimitiveLoadPlan.IndicesLoadPlan
- * @constructor
- *
- * @param {ModelComponents.Indices} indices The indices to be updated
- *
- * @private
- */
-function IndicesLoadPlan(indices) {
-  //>>includeStart('debug', pragmas.debug);
-  Check.typeOf.object("indices", indices);
-  //>>includeEnd('debug');
-
-  /**
-   * The indices to track.
-   *
-   * @type {ModelComponents.Indices}
-   * @readonly
-   * @private
-   */
-  this.indices = indices;
-
-  /**
-   * Whether the indices will be loaded as a GPU buffer by the time
-   * {@link PrimitiveLoadPlan#generateBuffers} is finished.
-   *
-   * @type {boolean}
-   * @private
-   */
-  this.loadBuffer = false;
-
-  /**
-   * Whether the indices will be loaded as a typed array copy of the GPU
-   * buffer by the time {@link PrimitiveLoadPlan#generateBuffers} is finished.
-   *
-   * @type {boolean}
-   * @private
-   */
-  this.loadTypedArray = false;
-}
 
 /**
  * Primitives may need post-processing steps after their attributes and indices
@@ -126,22 +35,13 @@ function PrimitiveLoadPlan(primitive) {
   this.primitive = primitive;
 
   /**
-   * A flat list of attributes that need to be post-processed. This includes
-   * both regular attributes and morph target attributes.
+   * A flat list of the attributes to outline. This includes both regular
+   * attributes and morph target attributes.
    *
-   * @type {PrimitiveLoadPlan.AttributeLoadPlan[]}
+   * @type {ModelComponents.Attribute[]}
    * @private
    */
-  this.attributePlans = [];
-
-  /**
-   * Information about the triangle indices that need to be post-processed,
-   * if they exist.
-   *
-   * @type {PrimitiveLoadPlan.IndicesLoadPlan}
-   * @private
-   */
-  this.indicesPlan = undefined;
+  this.attributes = [];
 
   /**
    * Set this true to indicate that the primitive has the
@@ -159,15 +59,6 @@ function PrimitiveLoadPlan(primitive) {
    * @private
    */
   this.outlineIndices = undefined;
-
-  /**
-   * Set this true to indicate that the primitive has the
-   * KHR_gaussian_splatting and KHR_gaussian_splatting_compression_spz_2 extension and needs to be post-processed
-   *
-   * @type {boolean}
-   * @private
-   */
-  this.needsGaussianSplats = false;
 }
 
 /**
@@ -197,22 +88,17 @@ PrimitiveLoadPlan.prototype.generateOutlines = function () {
 
   // Some vertices may be copied due to the addition of the new attribute
   // which may have multiple values at a vertex depending on the face
-  const { attributePlans } = this;
-  for (let i = 0; i < attributePlans.length; i++) {
-    const { attribute } = attributePlans[i];
+  const attributes = this.attributes;
+  for (let i = 0; i < attributes.length; i++) {
+    const attribute = attributes[i];
     attribute.typedArray = generator.updateAttribute(attribute.typedArray);
   }
 
   // The outline generator creates a new attribute for the outline coordinates
   // that are used with a lookup texture.
-  const outlineCoordinates = makeOutlineCoordinatesAttribute(
+  primitive.outlineCoordinates = makeOutlineCoordinatesAttribute(
     generator.outlineCoordinates,
   );
-  const outlineCoordinatesPlan = new AttributeLoadPlan(outlineCoordinates);
-  outlineCoordinatesPlan.loadBuffer = true;
-  outlineCoordinatesPlan.loadTypedArray = false;
-  attributePlans.push(outlineCoordinatesPlan);
-  primitive.outlineCoordinates = outlineCoordinatesPlan.attribute;
 };
 
 function makeOutlineCoordinatesAttribute(outlineCoordinatesTypedArray) {
@@ -227,59 +113,4 @@ function makeOutlineCoordinatesAttribute(outlineCoordinatesTypedArray) {
   return attribute;
 }
 
-/**
- * Creates the buffers of the attributes and indices that are loaded as
- * buffers, from their typed arrays, and releases the typed arrays that aren't
- * needed.
- *
- * @param {Context} context The context for generating buffers on the GPU
- * @private
- */
-PrimitiveLoadPlan.prototype.generateBuffers = function (context) {
-  generateAttributeBuffers(this.attributePlans, context);
-
-  if (defined(this.indicesPlan)) {
-    generateIndexBuffers(this.indicesPlan, context);
-  }
-};
-
-function generateAttributeBuffers(attributePlans, context) {
-  for (let i = 0; i < attributePlans.length; i++) {
-    const { attribute, loadBuffer, loadTypedArray } = attributePlans[i];
-    if (loadBuffer) {
-      const buffer = Buffer.createVertexBuffer({
-        typedArray: attribute.typedArray,
-        context: context,
-        usage: BufferUsage.STATIC_DRAW,
-      });
-      buffer.vertexArrayDestroyable = false;
-      attribute.buffer = buffer;
-    }
-
-    if (!loadTypedArray) {
-      attribute.typedArray = undefined;
-    }
-  }
-}
-
-function generateIndexBuffers(indicesPlan, context) {
-  const indices = indicesPlan.indices;
-  if (indicesPlan.loadBuffer) {
-    const buffer = Buffer.createIndexBuffer({
-      typedArray: indices.typedArray,
-      context: context,
-      usage: BufferUsage.STATIC_DRAW,
-      indexDatatype: indices.indexDatatype,
-    });
-    indices.buffer = buffer;
-    buffer.vertexArrayDestroyable = false;
-  }
-
-  if (!indicesPlan.loadTypedArray) {
-    indices.typedArray = undefined;
-  }
-}
-
-PrimitiveLoadPlan.AttributeLoadPlan = AttributeLoadPlan;
-PrimitiveLoadPlan.IndicesLoadPlan = IndicesLoadPlan;
 export default PrimitiveLoadPlan;

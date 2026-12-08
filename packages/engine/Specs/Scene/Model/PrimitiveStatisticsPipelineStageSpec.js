@@ -41,7 +41,7 @@ describe(
       "./Data/Models/glTF-2.0/TriangleFan/glTF/TriangleFan.gltf";
 
     let scene;
-    const gltfLoaders = [];
+    const loadedGpuResources = [];
 
     beforeAll(function () {
       scene = createScene({
@@ -56,14 +56,14 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const loadedGpuResourcesLength = loadedGpuResources.length;
+      for (let i = 0; i < loadedGpuResourcesLength; ++i) {
+        const gpuResources = loadedGpuResources[i];
+        if (!gpuResources.isDestroyed()) {
+          gpuResources.destroy();
         }
       }
-      gltfLoaders.length = 0;
+      loadedGpuResources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -80,8 +80,13 @@ describe(
 
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      return loadModelGpuResources(gltfLoader, scene);
+      const gpuResources = await loadModelGpuResources(
+        gltfLoader,
+        scene,
+        options,
+      );
+      loadedGpuResources.push(gpuResources);
+      return gpuResources;
     }
 
     function mockModel(gpuResources) {
@@ -228,8 +233,8 @@ describe(
     it("_countGeometry computes memory usage correctly for attributes with CPU copy", function () {
       // This will create a copy of both the positions and indices on the CPU
       const options = {
-        loadAttributesFor2D: true,
-        loadIndicesForWireframe: true,
+        projectTo2D: true,
+        enableDebugWireframe: true,
       };
 
       return loadGltf(boxTextured, options).then(function (gpuResources) {
@@ -452,7 +457,7 @@ describe(
 
     it("_countPositions2D updates count if 2D positions exist", function () {
       return loadGltf(boxTextured, {
-        loadAttributesFor2D: true,
+        projectTo2D: true,
       }).then(function (gpuResources) {
         const statistics = new ModelStatistics();
         const components = gpuResources.components;

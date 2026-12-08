@@ -14,6 +14,11 @@ import {
 } from "../../../index.js";
 
 describe("Scene/Model/ModelUtility", function () {
+  // Hand-built attributes keep their quantization on themselves
+  const mockGpuResources = {
+    getQuantization: (attribute) => attribute.quantization,
+  };
+
   it("getNodeTransform works when node has a matrix", function () {
     const nodeWithMatrix = {
       matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
@@ -50,10 +55,14 @@ describe("Scene/Model/ModelUtility", function () {
       },
     ];
 
-    expect(ModelUtility.hasQuantizedAttributes(attributes)).toBe(false);
+    expect(
+      ModelUtility.hasQuantizedAttributes(attributes, mockGpuResources),
+    ).toBe(false);
 
     attributes[1].quantization = {};
-    expect(ModelUtility.hasQuantizedAttributes(attributes)).toBe(true);
+    expect(
+      ModelUtility.hasQuantizedAttributes(attributes, mockGpuResources),
+    ).toBe(true);
   });
 
   it("getAttributeInfo works for built-in attributes", function () {
@@ -64,8 +73,9 @@ describe("Scene/Model/ModelUtility", function () {
       min: new Cartesian3(-0.5, -0.5, -0.5),
     };
 
-    expect(ModelUtility.getAttributeInfo(attribute)).toEqual({
+    expect(ModelUtility.getAttributeInfo(attribute, mockGpuResources)).toEqual({
       attribute: attribute,
+      quantization: attribute.quantization,
       isQuantized: false,
       variableName: "positionMC",
       hasSemantic: true,
@@ -81,8 +91,9 @@ describe("Scene/Model/ModelUtility", function () {
       type: AttributeType.VEC2,
     };
 
-    expect(ModelUtility.getAttributeInfo(attribute)).toEqual({
+    expect(ModelUtility.getAttributeInfo(attribute, mockGpuResources)).toEqual({
       attribute: attribute,
+      quantization: attribute.quantization,
       isQuantized: false,
       variableName: "texCoord_0",
       hasSemantic: true,
@@ -98,8 +109,9 @@ describe("Scene/Model/ModelUtility", function () {
       type: AttributeType.VEC3,
     };
 
-    expect(ModelUtility.getAttributeInfo(attribute)).toEqual({
+    expect(ModelUtility.getAttributeInfo(attribute, mockGpuResources)).toEqual({
       attribute: attribute,
+      quantization: attribute.quantization,
       isQuantized: false,
       variableName: "color_0",
       hasSemantic: true,
@@ -114,8 +126,9 @@ describe("Scene/Model/ModelUtility", function () {
       type: AttributeType.SCALAR,
     };
 
-    expect(ModelUtility.getAttributeInfo(attribute)).toEqual({
+    expect(ModelUtility.getAttributeInfo(attribute, mockGpuResources)).toEqual({
       attribute: attribute,
+      quantization: attribute.quantization,
       isQuantized: false,
       variableName: "temperature",
       hasSemantic: false,
@@ -135,8 +148,9 @@ describe("Scene/Model/ModelUtility", function () {
       },
     };
 
-    expect(ModelUtility.getAttributeInfo(attribute)).toEqual({
+    expect(ModelUtility.getAttributeInfo(attribute, mockGpuResources)).toEqual({
       attribute: attribute,
+      quantization: attribute.quantization,
       isQuantized: true,
       variableName: "positionMC",
       hasSemantic: true,
@@ -152,8 +166,9 @@ describe("Scene/Model/ModelUtility", function () {
       },
     };
 
-    expect(ModelUtility.getAttributeInfo(attribute)).toEqual({
+    expect(ModelUtility.getAttributeInfo(attribute, mockGpuResources)).toEqual({
       attribute: attribute,
+      quantization: attribute.quantization,
       isQuantized: true,
       variableName: "normalMC",
       hasSemantic: true,
@@ -172,8 +187,9 @@ describe("Scene/Model/ModelUtility", function () {
       },
     };
 
-    expect(ModelUtility.getAttributeInfo(attribute)).toEqual({
+    expect(ModelUtility.getAttributeInfo(attribute, mockGpuResources)).toEqual({
       attribute: attribute,
+      quantization: attribute.quantization,
       isQuantized: true,
       variableName: "color_0",
       hasSemantic: true,

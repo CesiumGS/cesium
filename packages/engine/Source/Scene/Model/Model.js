@@ -12,7 +12,6 @@ import {
   Matrix3,
   Matrix4,
   Rectangle,
-  RuntimeError,
   defined,
   destroyObject,
   oneTimeWarning,
@@ -158,7 +157,7 @@ import ModelImagery from "./ModelImagery.js";
  * @internalConstructor
  *
  * @privateParam {object} options Object with the following properties:
- * @privateParam {ResourceLoader} options.loader The loader used to load resources for this model.
+ * @privateParam {ModelGpuResources} options.gpuResources The GPU resources of this model, constructed from the loader of its component tree.
  * @privateParam {ModelType} options.type Type of this model, to distinguish individual glTF files from 3D Tiles internally.
  * @privateParam {Resource} options.resource The Resource to the 3D model.
  * @privateParam {boolean} [options.show=true] Whether or not to render the model.
@@ -214,18 +213,17 @@ import ModelImagery from "./ModelImagery.js";
 function Model(options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   //>>includeStart('debug', pragmas.debug);
-  Check.typeOf.object("options.loader", options.loader);
+  Check.typeOf.object("options.gpuResources", options.gpuResources);
   Check.typeOf.object("options.resource", options.resource);
   //>>includeEnd('debug');
 
   /**
-   * The loader used to load resources for this model.
+   * The GPU resources of this model, and the CPU data retained for rendering it.
    *
-   * @type {ResourceLoader}
+   * @type {ModelGpuResources}
    * @private
    */
-  this._loader = options.loader;
-  this._gpuResources = undefined;
+  this._gpuResources = options.gpuResources;
   this._resource = options.resource;
 
   /**
@@ -760,7 +758,7 @@ Object.defineProperties(Model.prototype, {
    */
   incrementallyLoadTextures: {
     get: function () {
-      return this._loader.incrementallyLoadTextures ?? false;
+      return this._gpuResources.incrementallyLoadTextures;
     },
   },
 
@@ -776,15 +774,6 @@ Object.defineProperties(Model.prototype, {
   texturesReadyEvent: {
     get: function () {
       return this._texturesReadyEvent;
-    },
-  },
-
-  /**
-   * @private
-   */
-  loader: {
-    get: function () {
-      return this._loader;
     },
   },
 
@@ -2098,7 +2087,7 @@ Model.prototype.getExtension = function (extensionName) {
     );
   }
   //>>includeEnd('debug');
-  const components = this._loader.components;
+  const components = this._gpuResources.components;
   return components.extensions[extensionName];
 };
 
@@ -2139,10 +2128,10 @@ Model.prototype.update = function (frameState) {
     // Keep processing the model every frame until the main resources
     // (buffer views) and textures (which may be loaded asynchronously)
     // are processed.
-    finishedProcessing = processLoader(this, frameState);
+    finishedProcessing = processGpuResources(this, frameState);
   } catch (error) {
     if (
-      !this._loader.incrementallyLoadTextures &&
+      !this._gpuResources.incrementallyLoadTextures &&
       error.name === "TextureError"
     ) {
       handleError(this, error);
@@ -2169,25 +2158,7 @@ Model.prototype.update = function (frameState) {
   if (!this._resourcesLoaded && finishedProcessing) {
     this._resourcesLoaded = true;
 
-    const components = this._loader.components;
-    if (!defined(components)) {
-      if (this._loader.isUnloaded()) {
-        return;
-      }
-
-      const error = ModelUtility.getError(
-        "model",
-        this._resource,
-        new RuntimeError("Failed to load model."),
-      );
-      handleError(error);
-      this._rejectLoad = this._rejectLoad && this._rejectLoad(error);
-    }
-
-    this._gpuResources = new ModelGpuResources({
-      modelSource: this._loader,
-    });
-
+    const components = this._gpuResources.components;
     const structuralMetadata = components.structuralMetadata;
     if (
       defined(structuralMetadata) &&
@@ -2266,9 +2237,9 @@ Model.prototype.update = function (frameState) {
   }
 
   if (
-    this._loader.incrementallyLoadTextures &&
+    this._gpuResources.incrementallyLoadTextures &&
     !this._texturesLoaded &&
-    this._loader.texturesLoaded
+    this._gpuResources.texturesLoaded
   ) {
     // Re-run the pipeline so texture memory statistics are re-computed
     this.resetDrawCommands();
@@ -2286,14 +2257,13 @@ Model.prototype.update = function (frameState) {
   submitDrawCommands(this, frameState);
 };
 
-function processLoader(model, frameState) {
+function processGpuResources(model, frameState) {
+  const gpuResources = model._gpuResources;
   if (
     !model._resourcesLoaded ||
-    (model._loader.incrementallyLoadTextures && !model._texturesLoaded)
+    (gpuResources.incrementallyLoadTextures && !model._texturesLoaded)
   ) {
-    // Ensures frames continue to render in requestRender mode while resources are processing
-    frameState.afterRender.push(() => true);
-    return model._loader.process(frameState);
+    return gpuResources.process(frameState);
   }
 
   return true;
@@ -3233,11 +3203,6 @@ Model.prototype.isDestroyed = function () {
  * @see Model#isDestroyed
  */
 Model.prototype.destroy = function () {
-  const loader = this._loader;
-  if (defined(loader)) {
-    loader.destroy();
-  }
-
   this._gpuResources = this._gpuResources && this._gpuResources.destroy();
 
   const featureTables = this._featureTables;
@@ -3486,9 +3451,6 @@ Model.fromGltfAsync = async function (options) {
     incrementallyLoadTextures: options.incrementallyLoadTextures,
     upAxis: options.upAxis,
     forwardAxis: options.forwardAxis,
-    loadAttributesFor2D: options.projectTo2D,
-    enablePick: options.enablePick,
-    loadIndicesForWireframe: options.enableDebugWireframe,
     loadPrimitiveOutline: options.enableShowOutline,
     loadForClassification: defined(options.classificationType),
   };
@@ -3515,14 +3477,9 @@ Model.fromGltfAsync = async function (options) {
 
   const resource = loaderOptions.gltfResource;
 
-  const modelOptions = makeModelOptions(loader, type, options);
-  modelOptions.resource = resource;
-  modelOptions.environmentMapOptions = options.environmentMapOptions;
-
   try {
-    // This load the gltf JSON and ensures the gltf is valid
-    // Further resource loading is handled synchronously in loader.process(), and requires
-    // hooking into model's update() as the frameState is needed
+    // This loads the glTF and the data its component tree needs. GPU
+    // resources are created in the model's update() as the frameState is needed
     await loader.load();
   } catch (error) {
     loader.destroy();
@@ -3538,6 +3495,10 @@ Model.fromGltfAsync = async function (options) {
     gltfCallback(loader.gltfJson);
   }
 
+  const gpuResources = makeGpuResources(loader, options);
+  const modelOptions = makeModelOptions(gpuResources, type, options);
+  modelOptions.resource = resource;
+  modelOptions.environmentMapOptions = options.environmentMapOptions;
   const model = new Model(modelOptions);
 
   const resourceCredits = model._resource.credits;
@@ -3564,9 +3525,6 @@ Model.fromB3dm = async function (options) {
     incrementallyLoadTextures: options.incrementallyLoadTextures,
     upAxis: options.upAxis,
     forwardAxis: options.forwardAxis,
-    loadAttributesFor2D: options.projectTo2D,
-    enablePick: options.enablePick,
-    loadIndicesForWireframe: options.enableDebugWireframe,
     loadPrimitiveOutline: options.enableShowOutline,
     loadForClassification: defined(options.classificationType),
   };
@@ -3576,7 +3534,12 @@ Model.fromB3dm = async function (options) {
   try {
     await loader.load();
 
-    const modelOptions = makeModelOptions(loader, ModelType.TILE_B3DM, options);
+    const gpuResources = makeGpuResources(loader, options);
+    const modelOptions = makeModelOptions(
+      gpuResources,
+      ModelType.TILE_B3DM,
+      options,
+    );
     const model = new Model(modelOptions);
     return model;
   } catch (error) {
@@ -3592,13 +3555,17 @@ Model.fromPnts = async function (options) {
   const loaderOptions = {
     arrayBuffer: options.arrayBuffer,
     byteOffset: options.byteOffset,
-    loadAttributesFor2D: options.projectTo2D,
   };
   const loader = new PntsLoader(loaderOptions);
 
   try {
     await loader.load();
-    const modelOptions = makeModelOptions(loader, ModelType.TILE_PNTS, options);
+    const gpuResources = makeGpuResources(loader, options);
+    const modelOptions = makeModelOptions(
+      gpuResources,
+      ModelType.TILE_PNTS,
+      options,
+    );
     const model = new Model(modelOptions);
     return model;
   } catch (error) {
@@ -3620,9 +3587,6 @@ Model.fromI3dm = async function (options) {
     incrementallyLoadTextures: options.incrementallyLoadTextures,
     upAxis: options.upAxis,
     forwardAxis: options.forwardAxis,
-    loadAttributesFor2D: options.projectTo2D,
-    enablePick: options.enablePick,
-    loadIndicesForWireframe: options.enableDebugWireframe,
     loadPrimitiveOutline: options.enableShowOutline,
   };
   const loader = new I3dmLoader(loaderOptions);
@@ -3630,7 +3594,12 @@ Model.fromI3dm = async function (options) {
   try {
     await loader.load();
 
-    const modelOptions = makeModelOptions(loader, ModelType.TILE_I3DM, options);
+    const gpuResources = makeGpuResources(loader, options);
+    const modelOptions = makeModelOptions(
+      gpuResources,
+      ModelType.TILE_I3DM,
+      options,
+    );
     const model = new Model(modelOptions);
     return model;
   } catch (error) {
@@ -3647,13 +3616,21 @@ Model.fromGeoJson = async function (options) {
     geoJson: options.geoJson,
   };
   const loader = new GeoJsonLoader(loaderOptions);
-  const modelOptions = makeModelOptions(
-    loader,
-    ModelType.TILE_GEOJSON,
-    options,
-  );
-  const model = new Model(modelOptions);
-  return model;
+
+  try {
+    await loader.load();
+    const gpuResources = makeGpuResources(loader, options);
+    const modelOptions = makeModelOptions(
+      gpuResources,
+      ModelType.TILE_GEOJSON,
+      options,
+    );
+    const model = new Model(modelOptions);
+    return model;
+  } catch (error) {
+    loader.destroy();
+    throw error;
+  }
 };
 
 const scratchColor = new Color();
@@ -3715,9 +3692,20 @@ Model.prototype.applyStyle = function (style) {
   }
 };
 
-function makeModelOptions(loader, modelType, options) {
+function makeGpuResources(loader, options) {
+  return new ModelGpuResources({
+    modelSource: loader,
+    asynchronous: options.asynchronous,
+    enablePick: options.enablePick,
+    projectTo2D: options.projectTo2D,
+    enableDebugWireframe: options.enableDebugWireframe,
+    classificationType: options.classificationType,
+  });
+}
+
+function makeModelOptions(gpuResources, modelType, options) {
   return {
-    loader: loader,
+    gpuResources: gpuResources,
     type: modelType,
     resource: options.resource,
     show: options.show,

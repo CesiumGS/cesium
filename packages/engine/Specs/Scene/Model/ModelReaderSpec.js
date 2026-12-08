@@ -32,12 +32,18 @@ const baseUrl = "./Data/Models/glTF-2.0/unitSquare/";
  * @param {object} gltf The gltf
  * @returns {Model} The model
  */
-// Hand-built attributes and indices keep their buffers and typed arrays
-// on themselves
+// Hand-built attributes and indices keep their buffers, typed arrays,
+// quantization, layouts, and index datatypes on themselves
 const mockGpuResources = {
   getVertexBuffer: (attribute) => attribute.buffer,
   getIndexBuffer: (indices) => indices.buffer,
   getTypedArray: (attributeOrIndices) => attributeOrIndices.typedArray,
+  getQuantization: (attribute) => attribute.quantization,
+  getVertexLayout: (attribute) => ({
+    byteOffset: attribute.byteOffset,
+    byteStride: attribute.byteStride,
+  }),
+  getIndexDatatype: (indices) => indices.indexDatatype,
 };
 
 async function loadAsModel(scene, gltf) {
