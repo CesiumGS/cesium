@@ -1,7 +1,6 @@
 import { Matrix3, PixelDatatype, PixelFormat } from "@cesium/core";
 import {
   GltfLoaderUtil,
-  SupportedImageFormats,
   Texture,
   TextureWrap,
   TextureMagnificationFilter,
@@ -48,6 +47,17 @@ describe(
             },
           },
         },
+        {
+          source: 0,
+          extensions: {
+            KHR_texture_basisu: {
+              source: 3,
+            },
+            EXT_texture_webp: {
+              source: 2,
+            },
+          },
+        },
       ],
     };
 
@@ -56,7 +66,6 @@ describe(
         GltfLoaderUtil.getImageIdFromTexture({
           gltf: undefined,
           textureId: 0,
-          supportedImageFormats: new SupportedImageFormats(),
         });
       }).toThrowDeveloperError();
     });
@@ -66,17 +75,6 @@ describe(
         GltfLoaderUtil.getImageIdFromTexture({
           gltf: gltfWithTextures,
           textureId: undefined,
-          supportedImageFormats: new SupportedImageFormats(),
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("getImageIdFromTexture throws if supportedImageFormats is undefined", function () {
-      expect(function () {
-        GltfLoaderUtil.getImageIdFromTexture({
-          gltf: gltfWithTextures,
-          textureId: 0,
-          supportedImageFormats: undefined,
         });
       }).toThrowDeveloperError();
     });
@@ -85,233 +83,32 @@ describe(
       const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltfWithTextures,
         textureId: 0,
-        supportedImageFormats: new SupportedImageFormats(),
       });
       expect(imageId).toBe(0);
     });
 
-    it("getImageIdFromTexture gets WebP image when EXT_texture_webp extension is supported", function () {
+    it("getImageIdFromTexture gets WebP image when the texture has the EXT_texture_webp extension", function () {
       const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltfWithTextures,
         textureId: 1,
-        supportedImageFormats: new SupportedImageFormats({
-          webp: true,
-        }),
       });
       expect(imageId).toBe(2);
     });
 
-    it("getImageIdFromTexture gets default image when EXT_texture_webp extension is not supported", function () {
-      const imageId = GltfLoaderUtil.getImageIdFromTexture({
-        gltf: gltfWithTextures,
-        textureId: 1,
-        supportedImageFormats: new SupportedImageFormats({
-          webp: false,
-        }),
-      });
-      expect(imageId).toBe(0);
-    });
-
-    it("getImageIdFromTexture gets KTX2 image when KHR_texture_basisu extension is supported", function () {
+    it("getImageIdFromTexture gets KTX2 image when the texture has the KHR_texture_basisu extension", function () {
       const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltfWithTextures,
         textureId: 2,
-        supportedImageFormats: new SupportedImageFormats({
-          basis: true,
-        }),
       });
       expect(imageId).toBe(3);
     });
 
-    it("getImageIdFromTexture gets default image when KHR_texture_basisu extension is not supported", function () {
+    it("getImageIdFromTexture prefers the WebP image when the texture has both extensions", function () {
       const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltfWithTextures,
-        textureId: 2,
-        supportedImageFormats: new SupportedImageFormats({
-          basis: false,
-        }),
+        textureId: 3,
       });
-      expect(imageId).toBe(0);
-    });
-
-    it("createSampler throws if gltf is undefined", function () {
-      expect(function () {
-        GltfLoaderUtil.getImageIdFromTexture({
-          gltf: undefined,
-          textureInfo: {
-            index: 0,
-          },
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("createSampler throws if textureInfo is undefined", function () {
-      expect(function () {
-        GltfLoaderUtil.getImageIdFromTexture({
-          gltf: gltfWithTextures,
-          textureInfo: undefined,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("createSampler gets default sampler when texture does not have a sampler", function () {
-      const sampler = GltfLoaderUtil.createSampler({
-        gltf: {
-          textures: [
-            {
-              source: 0,
-            },
-          ],
-        },
-        textureInfo: {
-          index: 0,
-        },
-      });
-      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
-      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
-      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
-      expect(sampler.magnificationFilter).toBe(
-        TextureMagnificationFilter.LINEAR,
-      );
-    });
-
-    it("createSampler uses NEAREST when compressedTextureNoMipmap is true and the minFilter uses nearest mipmap filtering", function () {
-      const sampler = GltfLoaderUtil.createSampler({
-        gltf: {
-          textures: [
-            {
-              source: 0,
-              sampler: 0,
-            },
-          ],
-          samplers: [
-            {
-              magFilter: 9729,
-              minFilter: 9986,
-              wrapS: 10497,
-              wrapT: 10497,
-            },
-          ],
-        },
-        textureInfo: {
-          index: 0,
-        },
-        compressedTextureNoMipmap: true,
-      });
-      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
-      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
-      expect(sampler.minificationFilter).toBe(
-        TextureMinificationFilter.NEAREST,
-      );
-      expect(sampler.magnificationFilter).toBe(
-        TextureMagnificationFilter.LINEAR,
-      );
-    });
-
-    it("createSampler uses LINEAR when compressedTextureNoMipmap is true and the minFilter uses linear mipmap filtering", function () {
-      const sampler = GltfLoaderUtil.createSampler({
-        gltf: {
-          textures: [
-            {
-              source: 0,
-              sampler: 0,
-            },
-          ],
-          samplers: [
-            {
-              magFilter: 9729,
-              minFilter: 9987,
-              wrapS: 10497,
-              wrapT: 10497,
-            },
-          ],
-        },
-        textureInfo: {
-          index: 0,
-        },
-        compressedTextureNoMipmap: true,
-      });
-      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
-      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
-      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
-      expect(sampler.magnificationFilter).toBe(
-        TextureMagnificationFilter.LINEAR,
-      );
-    });
-
-    function createSampler(options) {
-      const gltf = {
-        textures: [
-          {
-            source: 0,
-            sampler: 0,
-          },
-        ],
-        samplers: [
-          {
-            minFilter: options.minFilter,
-            magFilter: options.magFilter,
-            wrapS: options.wrapS,
-            wrapT: options.wrapT,
-          },
-        ],
-      };
-
-      const textureInfo = {
-        index: 0,
-      };
-
-      if (options.useTextureTransform) {
-        textureInfo.extensions = {
-          KHR_texture_transform: {},
-        };
-      }
-
-      return GltfLoaderUtil.createSampler({
-        gltf: gltf,
-        textureInfo: textureInfo,
-      });
-    }
-
-    it("createSampler fills in undefined sampler properties", function () {
-      const sampler = createSampler({
-        wrapS: TextureWrap.CLAMP_TO_EDGE,
-      });
-
-      expect(sampler.wrapS).toBe(TextureWrap.CLAMP_TO_EDGE);
-      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
-      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
-      expect(sampler.magnificationFilter).toBe(
-        TextureMagnificationFilter.LINEAR,
-      );
-    });
-
-    it("createSampler falls back to REPEAT for invalid wrap modes", function () {
-      const sampler = createSampler({
-        wrapS: -1,
-        wrapT: -1,
-      });
-
-      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
-      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
-    });
-
-    it("createSampler falls back to LINEAR for invalid minFilter", function () {
-      const sampler = createSampler({
-        minFilter: -1,
-      });
-
-      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
-    });
-
-    it("createSampler falls back to LINEAR for invalid magFilter", function () {
-      const sampler = createSampler({
-        magFilter: -1,
-      });
-
-      expect(sampler.magnificationFilter).toBe(
-        TextureMagnificationFilter.LINEAR,
-      );
+      expect(imageId).toBe(2);
     });
 
     it("createModelTextureReader creates texture with default values", function () {
@@ -327,6 +124,52 @@ describe(
       expect(modelTexture.texCoord).toBe(0);
       expect(modelTexture.transform).toBeUndefined();
       expect(modelTexture.channels).toBeUndefined();
+    });
+
+    it("createModelTextureReader takes sampler values from the glTF", function () {
+      const gltf = {
+        textures: [
+          {
+            source: 0,
+            sampler: 0,
+          },
+        ],
+        samplers: [
+          {
+            magFilter: TextureMagnificationFilter.NEAREST,
+            minFilter: TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
+            wrapS: TextureWrap.CLAMP_TO_EDGE,
+          },
+        ],
+      };
+
+      const modelTexture = GltfLoaderUtil.createModelTextureReader({
+        gltf: gltf,
+        textureInfo: {
+          index: 0,
+        },
+      });
+
+      expect(modelTexture.wrapS).toBe(TextureWrap.CLAMP_TO_EDGE);
+      expect(modelTexture.wrapT).toBeUndefined();
+      expect(modelTexture.minFilter).toBe(
+        TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
+      );
+      expect(modelTexture.magFilter).toBe(TextureMagnificationFilter.NEAREST);
+    });
+
+    it("createModelTextureReader leaves sampler values undefined when the texture has no sampler", function () {
+      const modelTexture = GltfLoaderUtil.createModelTextureReader({
+        gltf: gltfWithTextures,
+        textureInfo: {
+          index: 0,
+        },
+      });
+
+      expect(modelTexture.wrapS).toBeUndefined();
+      expect(modelTexture.wrapT).toBeUndefined();
+      expect(modelTexture.minFilter).toBeUndefined();
+      expect(modelTexture.magFilter).toBeUndefined();
     });
 
     it("createModelTextureReader creates texture with KHR_texture_transform extension", function () {

@@ -1,8 +1,4 @@
 import { Cartesian2, Check, Frozen, Matrix3, defined } from "@cesium/core";
-import Sampler from "../Renderer/Sampler.js";
-import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
-import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
-import TextureWrap from "../Renderer/TextureWrap.js";
 import ModelComponents from "./ModelComponents.js";
 
 /**
@@ -17,118 +13,37 @@ const GltfLoaderUtil = {};
 /**
  * Get the image ID referenced by a texture.
  * <p>
- * When the texture has the EXT_texture_webp extension and the browser supports
- * WebP images the WebP image ID is returned.
+ * When the texture has the EXT_texture_webp extension, the WebP image ID is
+ * returned. Otherwise, when it has the KHR_texture_basisu extension, the KTX2
+ * image ID is returned.
  * </p>
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
  * @param {number} options.textureId The texture ID.
- * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
  *
  * @returns {number} The image ID.
  * @private
  */
 GltfLoaderUtil.getImageIdFromTexture = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const { gltf, textureId, supportedImageFormats } = options;
+  const { gltf, textureId } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.number("options.textureId", textureId);
-  Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
   //>>includeEnd('debug');
 
   const texture = gltf.textures[textureId];
   const extensions = texture.extensions;
   if (defined(extensions)) {
-    if (supportedImageFormats.webp && defined(extensions.EXT_texture_webp)) {
+    if (defined(extensions.EXT_texture_webp)) {
       return extensions.EXT_texture_webp.source;
-    } else if (
-      supportedImageFormats.basis &&
-      defined(extensions.KHR_texture_basisu)
-    ) {
+    } else if (defined(extensions.KHR_texture_basisu)) {
       return extensions.KHR_texture_basisu.source;
     }
   }
   return texture.source;
-};
-
-/**
- * Create a sampler for a texture.
- *
- * @param {object} options Object with the following properties:
- * @param {object} options.gltf The glTF JSON.
- * @param {object} options.textureInfo The texture info object.
- * @param {boolean} [options.compressedTextureNoMipmap=false] True when the texture is compressed and does not have an embedded mipmap.
- *
- * @returns {Sampler} The sampler.
- * @private
- */
-GltfLoaderUtil.createSampler = function (options) {
-  options = options ?? Frozen.EMPTY_OBJECT;
-  const { gltf, textureInfo, compressedTextureNoMipmap = false } = options;
-
-  //>>includeStart('debug', pragmas.debug);
-  Check.typeOf.object("options.gltf", gltf);
-  Check.typeOf.object("options.textureInfo", textureInfo);
-  //>>includeEnd('debug');
-
-  // Default sampler properties
-  let wrapS = TextureWrap.REPEAT;
-  let wrapT = TextureWrap.REPEAT;
-  let minFilter = TextureMinificationFilter.LINEAR;
-  let magFilter = TextureMagnificationFilter.LINEAR;
-
-  const textureId = textureInfo.index;
-  const texture = gltf.textures[textureId];
-  const samplerId = texture.sampler;
-
-  if (defined(samplerId)) {
-    const sampler = gltf.samplers[samplerId];
-    wrapS = sampler.wrapS ?? wrapS;
-    wrapT = sampler.wrapT ?? wrapT;
-    minFilter = sampler.minFilter ?? minFilter;
-    magFilter = sampler.magFilter ?? magFilter;
-  }
-
-  if (
-    compressedTextureNoMipmap &&
-    minFilter !== TextureMinificationFilter.LINEAR &&
-    minFilter !== TextureMinificationFilter.NEAREST
-  ) {
-    if (
-      minFilter === TextureMinificationFilter.NEAREST_MIPMAP_NEAREST ||
-      minFilter === TextureMinificationFilter.NEAREST_MIPMAP_LINEAR
-    ) {
-      minFilter = TextureMinificationFilter.NEAREST;
-    } else {
-      minFilter = TextureMinificationFilter.LINEAR;
-    }
-  }
-
-  if (!TextureWrap.validate(wrapS)) {
-    wrapS = TextureWrap.REPEAT;
-  }
-
-  if (!TextureWrap.validate(wrapT)) {
-    wrapT = TextureWrap.REPEAT;
-  }
-
-  if (!TextureMinificationFilter.validate(minFilter)) {
-    minFilter = TextureMinificationFilter.LINEAR;
-  }
-
-  if (!TextureMagnificationFilter.validate(magFilter)) {
-    magFilter = TextureMagnificationFilter.LINEAR;
-  }
-
-  return new Sampler({
-    wrapS: wrapS,
-    wrapT: wrapT,
-    minificationFilter: minFilter,
-    magnificationFilter: magFilter,
-  });
 };
 
 const defaultScale = new Cartesian2(1.0, 1.0);
@@ -138,6 +53,7 @@ const defaultScale = new Cartesian2(1.0, 1.0);
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.textureInfo The texture info JSON.
+ * @param {object} [options.gltf] The glTF JSON. When given, the reader takes the wrap modes and filters of the texture's sampler.
  * @param {string} [options.channels] The texture channels to read from.
  * @param {Texture} [options.texture] The texture object.
  *
@@ -145,7 +61,7 @@ const defaultScale = new Cartesian2(1.0, 1.0);
  */
 GltfLoaderUtil.createModelTextureReader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const { textureInfo, channels, texture } = options;
+  const { textureInfo, gltf, channels, texture } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.textureInfo", textureInfo);
@@ -189,6 +105,17 @@ GltfLoaderUtil.createModelTextureReader = function (options) {
   modelTextureReader.scale = textureInfo.scale;
   modelTextureReader.transform = transform;
   modelTextureReader.channels = channels;
+
+  if (defined(gltf)) {
+    const samplerId = gltf.textures[textureInfo.index].sampler;
+    if (defined(samplerId)) {
+      const sampler = gltf.samplers[samplerId];
+      modelTextureReader.wrapS = sampler.wrapS;
+      modelTextureReader.wrapT = sampler.wrapT;
+      modelTextureReader.minFilter = sampler.minFilter;
+      modelTextureReader.magFilter = sampler.magFilter;
+    }
+  }
 
   // EXT_textureInfo_constant_lod extension
   const constantLodExtension =

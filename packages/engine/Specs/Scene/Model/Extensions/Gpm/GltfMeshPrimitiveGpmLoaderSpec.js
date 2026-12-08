@@ -3,7 +3,6 @@ import {
   GltfTextureLoader,
   Resource,
   ResourceCache,
-  SupportedImageFormats,
   GltfMeshPrimitiveGpmLoader,
 } from "../../../../../index.js";
 import createScene from "../../../../../../../Specs/createScene.js";
@@ -223,7 +222,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -239,7 +237,6 @@ describe(
           extension: extension,
           gltfResource: undefined,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -255,23 +252,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: undefined,
-          supportedImageFormats: new SupportedImageFormats(),
-          frameState: mockFrameState,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if supportedImageFormats is undefined", function () {
-      const extension = undefined;
-      const gltf = undefined;
-
-      expect(function () {
-        return new GltfMeshPrimitiveGpmLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-          supportedImageFormats: undefined,
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -287,7 +267,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: undefined,
         });
       }).toThrowDeveloperError();
@@ -302,7 +281,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -341,7 +319,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -375,7 +352,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -407,7 +383,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
       expect(loader.structuralMetadata).not.toBeDefined();
