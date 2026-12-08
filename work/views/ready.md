@@ -576,10 +576,9 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-1956  The frames crate runs test/fixtures/frames/dtdb.json, and a fixture compares its from_iers with 2.0's fromIers
   CS-1974  The style tree's forward-mode autodiff, kinks and steps, interval evaluation and first-order Taylor models, ported from 2.0's ir/
   CS-1979  CS-1804's smaller follow-ups: the unknown value kind's refusal tested and documented, interval probes stored again, distinct-window rows timed, the work limit's edge for every shape
-  CS-2013  Design: cesium-runtime ships its own language bindings (JavaScript and TypeScript over WebAssembly, C and C++, Rust, C#), so no user of it writes their own
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1877  Engine seams for a native WebGPU host, Node on Dawn first: a GPU handed in, a host-driven target and tick loop, image decoding without a 2D canvas, and a worker_threads adapter
 
-502 ready
+501 ready
 ```

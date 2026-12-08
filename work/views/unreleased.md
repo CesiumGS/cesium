@@ -386,9 +386,10 @@ CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector prep
   CS-2005  cargo deny, pinned, checks cesium-runtime's crates in CI: RustSec advisories, licenses (no MPL), banned crates and sources
   CS-2008  cesium-runtime/ builds and passes its own checks from a copy of the folder alone, and the move list in docs/orchestration/cesium-runtime-move.md is checked against it
   CS-2012  Design: frames, time and CRS as cesium-runtime's API for every viewer: which repository owns the JavaScript layer, what CesiumJS 1.x and a host that embeds it call, and how much of @cesium/time and @cesium/crs moves
+  CS-2013  Design: cesium-runtime ships its own language bindings (JavaScript and TypeScript over WebAssembly, C and C++, Rust, C#), so no user of it writes their own
 
 CS-1456 Native viewers: cesium-runtime with Cesium Native and the Cesium for Unreal, Unity and Omniverse integrations
   CS-1782  Spike: 2.0's engine on a native WebGPU (Deno on wgpu, Node on Dawn): what runs, and the Lab's parity suites against the browser
 
-331 merged item(s) not in a release
+332 merged item(s) not in a release
 ```
