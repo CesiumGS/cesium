@@ -120,7 +120,7 @@ ResourceCacheStatistics.prototype.addTextureLoader = function (loader) {
  * is used to determine information about the resource, so this method can
  * be used both for geometry and textures. If the loader does not have any
  * tracked resources, this is a no-op.
- * @param {ResourceLoader} loader The resource loader to remove from the cache
+ * @param {ResourceLoader|GpuResourceLoader} loader The resource loader to remove from the cache
  *
  * @private
  */
