@@ -89,9 +89,12 @@ SceneMode2DPipelineStage.process = function (
 
   // If the typed array of the position attribute exists, then
   // the positions haven't been projected to 2D yet.
-  if (defined(positionAttribute.typedArray)) {
+  const gpuResources = model.gpuResources;
+  const positionTypedArray = gpuResources.getTypedArray(positionAttribute);
+  if (defined(positionTypedArray)) {
     const buffer2D = createPositionBufferFor2D(
       positionAttribute,
+      positionTypedArray,
       computedModelMatrix,
       boundingSphere2D,
       frameState,
@@ -102,11 +105,8 @@ SceneMode2DPipelineStage.process = function (
     runtimePrimitive.positionBuffer2D = buffer2D;
     model._modelResources.push(buffer2D);
 
-    // Unload the typed array. This is just a pointer to the array in
-    // the vertex buffer loader, so if the typed array is shared by
-    // multiple primitives (i.e. multiple instances of the same mesh),
-    // this will not affect the other primitives.
-    positionAttribute.typedArray = undefined;
+    // Release the typed array, which is no longer needed
+    gpuResources.releaseTypedArray(positionAttribute);
   }
 
   shaderBuilder.addDefine(
@@ -209,6 +209,7 @@ function dequantizePositionsTypedArray(typedArray, quantization) {
 
 function createPositionsTypedArrayFor2D(
   attribute,
+  typedArray,
   modelMatrix,
   referencePoint,
   frameState,
@@ -216,12 +217,9 @@ function createPositionsTypedArrayFor2D(
   let result;
   if (defined(attribute.quantization)) {
     // Dequantize the positions if necessary.
-    result = dequantizePositionsTypedArray(
-      attribute.typedArray,
-      attribute.quantization,
-    );
+    result = dequantizePositionsTypedArray(typedArray, attribute.quantization);
   } else {
-    result = attribute.typedArray.slice();
+    result = typedArray.slice();
   }
 
   const startIndex = attribute.byteOffset / Float32Array.BYTES_PER_ELEMENT;
@@ -268,6 +266,7 @@ function createPositionsTypedArrayFor2D(
 
 function createPositionBufferFor2D(
   positionAttribute,
+  positionTypedArray,
   modelMatrix,
   boundingSphere2D,
   frameState,
@@ -284,6 +283,7 @@ function createPositionBufferFor2D(
   const referencePoint = boundingSphere2D.center;
   const projectedPositions = createPositionsTypedArrayFor2D(
     positionAttribute,
+    positionTypedArray,
     modelMatrix,
     referencePoint,
     frameStateCV,

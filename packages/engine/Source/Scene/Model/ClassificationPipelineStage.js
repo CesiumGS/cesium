@@ -49,11 +49,19 @@ ClassificationPipelineStage.process = function (
   const runtimePrimitive = renderResources.runtimePrimitive;
 
   if (!defined(runtimePrimitive.batchLengths)) {
-    createClassificationBatches(primitive, runtimePrimitive);
+    createClassificationBatches(
+      primitive,
+      runtimePrimitive,
+      renderResources.model.gpuResources,
+    );
   }
 };
 
-function createClassificationBatches(primitive, runtimePrimitive) {
+function createClassificationBatches(
+  primitive,
+  runtimePrimitive,
+  gpuResources,
+) {
   const positionAttribute = ModelUtility.getAttributeBySemantic(
     primitive,
     VertexAttributeSemantic.POSITION,
@@ -69,10 +77,9 @@ function createClassificationBatches(primitive, runtimePrimitive) {
   const indices = primitive.indices;
   const hasIndices = defined(indices);
   if (hasIndices) {
-    indicesArray = indices.typedArray;
-    // Unload the typed array. This is just a pointer to the array in
-    // the index buffer loader.
-    indices.typedArray = undefined;
+    indicesArray = gpuResources.getTypedArray(indices);
+    // Release the typed array, which is no longer needed
+    gpuResources.releaseTypedArray(indices);
   }
 
   const count = hasIndices ? indices.count : positionAttribute.count;
@@ -90,12 +97,9 @@ function createClassificationBatches(primitive, runtimePrimitive) {
     return;
   }
 
-  const featureIds = featureIdAttribute.typedArray;
-  // Unload the typed array. This is just a pointer to the array in
-  // the vertex buffer loader, so if the typed array is shared by
-  // multiple primitives (i.e. multiple instances of the same mesh),
-  // this will not affect the other primitives.
-  featureIdAttribute.typedArray = undefined;
+  const featureIds = gpuResources.getTypedArray(featureIdAttribute);
+  // Release the typed array, which is no longer needed
+  gpuResources.releaseTypedArray(featureIdAttribute);
 
   const batchLengths = [];
   const batchOffsets = [0];

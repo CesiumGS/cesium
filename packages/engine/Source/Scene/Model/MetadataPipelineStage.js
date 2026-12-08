@@ -653,8 +653,9 @@ function addPropertyTexturePropertyMetadata(
   const { shaderBuilder, uniformMap } = renderResources;
   const { metadataVariable, glslType, property } = propertyInfo;
 
-  const { texCoord, channels, index, texture, transform } =
-    property.textureReader;
+  const textureReader = property.textureReader;
+  const { texCoord, channels, index, transform } = textureReader;
+  const gpuResources = renderResources.model.gpuResources;
   const textureUniformName = `u_propertyTexture_${index}`;
   const initializationLines = [];
 
@@ -666,7 +667,8 @@ function addPropertyTexturePropertyMetadata(
       textureUniformName,
       ShaderDestination.FRAGMENT,
     );
-    uniformMap[textureUniformName] = () => texture;
+    uniformMap[textureUniformName] = () =>
+      gpuResources.getTexture(textureReader);
   }
 
   shaderBuilder.addStructField(
@@ -889,7 +891,10 @@ function addPropertyTablePropertyMetadata(
     return;
   }
 
-  if (!defined(featureIdVariableName) || !defined(propertyTable.texture)) {
+  const gpuResources = renderResources.model.gpuResources;
+  const propertyTableTexture =
+    gpuResources.getPropertyTableTexture(propertyTable);
+  if (!defined(featureIdVariableName) || !defined(propertyTableTexture)) {
     return;
   }
 
@@ -907,7 +912,8 @@ function addPropertyTablePropertyMetadata(
       textureUniformName,
       ShaderDestination.BOTH,
     );
-    uniformMap[textureUniformName] = () => propertyTable.texture;
+    uniformMap[textureUniformName] = () =>
+      gpuResources.getPropertyTableTexture(propertyTable);
   }
 
   const shaderDestination = propertyInfo.shaderDestination;
