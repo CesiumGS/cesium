@@ -10,7 +10,7 @@ import {
   MetadataClass,
   MetadataComponentType,
   MetadataType,
-  PntsLoader,
+  PntsSource,
   Resource,
   ResourceCache,
   VertexAttributeSemantic,
@@ -20,7 +20,7 @@ import pollToPromise from "../../../../../Specs/pollToPromise.js";
 import Cesium3DTilesTester from "../../../../../Specs/Cesium3DTilesTester.js";
 
 describe(
-  "Scene/Model/PntsLoader",
+  "Scene/Model/PntsSource",
   function () {
     const pointCloudRGBUrl =
       "./Data/Cesium3DTiles/PointCloud/PointCloudRGB/pointCloudRGB.pnts";
@@ -60,7 +60,7 @@ describe(
       "./Data/Cesium3DTiles/PointCloud/PointCloudWithUnicodePropertyIds/pointCloudWithUnicodePropertyIds.pnts";
 
     let scene;
-    const pntsLoaders = [];
+    const pntsSources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -71,21 +71,21 @@ describe(
     });
 
     afterEach(function () {
-      for (let i = 0; i < pntsLoaders.length; i++) {
-        const loader = pntsLoaders[i];
-        if (!loader.isDestroyed()) {
-          loader.destroy();
+      for (let i = 0; i < pntsSources.length; i++) {
+        const loader = pntsSources[i];
+        if (!loader.isUnloaded()) {
+          loader.unload();
         }
       }
-      pntsLoaders.length = 0;
+      pntsSources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
     async function loadPntsArrayBuffer(arrayBuffer) {
-      const loader = new PntsLoader({
+      const loader = new PntsSource({
         arrayBuffer: arrayBuffer,
       });
-      pntsLoaders.push(loader);
+      pntsSources.push(loader);
       await loader.load();
       return loader;
     }
@@ -893,18 +893,18 @@ describe(
       );
     });
 
-    it("destroys pnts loader", function () {
+    it("unloads pnts source", function () {
       return loadPnts(pointCloudBatchedUrl).then(function (loader) {
         expect(loader.components).toBeDefined();
-        expect(loader.isDestroyed()).toBe(false);
+        expect(loader.isUnloaded()).toBe(false);
         const attribute =
           loader.components.nodes[0].primitives[0].attributes[0];
         expect(attribute.typedArray).toBeDefined();
 
-        loader.destroy();
+        loader.unload();
 
         expect(loader.components).toBeUndefined();
-        expect(loader.isDestroyed()).toBe(true);
+        expect(loader.isUnloaded()).toBe(true);
         expect(attribute.typedArray).toBeUndefined();
       });
     });

@@ -1,6 +1,6 @@
 import { ComponentDatatype, combine } from "@cesium/core";
 import {
-  GltfLoader,
+  GltfSource,
   ModelStatistics,
   ModelType,
   MorphTargetsPipelineStage,
@@ -51,9 +51,9 @@ describe(
     }
 
     async function loadGltf(gltfPath, options) {
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
+      const gltfSource = new GltfSource(getOptions(gltfPath, options));
       const gpuResources = await loadModelGpuResources(
-        gltfLoader,
+        gltfSource,
         scene,
         options,
       );

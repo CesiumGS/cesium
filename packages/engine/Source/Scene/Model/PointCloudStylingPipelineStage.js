@@ -277,7 +277,7 @@ function getVariableSubstitutionMap(propertyAttributes) {
     const propertyAttribute = propertyAttributes[i];
     const properties = propertyAttribute.properties;
     for (const propertyId in properties) {
-      // The property ID was already sanitized for GLSL by PntsLoader.
+      // The property ID was already sanitized for GLSL by PntsSource.
       if (properties.hasOwnProperty(propertyId)) {
         variableSubstitutionMap[propertyId] = `metadata.${propertyId}`;
       }

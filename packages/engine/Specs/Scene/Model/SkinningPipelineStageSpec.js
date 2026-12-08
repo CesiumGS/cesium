@@ -1,6 +1,6 @@
 import { Matrix4, combine } from "@cesium/core";
 import {
-  GltfLoader,
+  GltfSource,
   ModelType,
   Resource,
   ResourceCache,
@@ -15,7 +15,7 @@ describe(
   "Scene/Model/SkinningPipelineStage",
   function () {
     let scene;
-    const gltfLoaders = [];
+    const gltfSources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -26,14 +26,14 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const gltfSourcesLength = gltfSources.length;
+      for (let i = 0; i < gltfSourcesLength; ++i) {
+        const gltfSource = gltfSources[i];
+        if (!gltfSource.isUnloaded()) {
+          gltfSource.unload();
         }
       }
-      gltfLoaders.length = 0;
+      gltfSources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -49,10 +49,10 @@ describe(
     }
 
     async function loadGltf(gltfPath, options) {
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      return gltfLoader;
+      const gltfSource = new GltfSource(getOptions(gltfPath, options));
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
+      return gltfSource;
     }
 
     const simpleSkinUrl =
@@ -77,8 +77,8 @@ describe(
         },
       };
 
-      return loadGltf(simpleSkinUrl).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(simpleSkinUrl).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[0].primitives[0];
 
         SkinningPipelineStage.process(renderResources, primitive);
@@ -133,8 +133,8 @@ describe(
         },
       };
 
-      return loadGltf(cesiumManUrl).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(cesiumManUrl).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[1].primitives[0];
 
         SkinningPipelineStage.process(renderResources, primitive);

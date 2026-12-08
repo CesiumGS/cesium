@@ -3,7 +3,7 @@ import { defined } from "@cesium/core";
 /**
  * The node statistics update stage updates memory usage statistics for a Model
  * on the node level. This counts the binary resources that exist for the
- * lifetime of the Model (e.g. attributes loaded by GltfLoader). It does not
+ * lifetime of the Model (e.g. attributes loaded by GltfSource). It does not
  * count resources that are created every time the pipeline is run.
  * The individual pipeline stages are responsible for keeping track of any
  * additional memory they allocate.
