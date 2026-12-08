@@ -2,9 +2,10 @@
 id: CS-2013
 title: "Design: cesium-runtime ships its own language bindings (JavaScript and TypeScript over WebAssembly, C and C++, Rust, C#), so no user of it writes their own"
 kind: work
-state: planned
+state: done
 created: 2026-12-07
 project: CS-1648
+claimed_by: orch-11-CS-2013
 ---
 
 > **Planned** by the owner on 2026-12-07: "and the runtime should provide it's own language bindings so every users of it doesn't have to write their own (javascript, C/C++, rust, C#, etc.) with wasm handled appropriately throughout". Source: the owner, at cesium-runtime's move into its own repository (CS-1779). Why now: the new repository's first layout puts bindings either in it or in every consumer, and each consumer writing its own is the duplicate work the move is meant to end. Unblocks: CS-2012's JavaScript layer, CS-1439's 1.x adoption, a native host's adoption through the C interface, and CS-1930's exports.
@@ -56,3 +57,21 @@ project: CS-1648
 - What frames, time and CRS expose, and the host-supplied data seam: CS-2012. CS-2012's JavaScript layer is the runtime's binding this note designs, on the owner's word.
 - The job types and payload formats themselves: their own items, such as CS-1843 and CS-1908.
 - How 1.x, Cesium Native and other integrations adopt the bindings: CS-1439, and the parallel project for Native and the plugins.
+
+## Result (2026-12-07)
+
+The design note is `docs/design/cesium-runtime-language-bindings.md`, named in `docs/orchestration/cesium-runtime-move.md`. It recommends one C interface for every target, wasm32 included, with a generated or checked low layer and a hand-written idiomatic layer per language, one conformance corpus for every binding, and one release version across them. It lists seven decisions for the owner (section 15) and ten build items (section 16), and answers CS-2012's needs of the bindings as interfaces (section 13).
+
+## Answers (the owner, 2026-12-07)
+
+All seven, in the question box, one at a time, with no sub-answers and no added remarks:
+
+- 15.1, how the bindings are made: "A: one C interface (Recommended)".
+- 15.2, where per-tick calls run when the page's policy allows no WebAssembly: "D: by mode (Recommended)".
+- 15.3, how many WebAssembly modules: "D: one now, split later (Recommended)".
+- 15.4, public names and when they publish: "A: @cesium/runtime etc. (Recommended)".
+- 15.5, Rust on crates.io before 1.0: "B: git tag until 1.0 (Recommended)".
+- 15.6, one version for every binding: "A: lockstep (Recommended)".
+- 15.7, which C# runtimes: "A: .NET Standard 2.1 (Recommended)".
+
+A follow-up question the answers raised, the same day, in the question box: under one module the embedded IAU 2006/2000A series reach a globe-only Viewer, against the globe-only bundle rule (`test/importBoundary.test.ts`). The owner answered "(a) Allow small tables (Recommended)", amending that rule for small fixed tables inside the module (the note, section 13, the row on the globe-only rule).

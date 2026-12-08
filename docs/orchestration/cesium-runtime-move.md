@@ -59,6 +59,16 @@ Runtime designs:
 - `application-curvilinear-functions.md`: KHR_interactivity graphs as application curvilinear functions in the runtime.
 - `arrow-and-geoarrow-for-runtime-payloads.md`: Arrow and GeoArrow for column payloads. The owner chose no rule binding payloads to Arrow, and an Arrow export only when a host asks (CS-1941).
 - `core-ir.md`, `styling-and-a-shared-ir.md`, `styling-language.md`, `color-in-the-styling-language.md`: the earlier research and the owner's brainstorms behind the style tree and the styling languages.
+- `cesium-runtime-language-bindings.md` (CS-2013): the bindings the new repository ships so no consumer writes its own (JavaScript and TypeScript over WebAssembly, C, C++, Rust, C#): how each is made, tested against one corpus, versioned and packaged, and WebAssembly's loading, modules, memory and traps. Its build items include the JavaScript tests this note's gaps ask for.
+  What lands in the new repository from its answers (the owner, 2026-12-07):
+  - **How the bindings are made:** one C interface for every target, wasm32 included, with every job type in it; each language has a thin low layer, generated or checked against the header, and a hand-written idiomatic layer (decision 15.1).
+  - **Per-tick calls by mode:** a page-mode engine's per-tick calls need `'wasm-unsafe-eval'` on the page; a page that refuses WebAssembly is refused by name and uses worker mode once it lands (CS-110) (decision 15.2).
+  - **One module now:** the binding loads by area, so a later split changes no caller; a split comes back to the owner with measured numbers (decision 15.3).
+  - **Names:** `@cesium/runtime` (npm), `cesium-runtime` (crates.io), `Cesium.Runtime` (NuGet) and `cesium-runtime-<version>-<target>` (C archives), each registry checked first; nothing publishes until the owner opens the registries (decision 15.4).
+  - **Rust:** a git dependency on the release's tag until 1.0, then crates.io (decision 15.5).
+  - **Versions:** every binding released together at one version (decision 15.6).
+  - **C#:** .NET Standard 2.1 with `DllImport` over blittable signatures; Native AOT tried, with a .NET 8 target added if that fails (decision 15.7).
+  - **The globe-only rule, amended:** small fixed tables (the IAU 2006/2000A series) may sit inside the one module a globe-only Viewer loads; the rule stays strict for the JavaScript bundle, the EOP parser and the ephemerides. The owner: "(a) Allow small tables (Recommended)" (section 13, R4).
 
 2.0's side of the boundary:
 
