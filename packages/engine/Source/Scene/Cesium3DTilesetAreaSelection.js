@@ -84,6 +84,33 @@ function geometricErrorMeasure(tile) {
 }
 
 /**
+ * Returns 2<sup>-depth</sup>, so deeper tiles have a smaller measure.
+ *
+ * @param {Cesium3DTile} tile The tile.
+ * @param {number} depth The tile's depth in the tree, with the root at 0.
+ * @returns {number} The tile's measure.
+ * @private
+ */
+function depthMeasure(tile, depth) {
+  return Math.pow(2.0, -depth);
+}
+
+/**
+ * Throws unless a depth is an integer greater than or equal to 0.
+ *
+ * @param {number} depth The depth.
+ * @param {string} name The option name, for the error message.
+ * @private
+ */
+function checkDepth(depth, name) {
+  if (!Number.isInteger(depth) || depth < 0) {
+    throw new DeveloperError(
+      `options.${name} must be an integer greater than or equal to 0.`,
+    );
+  }
+}
+
+/**
  * A function that returns how coarse a tile is. Larger values mean coarser.
  *
  * @callback Cesium3DTilesetAreaSelectionMeasureCallback
@@ -117,6 +144,15 @@ function geometricErrorMeasure(tile) {
  * @property {number} [geometricError] The geometric error, in meters, to select in the area. Use instead of a range.
  * @property {number} [minimumGeometricError] The fine bound, in meters. Tiles at or below this geometric error are not refined.
  * @property {number} [maximumGeometricError] The coarse bound, in meters. Tiles above this geometric error are always refined.
+ * @property {boolean} [show=true] Whether the area is active.
+ */
+
+/**
+ * @typedef {object} Cesium3DTilesetAreaSelectionDepthOptions
+ * @property {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
+ * @property {number} [depth] The depth to select in the area, with the tileset root at 0. Use instead of a range.
+ * @property {number} [minimumDepth] The coarse bound. Tiles above this depth are always refined.
+ * @property {number} [maximumDepth] The fine bound. Tiles at or below this depth are not refined.
  * @property {boolean} [show=true] Whether the area is active.
  */
 
@@ -255,6 +291,74 @@ class Cesium3DTilesetAreaSelection {
       maximumMeasure: isFixed
         ? options.geometricError
         : options.maximumGeometricError,
+    });
+  }
+
+  /**
+   * Creates an area that selects tiles by their depth in the tree. Pass either
+   * <code>depth</code> for a fixed level of detail, or both
+   * <code>minimumDepth</code> and <code>maximumDepth</code> for a range.
+   * <p>
+   * The tileset root is at depth 0, and each level of children adds 1. Depth
+   * does not restart inside an external tileset. Note that
+   * <code>minimumDepth</code> is the coarse end of the range and
+   * <code>maximumDepth</code> the fine end, the reverse of
+   * {@link Cesium3DTilesetAreaSelection.fromGeometricError}.
+   * </p>
+   *
+   * @param {Cesium3DTilesetAreaSelectionDepthOptions} options
+   * @returns {Cesium3DTilesetAreaSelection} The new area.
+   * @exception {DeveloperError} Either options.depth or both options.minimumDepth and options.maximumDepth are required.
+   * @exception {DeveloperError} Each depth must be an integer greater than or equal to 0.
+   * @exception {DeveloperError} options.minimumDepth must be less than or equal to options.maximumDepth.
+   *
+   * @example
+   * const areaSelection = Cesium.Cesium3DTilesetAreaSelection.fromDepth({
+   *   area: {
+   *     rectangle: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+   *   },
+   *   minimumDepth: 2,
+   *   maximumDepth: 5,
+   * });
+   */
+  static fromDepth(options = Frozen.EMPTY_OBJECT) {
+    const hasFixed = defined(options.depth);
+    const hasMinimum = defined(options.minimumDepth);
+    const hasMaximum = defined(options.maximumDepth);
+
+    const isFixed = hasFixed && !hasMinimum && !hasMaximum;
+    const isRange = !hasFixed && hasMinimum && hasMaximum;
+    if (!isFixed && !isRange) {
+      throw new DeveloperError(
+        "Either options.depth or both options.minimumDepth and options.maximumDepth are required.",
+      );
+    }
+
+    let minimumDepth;
+    let maximumDepth;
+    if (isFixed) {
+      checkDepth(options.depth, "depth");
+      minimumDepth = options.depth;
+      maximumDepth = options.depth;
+    } else {
+      checkDepth(options.minimumDepth, "minimumDepth");
+      checkDepth(options.maximumDepth, "maximumDepth");
+      minimumDepth = options.minimumDepth;
+      maximumDepth = options.maximumDepth;
+      if (minimumDepth > maximumDepth) {
+        throw new DeveloperError(
+          "options.minimumDepth must be less than or equal to options.maximumDepth.",
+        );
+      }
+    }
+
+    // The deepest tiles have the smallest measure, so the ends swap
+    return new Cesium3DTilesetAreaSelection({
+      area: options.area,
+      show: options.show,
+      measure: depthMeasure,
+      minimumMeasure: Math.pow(2.0, -maximumDepth),
+      maximumMeasure: Math.pow(2.0, -minimumDepth),
     });
   }
 

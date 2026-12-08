@@ -422,4 +422,135 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
       ).toThrowDeveloperError();
     });
   });
+
+  describe("fromDepth", () => {
+    it("creates a fixed level of detail", () => {
+      const areaSelection = Cesium3DTilesetAreaSelection.fromDepth({
+        area: region,
+        depth: 3,
+      });
+      expect(areaSelection.minimumMeasure).toBe(0.125);
+      expect(areaSelection.maximumMeasure).toBe(0.125);
+    });
+
+    it("creates a range with the fine end from the maximum depth", () => {
+      const areaSelection = Cesium3DTilesetAreaSelection.fromDepth({
+        area: region,
+        minimumDepth: 1,
+        maximumDepth: 4,
+      });
+      expect(areaSelection.minimumMeasure).toBe(0.0625);
+      expect(areaSelection.maximumMeasure).toBe(0.5);
+    });
+
+    it("maps depth 0 to a measure of 1", () => {
+      const areaSelection = Cesium3DTilesetAreaSelection.fromDepth({
+        area: region,
+        depth: 0,
+      });
+      expect(areaSelection.minimumMeasure).toBe(1.0);
+      expect(areaSelection.maximumMeasure).toBe(1.0);
+    });
+
+    it("passes the other options through", () => {
+      const areaSelection = Cesium3DTilesetAreaSelection.fromDepth({
+        area: {
+          rectangle: rectangle,
+          minimumHeight: 100.0,
+          maximumHeight: 200.0,
+        },
+        minimumDepth: 1,
+        maximumDepth: 4,
+        show: false,
+      });
+      expect(areaSelection.area.minimumHeight).toBe(100.0);
+      expect(areaSelection.area.maximumHeight).toBe(200.0);
+      expect(areaSelection.show).toBe(false);
+    });
+
+    it("uses 2 to the power of minus the depth as the measure", () => {
+      const areaSelection = Cesium3DTilesetAreaSelection.fromDepth({
+        area: region,
+        depth: 3,
+      });
+      const tile = { geometricError: 5.0 };
+      expect(areaSelection.measure(tile, 0)).toBe(1.0);
+      expect(areaSelection.measure(tile, 3)).toBe(0.125);
+    });
+
+    it("shares one measure between areas", () => {
+      const first = Cesium3DTilesetAreaSelection.fromDepth({
+        area: region,
+        depth: 3,
+      });
+      const second = Cesium3DTilesetAreaSelection.fromDepth({
+        area: region,
+        minimumDepth: 1,
+        maximumDepth: 4,
+      });
+      expect(first.measure).toBe(second.measure);
+    });
+
+    it("throws without a depth", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({ area: region }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws with both a depth and a range", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({
+          area: region,
+          depth: 3,
+          minimumDepth: 1,
+          maximumDepth: 4,
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws with only one end of the range", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({
+          area: region,
+          maximumDepth: 4,
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws when the minimum depth is greater than the maximum depth", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({
+          area: region,
+          minimumDepth: 4,
+          maximumDepth: 1,
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws with a depth that is not an integer", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({ area: region, depth: 2.5 }),
+      ).toThrowDeveloperError();
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({
+          area: region,
+          minimumDepth: 1,
+          maximumDepth: 4.5,
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws with a negative depth", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({ area: region, depth: -1 }),
+      ).toThrowDeveloperError();
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromDepth({
+          area: region,
+          minimumDepth: -1,
+          maximumDepth: 4,
+        }),
+      ).toThrowDeveloperError();
+    });
+  });
 });
