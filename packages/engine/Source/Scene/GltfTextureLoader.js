@@ -5,32 +5,32 @@ import {
   PixelFormat,
   defined,
 } from "@cesium/core";
+import KTX2Transcoder from "../Core/KTX2Transcoder.js";
+import Sampler from "../Renderer/Sampler.js";
 import Texture from "../Renderer/Texture.js";
+import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import TextureWrap from "../Renderer/TextureWrap.js";
-import GltfLoaderUtil from "./GltfLoaderUtil.js";
+import GpuResourceLoader from "./GpuResourceLoader.js";
+import GpuResourceLoaderState from "./GpuResourceLoaderState.js";
 import JobType from "./JobType.js";
-import ResourceLoader from "./ResourceLoader.js";
-import ResourceLoaderState from "./ResourceLoaderState.js";
 import resizeImageToNextPowerOfTwo from "../Core/resizeImageToNextPowerOfTwo.js";
 
 /**
- * Loads a glTF texture.
+ * Creates a texture from the image that a {@link GltfImageLoader} holds,
+ * transcoding KTX2 files to a compressed format the context supports.
  * <p>
- * Implements the {@link ResourceLoader} interface.
+ * Implements the {@link GpuResourceLoader} interface.
  * </p>
  *
  * @private
  */
-class GltfTextureLoader extends ResourceLoader {
+class GltfTextureLoader extends GpuResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
-   * @param {object} options.gltf The glTF JSON.
-   * @param {object} options.textureInfo The texture info object.
-   * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
-   * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
-   * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
+   * @param {GltfImageLoader} options.imageLoader The cached loader holding the image.
+   * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the sampler values to create the texture with.
    * @param {string} [options.cacheKey] The cache key of the resource.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    */
@@ -38,53 +38,37 @@ class GltfTextureLoader extends ResourceLoader {
     super();
 
     options = options ?? Frozen.EMPTY_OBJECT;
-    const resourceCache = options.resourceCache;
-    const gltf = options.gltf;
-    const textureInfo = options.textureInfo;
-    const gltfResource = options.gltfResource;
-    const baseResource = options.baseResource;
-    const supportedImageFormats = options.supportedImageFormats;
-    const cacheKey = options.cacheKey;
-    const asynchronous = options.asynchronous ?? true;
+    const {
+      resourceCache,
+      imageLoader,
+      textureReader,
+      cacheKey,
+      asynchronous = true,
+    } = options;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
-    Check.typeOf.object("options.gltf", gltf);
-    Check.typeOf.object("options.textureInfo", textureInfo);
-    Check.typeOf.object("options.gltfResource", gltfResource);
-    Check.typeOf.object("options.baseResource", baseResource);
-    Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
+    Check.typeOf.object("options.imageLoader", imageLoader);
+    Check.typeOf.object("options.textureReader", textureReader);
     //>>includeEnd('debug');
 
-    const textureId = textureInfo.index;
-
-    // imageId is guaranteed to be defined otherwise the GltfTextureLoader
-    // wouldn't have been created
-    const imageId = GltfLoaderUtil.getImageIdFromTexture({
-      gltf: gltf,
-      textureId: textureId,
-      supportedImageFormats: supportedImageFormats,
-    });
-
     this._resourceCache = resourceCache;
-    this._gltf = gltf;
-    this._textureInfo = textureInfo;
-    this._imageId = imageId;
-    this._gltfResource = gltfResource;
-    this._baseResource = baseResource;
+    this._imageLoader = resourceCache.get(imageLoader.cacheKey);
+    this._textureReader = textureReader;
     this._cacheKey = cacheKey;
     this._asynchronous = asynchronous;
-    this._imageLoader = undefined;
     this._image = undefined;
     this._mipLevels = undefined;
     this._texture = undefined;
-    this._state = ResourceLoaderState.UNLOADED;
-    this._promise = undefined;
+    this._transcodePromise = undefined;
+    this._state = GpuResourceLoaderState.WAITING_FOR_DATA;
+    this._error = undefined;
+
+    loadImage(this);
   }
 
   /**
    * The cache key of the resource.
-   *
    *
    * @type {string}
    * @readonly
@@ -97,7 +81,6 @@ class GltfTextureLoader extends ResourceLoader {
   /**
    * The texture.
    *
-   *
    * @type {Texture}
    * @readonly
    * @private
@@ -107,25 +90,12 @@ class GltfTextureLoader extends ResourceLoader {
   }
 
   /**
-   * Loads the resource.
-   * @returns {Promise<GltfDracoLoader>} A promise which resolves to the loader when the resource loading is completed.
-   * @private
-   */
-  async load() {
-    if (defined(this._promise)) {
-      return this._promise;
-    }
-
-    this._state = ResourceLoaderState.LOADING;
-    this._promise = loadResources(this);
-    return this._promise;
-  }
-
-  /**
-   * Processes the resource until it becomes ready.
+   * Transcodes a KTX2 image, then creates the texture.
    *
    * @param {FrameState} frameState The frame state.
-   * @returns {boolean} true once all resourced are ready.
+   * @returns {boolean} <code>true</code> once the texture is ready.
+   *
+   * @exception {RuntimeError} Failed to load texture.
    * @private
    */
   process(frameState) {
@@ -133,35 +103,30 @@ class GltfTextureLoader extends ResourceLoader {
     Check.typeOf.object("frameState", frameState);
     //>>includeEnd('debug');
 
-    if (this._state === ResourceLoaderState.READY) {
+    if (this._state === GpuResourceLoaderState.READY) {
       return true;
     }
 
+    if (this._state === GpuResourceLoaderState.FAILED) {
+      throw this.getError("Failed to load texture", this._error);
+    }
+
     if (
-      this._state !== ResourceLoaderState.LOADED &&
-      this._state !== ResourceLoaderState.PROCESSING
+      this._state === GpuResourceLoaderState.TRANSCODING &&
+      !defined(this._transcodePromise)
     ) {
-      return false;
+      this._transcodePromise = transcodeKtx2(this, frameState.context);
     }
 
-    if (defined(this._texture)) {
-      // Already created texture
+    if (this._state !== GpuResourceLoaderState.UPLOADING) {
       return false;
     }
-
-    if (!defined(this._image)) {
-      // Not ready to create texture
-      return false;
-    }
-
-    this._state = ResourceLoaderState.PROCESSING;
 
     let texture;
     if (this._asynchronous) {
       const textureJob = scratchTextureJob;
       textureJob.set(
-        this._gltf,
-        this._textureInfo,
+        this._textureReader,
         this._cacheKey,
         this._image,
         this._mipLevels,
@@ -175,8 +140,7 @@ class GltfTextureLoader extends ResourceLoader {
       texture = textureJob.texture;
     } else {
       texture = createTexture(
-        this._gltf,
-        this._textureInfo,
+        this._textureReader,
         this._cacheKey,
         this._image,
         this._mipLevels,
@@ -184,11 +148,12 @@ class GltfTextureLoader extends ResourceLoader {
       );
     }
 
-    // Unload everything except the texture
-    this.unload();
-
     this._texture = texture;
-    this._state = ResourceLoaderState.READY;
+    this._image = undefined;
+    this._mipLevels = undefined;
+    this._resourceCache.unload(this._imageLoader);
+    this._imageLoader = undefined;
+    this._state = GpuResourceLoaderState.READY;
     this._resourceCache.statistics.addTextureLoader(this);
     return true;
   }
@@ -202,7 +167,7 @@ class GltfTextureLoader extends ResourceLoader {
       this._texture.destroy();
     }
 
-    if (defined(this._imageLoader) && !this._imageLoader.isDestroyed()) {
+    if (defined(this._imageLoader)) {
       this._resourceCache.unload(this._imageLoader);
     }
 
@@ -210,23 +175,156 @@ class GltfTextureLoader extends ResourceLoader {
     this._image = undefined;
     this._mipLevels = undefined;
     this._texture = undefined;
-    this._gltf = undefined;
+  }
+
+  /**
+   * Create a sampler from the sampler values of a texture reader. Undefined or invalid
+   * values default to repeating, linear sampling.
+   *
+   * @param {object} options Object with the following properties:
+   * @param {ModelComponents.TextureReader} options.textureReader The texture reader.
+   * @param {boolean} [options.compressedTextureNoMipmap=false] True when the texture is compressed and does not have an embedded mipmap.
+   *
+   * @returns {Sampler} The sampler.
+   * @private
+   */
+  static createSampler(options) {
+    options = options ?? Frozen.EMPTY_OBJECT;
+    const { textureReader, compressedTextureNoMipmap = false } = options;
+
+    //>>includeStart('debug', pragmas.debug);
+    Check.typeOf.object("options.textureReader", textureReader);
+    //>>includeEnd('debug');
+
+    let wrapS = textureReader.wrapS ?? TextureWrap.REPEAT;
+    let wrapT = textureReader.wrapT ?? TextureWrap.REPEAT;
+    let minFilter = textureReader.minFilter ?? TextureMinificationFilter.LINEAR;
+    let magFilter =
+      textureReader.magFilter ?? TextureMagnificationFilter.LINEAR;
+
+    if (
+      compressedTextureNoMipmap &&
+      minFilter !== TextureMinificationFilter.LINEAR &&
+      minFilter !== TextureMinificationFilter.NEAREST
+    ) {
+      if (
+        minFilter === TextureMinificationFilter.NEAREST_MIPMAP_NEAREST ||
+        minFilter === TextureMinificationFilter.NEAREST_MIPMAP_LINEAR
+      ) {
+        minFilter = TextureMinificationFilter.NEAREST;
+      } else {
+        minFilter = TextureMinificationFilter.LINEAR;
+      }
+    }
+
+    if (!TextureWrap.validate(wrapS)) {
+      wrapS = TextureWrap.REPEAT;
+    }
+
+    if (!TextureWrap.validate(wrapT)) {
+      wrapT = TextureWrap.REPEAT;
+    }
+
+    if (!TextureMinificationFilter.validate(minFilter)) {
+      minFilter = TextureMinificationFilter.LINEAR;
+    }
+
+    if (!TextureMagnificationFilter.validate(magFilter)) {
+      magFilter = TextureMagnificationFilter.LINEAR;
+    }
+
+    return new Sampler({
+      wrapS: wrapS,
+      wrapT: wrapT,
+      minificationFilter: minFilter,
+      magnificationFilter: magFilter,
+    });
+  }
+}
+
+async function loadImage(textureLoader) {
+  try {
+    const imageLoader = textureLoader._imageLoader;
+    await imageLoader.load();
+    if (textureLoader.isDestroyed()) {
+      return;
+    }
+
+    if (defined(imageLoader.ktx2Buffer)) {
+      textureLoader._state = GpuResourceLoaderState.TRANSCODING;
+      return;
+    }
+
+    textureLoader._image = imageLoader.image;
+    textureLoader._state = GpuResourceLoaderState.UPLOADING;
+  } catch (error) {
+    if (textureLoader.isDestroyed()) {
+      return;
+    }
+
+    textureLoader._error = error;
+    textureLoader._state = GpuResourceLoaderState.FAILED;
+  }
+}
+
+async function transcodeKtx2(textureLoader, context) {
+  const supportedTargetFormats = {
+    s3tc: context.s3tc,
+    pvrtc: context.pvrtc,
+    astc: context.astc,
+    etc: context.etc,
+    etc1: context.etc1,
+    bc7: context.bc7,
+  };
+
+  try {
+    // The transcoder takes ownership of the bytes it's given, and the image
+    // loader may be shared, so transcode a copy
+    const ktx2Buffer = new Uint8Array(textureLoader._imageLoader.ktx2Buffer);
+    let image = await KTX2Transcoder.transcode(
+      ktx2Buffer,
+      supportedTargetFormats,
+    );
+    if (textureLoader.isDestroyed()) {
+      return;
+    }
+
+    // Images transcoded from KTX2 can contain multiple mip levels:
+    // https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_texture_basisu
+    let mipLevels;
+    if (Array.isArray(image)) {
+      // highest detail mip should be level 0
+      mipLevels = image.slice(1, image.length).map(function (mipLevel) {
+        return mipLevel.bufferView;
+      });
+      image = image[0];
+    }
+
+    textureLoader._image = image;
+    textureLoader._mipLevels = mipLevels;
+    textureLoader._state = GpuResourceLoaderState.UPLOADING;
+  } catch (error) {
+    if (textureLoader.isDestroyed()) {
+      return;
+    }
+
+    textureLoader._error = error;
+    textureLoader._state = GpuResourceLoaderState.FAILED;
   }
 }
 
 class CreateTextureJob {
   constructor() {
-    this.gltf = undefined;
-    this.textureInfo = undefined;
+    this.textureReader = undefined;
     this.textureId = undefined;
     this.image = undefined;
+    this.mipLevels = undefined;
     this.context = undefined;
     this.texture = undefined;
   }
 
-  set(gltf, textureInfo, textureId, image, mipLevels, context) {
-    this.gltf = gltf;
-    this.textureInfo = textureInfo;
+  set(textureReader, textureId, image, mipLevels, context) {
+    this.textureReader = textureReader;
     this.textureId = textureId;
     this.image = image;
     this.mipLevels = mipLevels;
@@ -235,8 +333,7 @@ class CreateTextureJob {
 
   execute() {
     this.texture = createTexture(
-      this.gltf,
-      this.textureInfo,
+      this.textureReader,
       this.textureId,
       this.image,
       this.mipLevels,
@@ -245,14 +342,7 @@ class CreateTextureJob {
   }
 }
 
-function createTexture(
-  gltf,
-  textureInfo,
-  textureId,
-  image,
-  mipLevels,
-  context,
-) {
+function createTexture(textureReader, textureId, image, mipLevels, context) {
   // internalFormat is only defined for CompressedTextureBuffer
   const internalFormat = image.internalFormat;
 
@@ -261,9 +351,8 @@ function createTexture(
     compressedTextureNoMipmap = true;
   }
 
-  const sampler = GltfLoaderUtil.createSampler({
-    gltf: gltf,
-    textureInfo: textureInfo,
+  const sampler = GltfTextureLoader.createSampler({
+    textureReader: textureReader,
     compressedTextureNoMipmap: compressedTextureNoMipmap,
   });
 
@@ -347,39 +436,5 @@ function createTexture(
 }
 
 const scratchTextureJob = new CreateTextureJob();
-
-async function loadResources(loader) {
-  const resourceCache = loader._resourceCache;
-  try {
-    const imageLoader = resourceCache.getImageLoader({
-      gltf: loader._gltf,
-      imageId: loader._imageId,
-      gltfResource: loader._gltfResource,
-      baseResource: loader._baseResource,
-    });
-    loader._imageLoader = imageLoader;
-    await imageLoader.load();
-
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    // Now wait for process() to run to finish loading
-    loader._image = imageLoader.image;
-    loader._mipLevels = imageLoader.mipLevels;
-    loader._state = ResourceLoaderState.LOADED;
-
-    return loader;
-  } catch (error) {
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    loader.unload();
-    loader._state = ResourceLoaderState.FAILED;
-    const errorMessage = "Failed to load texture";
-    throw loader.getError(errorMessage, error);
-  }
-}
 
 export default GltfTextureLoader;
