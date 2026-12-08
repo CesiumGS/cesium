@@ -323,6 +323,8 @@ describe(
         computedTransform: computedTransform,
         tileset: tilesetMock,
         content: {
+          // Hand-built attributes keep their values on themselves
+          getTypedArray: (attribute) => attribute.typedArray,
           gltfPrimitive: {
             attributes: [
               {
@@ -384,6 +386,8 @@ describe(
         ),
         tileset: tilesetMock,
         content: {
+          // Hand-built attributes keep their values on themselves
+          getTypedArray: (attribute) => attribute.typedArray,
           gltfPrimitive: {
             attributes: [
               {
@@ -455,6 +459,8 @@ describe(
         computedTransform: transform,
         tileset: tilesetMock,
         content: {
+          // Hand-built attributes keep their values on themselves
+          getTypedArray: (attribute) => attribute.typedArray,
           gltfPrimitive: {
             attributes: [
               {

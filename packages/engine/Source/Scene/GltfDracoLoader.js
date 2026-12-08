@@ -51,7 +51,12 @@ class GltfDracoLoader extends ResourceLoader {
     this._primitive = primitive;
     this._draco = draco;
     this._cacheKey = cacheKey;
-    this._bufferViewLoader = undefined;
+    this._bufferViewLoader = resourceCache.getBufferViewLoader({
+      gltf: gltf,
+      bufferViewId: draco.bufferView,
+      gltfResource: gltfResource,
+      baseResource: baseResource,
+    });
     this._decodedData = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
@@ -113,15 +118,8 @@ class GltfDracoLoader extends ResourceLoader {
 }
 
 async function loadResources(loader) {
-  const resourceCache = loader._resourceCache;
   try {
-    const bufferViewLoader = resourceCache.getBufferViewLoader({
-      gltf: loader._gltf,
-      bufferViewId: loader._draco.bufferView,
-      gltfResource: loader._gltfResource,
-      baseResource: loader._baseResource,
-    });
-    loader._bufferViewLoader = bufferViewLoader;
+    const bufferViewLoader = loader._bufferViewLoader;
     await bufferViewLoader.load();
 
     if (loader.isDestroyed()) {

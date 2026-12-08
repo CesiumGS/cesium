@@ -68,6 +68,22 @@ class GltfIndexDataLoader extends ResourceLoader {
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
     this._dracoLoader = undefined;
+    if (defined(draco)) {
+      this._dracoLoader = resourceCache.getDracoLoader({
+        gltf: gltf,
+        primitive: primitive,
+        draco: draco,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    } else {
+      this._bufferViewLoader = resourceCache.getBufferViewLoader({
+        gltf: gltf,
+        bufferViewId: gltf.accessors[accessorId].bufferView,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    }
     this._typedArray = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
@@ -160,17 +176,8 @@ class GltfIndexDataLoader extends ResourceLoader {
  */
 async function loadFromDraco(indexDataLoader) {
   indexDataLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = indexDataLoader._resourceCache;
-
   try {
-    const dracoLoader = resourceCache.getDracoLoader({
-      gltf: indexDataLoader._gltf,
-      primitive: indexDataLoader._primitive,
-      draco: indexDataLoader._draco,
-      gltfResource: indexDataLoader._gltfResource,
-      baseResource: indexDataLoader._baseResource,
-    });
-    indexDataLoader._dracoLoader = dracoLoader;
+    const dracoLoader = indexDataLoader._dracoLoader;
     await dracoLoader.load();
 
     if (indexDataLoader.isDestroyed()) {
@@ -200,22 +207,9 @@ async function loadFromDraco(indexDataLoader) {
  * @private
  */
 async function loadFromBufferView(indexDataLoader) {
-  const gltf = indexDataLoader._gltf;
-  const accessorId = indexDataLoader._accessorId;
-  const accessor = gltf.accessors[accessorId];
-  const bufferViewId = accessor.bufferView;
-
   indexDataLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = indexDataLoader._resourceCache;
   try {
-    const bufferViewLoader = resourceCache.getBufferViewLoader({
-      gltf: gltf,
-      bufferViewId: bufferViewId,
-      gltfResource: indexDataLoader._gltfResource,
-      baseResource: indexDataLoader._baseResource,
-    });
-    indexDataLoader._bufferViewLoader = bufferViewLoader;
-
+    const bufferViewLoader = indexDataLoader._bufferViewLoader;
     await bufferViewLoader.load();
     if (indexDataLoader.isDestroyed()) {
       return;
