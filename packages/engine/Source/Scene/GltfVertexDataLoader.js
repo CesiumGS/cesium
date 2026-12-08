@@ -180,7 +180,7 @@ class GltfVertexDataLoader extends ResourceLoader {
    * Information about the quantized vertex attribute after Draco decode.
    *
    *
-   * @type {Quantization}
+   * @type {Quantization|undefined}
    * @readonly
    * @ignore
    */
@@ -195,7 +195,7 @@ class GltfVertexDataLoader extends ResourceLoader {
    *
    * @param {Attribute} attribute The attribute whose values this loader holds.
    * @returns {TypedArray|undefined} The packed values, or <code>undefined</code> if the decoded SPZ data has none for the attribute.
-   * @private
+   * @ignore
    */
   getPackedTypedArray(attribute) {
     const typedArray = this._typedArray;

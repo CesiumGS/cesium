@@ -238,6 +238,7 @@ ModelRuntimePrimitive.prototype.configurePipeline = function (frameState) {
     customShader.mode !== CustomShaderMode.REPLACE_MATERIAL;
   const hasQuantization = ModelUtility.hasQuantizedAttributes(
     primitive.attributes,
+    model.gpuResources,
   );
 
   const generateWireframeIndices =

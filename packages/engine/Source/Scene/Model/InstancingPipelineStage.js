@@ -839,11 +839,12 @@ function processTransformVec3Attributes(
     const attributeString = "Scale";
 
     // Instanced scale attributes are loaded as buffers only.
+    const scaleLayout = gpuResources.getVertexLayout(scaleAttribute);
     processVec3Attribute(
       renderResources,
       gpuResources.getVertexBuffer(scaleAttribute),
-      scaleAttribute.byteOffset,
-      scaleAttribute.byteStride,
+      scaleLayout.byteOffset,
+      scaleLayout.byteStride,
       instancingVertexAttributes,
       attributeString,
     );
@@ -872,11 +873,12 @@ function processTransformVec3Attributes(
   shaderBuilder.addDefine("HAS_INSTANCE_TRANSLATION");
   const attributeString = "Translation";
 
+  const translationLayout = gpuResources.getVertexLayout(translationAttribute);
   processVec3Attribute(
     renderResources,
     gpuResources.getVertexBuffer(translationAttribute),
-    translationAttribute.byteOffset,
-    translationAttribute.byteStride,
+    translationLayout.byteOffset,
+    translationLayout.byteStride,
     instancingVertexAttributes,
     attributeString,
   );
@@ -1035,6 +1037,7 @@ function processFeatureIdAttributes(
       renderResources.featureIdVertexAttributeSetIndex = attribute.setIndex + 1;
     }
 
+    const { byteOffset, byteStride } = gpuResources.getVertexLayout(attribute);
     instancingVertexAttributes.push({
       index: renderResources.attributeIndex++,
       vertexBuffer: gpuResources.getVertexBuffer(attribute),
@@ -1043,8 +1046,8 @@ function processFeatureIdAttributes(
       ),
       componentDatatype: attribute.componentDatatype,
       normalize: false,
-      offsetInBytes: attribute.byteOffset,
-      strideInBytes: attribute.byteStride,
+      offsetInBytes: byteOffset,
+      strideInBytes: byteStride,
       instanceDivisor: 1,
     });
 

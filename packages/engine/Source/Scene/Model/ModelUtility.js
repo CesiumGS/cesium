@@ -13,6 +13,7 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 import CullFace from "../CullFace.js";
 
 /** @import {Attribute} from "../ModelComponents.js"; */
+/** @import ModelGpuResources from "./ModelGpuResources.js"; */
 
 /**
  * Utility functions for {@link Model}.
@@ -139,14 +140,23 @@ ModelUtility.getFeatureIdsByLabel = function (featureIds, label) {
   return undefined;
 };
 
-ModelUtility.hasQuantizedAttributes = function (attributes) {
+/**
+ * Determines whether any of the attributes is quantized.
+ *
+ * @param {ModelComponents.Attribute[]|undefined} attributes The attributes.
+ * @param {ModelGpuResources} gpuResources The GPU resources of the model.
+ * @returns {boolean} <code>true</code> if any of the attributes is quantized.
+ *
+ * @private
+ */
+ModelUtility.hasQuantizedAttributes = function (attributes, gpuResources) {
   if (!defined(attributes)) {
     return false;
   }
 
   for (let i = 0; i < attributes.length; i++) {
     const attribute = attributes[i];
-    if (defined(attribute.quantization)) {
+    if (defined(gpuResources.getQuantization(attribute))) {
       return true;
     }
   }
@@ -155,10 +165,11 @@ ModelUtility.hasQuantizedAttributes = function (attributes) {
 
 /**
  * @param {ModelComponents.Attribute} attribute
+ * @param {ModelGpuResources} gpuResources The GPU resources of the model.
  *
  * @private
  */
-ModelUtility.getAttributeInfo = function (attribute) {
+ModelUtility.getAttributeInfo = function (attribute, gpuResources) {
   const semantic = attribute.semantic;
   const setIndex = attribute.setIndex;
 
@@ -186,17 +197,19 @@ ModelUtility.getAttributeInfo = function (attribute) {
     glslType = "vec4";
   }
 
-  const isQuantized = defined(attribute.quantization);
+  const quantization = gpuResources.getQuantization(attribute);
+  const isQuantized = defined(quantization);
   let quantizedGlslType;
   if (isQuantized) {
     // The quantized color_n attribute also is promoted to a vec4 in the shader
     quantizedGlslType = isVertexColor
       ? "vec4"
-      : AttributeType.getGlslType(attribute.quantization.type);
+      : AttributeType.getGlslType(quantization.type);
   }
 
   return {
     attribute: attribute,
+    quantization: quantization,
     isQuantized: isQuantized,
     variableName: variableName,
     hasSemantic: hasSemantic,
