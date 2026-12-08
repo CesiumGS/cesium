@@ -71,17 +71,19 @@ describe(
     // for projecting to 2D.
     async function loadPrimitiveWithCpuPositions(url) {
       const [primitive] = await loadPrimitives(url, { projectTo2D: true });
+      const gpuResources = primitive._model.gpuResources;
       const attribute = primitive._runtimePrimitive.primitive.attributes.find(
         (attribute) => attribute.semantic === VertexAttributeSemantic.POSITION,
       );
-      expect(attribute.typedArray).toBeDefined();
-      return { primitive, attribute };
+      expect(gpuResources.getTypedArray(attribute)).toBeDefined();
+      return { primitive, attribute, gpuResources };
     }
 
     // Reads float positions directly from the GPU buffer.
-    function readGpuPositions(attribute) {
-      const bytes = new Uint8Array(attribute.buffer.sizeInBytes);
-      attribute.buffer.getBufferData(bytes);
+    function readGpuPositions(attribute, gpuResources) {
+      const buffer = gpuResources.getVertexBuffer(attribute);
+      const bytes = new Uint8Array(buffer.sizeInBytes);
+      buffer.getBufferData(bytes);
       const floats = new Float32Array(bytes.buffer, attribute.byteOffset);
       const stride = (attribute.byteStride ?? 12) / 4;
       const result = new Float64Array(attribute.count * 3);
@@ -610,9 +612,8 @@ describe(
         "unitSquare11x11_plain_interleaved.glb",
       ];
       for (const name of names) {
-        const { primitive, attribute } = await loadPrimitiveWithCpuPositions(
-          `${unitSquareUrl}/${name}`,
-        );
+        const { primitive, attribute, gpuResources } =
+          await loadPrimitiveWithCpuPositions(`${unitSquareUrl}/${name}`);
         const texCoords = readValues(primitive, texCoord);
         const reversed = reverseVertices(readValues(primitive, position), 3);
 
@@ -621,7 +622,9 @@ describe(
         expect(readValues(primitive, position))
           .withContext(name)
           .toEqual(reversed);
-        expect(readGpuPositions(attribute)).withContext(name).toEqual(reversed);
+        expect(readGpuPositions(attribute, gpuResources))
+          .withContext(name)
+          .toEqual(reversed);
         expect(readValues(primitive, texCoord))
           .withContext(name)
           .toEqual(texCoords);
@@ -632,19 +635,22 @@ describe(
       if (webglStub) {
         return;
       }
-      const { primitive, attribute } = await loadPrimitiveWithCpuPositions(
-        `${unitSquareUrl}/unitSquare11x11_plain.glb`,
-      );
+      const { primitive, attribute, gpuResources } =
+        await loadPrimitiveWithCpuPositions(
+          `${unitSquareUrl}/unitSquare11x11_plain.glb`,
+        );
 
-      // Both buffers hold the same bufferView, but models load attributes
-      // with and without CPU copies into separate buffers. Sharing one
-      // stages the positions with the texture coordinates, which have no CPU copy.
+      // The positions and texture coordinates share a buffer view, so they
+      // share a buffer. The positions are staged with the texture coordinates,
+      // which have no CPU copy.
       const texCoordAttribute =
         primitive._runtimePrimitive.primitive.attributes.find(
           (a) => a.semantic === VertexAttributeSemantic.TEXCOORD,
         );
-      const texCoordBuffer = texCoordAttribute.buffer;
-      texCoordAttribute.buffer = attribute.buffer;
+      expect(gpuResources.getVertexBuffer(texCoordAttribute)).toBe(
+        gpuResources.getVertexBuffer(attribute),
+      );
+      expect(gpuResources.getTypedArray(texCoordAttribute)).toBeUndefined();
 
       const reversedPositions = reverseVertices(
         readValues(primitive, position),
@@ -672,40 +678,42 @@ describe(
       );
 
       expect(readValues(primitive, position)).toEqual(reversedPositions);
-      expect(readGpuPositions(attribute)).toEqual(reversedPositions);
+      expect(readGpuPositions(attribute, gpuResources)).toEqual(
+        reversedPositions,
+      );
       expect(readValues(primitive, texCoord)).toEqualEpsilon(
         reversedTexCoords,
         1e-6,
       );
-
-      texCoordAttribute.buffer = texCoordBuffer;
     });
 
     it("writes attributes that only have a CPU copy", async function () {
       if (webglStub) {
         return;
       }
-      const { primitive, attribute } = await loadPrimitiveWithCpuPositions(
-        `${unitSquareUrl}/unitSquare11x11_plain.glb`,
+      const { primitive, attribute, gpuResources } =
+        await loadPrimitiveWithCpuPositions(
+          `${unitSquareUrl}/unitSquare11x11_plain.glb`,
+        );
+      const getVertexBuffer = gpuResources.getVertexBuffer.bind(gpuResources);
+      spyOn(gpuResources, "getVertexBuffer").and.callFake((a) =>
+        a === attribute ? undefined : getVertexBuffer(a),
       );
-      const buffer = attribute.buffer;
-      attribute.buffer = undefined;
 
       const reversed = reverseVertices(readValues(primitive, position), 3);
       writeValues(primitive, position, reversed);
       expect(readValues(primitive, position)).toEqual(reversed);
-
-      attribute.buffer = buffer;
     });
 
     it("doesn't change the CPU copy if the callback throws", async function () {
       if (webglStub) {
         return;
       }
-      const { primitive, attribute } = await loadPrimitiveWithCpuPositions(
-        `${unitSquareUrl}/unitSquare11x11_plain.glb`,
-      );
-      const cpuCopy = attribute.typedArray;
+      const { primitive, attribute, gpuResources } =
+        await loadPrimitiveWithCpuPositions(
+          `${unitSquareUrl}/unitSquare11x11_plain.glb`,
+        );
+      const cpuCopy = gpuResources.getTypedArray(attribute);
       const positions = Array.from(cpuCopy);
 
       expect(function () {
@@ -718,7 +726,7 @@ describe(
         );
       }).toThrowError("Callback failed.");
 
-      expect(attribute.typedArray).toBe(cpuCopy);
+      expect(gpuResources.getTypedArray(attribute)).toBe(cpuCopy);
       expect(Array.from(cpuCopy)).toEqual(positions);
     });
 

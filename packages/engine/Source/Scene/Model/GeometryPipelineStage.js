@@ -156,7 +156,10 @@ GeometryPipelineStage.process = function (
     );
 
     //>>includeStart('debug', pragmas.debug);
-    if (!defined(attribute.buffer) && !defined(attribute.constant)) {
+    if (
+      !defined(model.gpuResources.getVertexBuffer(attribute)) &&
+      !defined(attribute.constant)
+    ) {
       throw new DeveloperError(
         "Attributes must be provided as a Buffer or constant value",
       );
@@ -297,11 +300,13 @@ function addAttributeToRenderResources(
   const isPositionAttribute = semantic === VertexAttributeSemantic.POSITION;
   const index = isPositionAttribute ? 0 : attributeIndex;
   const componentsPerAttribute = AttributeType.getNumberOfComponents(type);
+  const vertexBuffer =
+    renderResources.model.gpuResources.getVertexBuffer(attribute);
 
   const vertexAttribute = {
     index: index,
-    value: defined(attribute.buffer) ? undefined : attribute.constant,
-    vertexBuffer: attribute.buffer,
+    value: defined(vertexBuffer) ? undefined : attribute.constant,
+    vertexBuffer: vertexBuffer,
     count: attribute.count,
     componentsPerAttribute: componentsPerAttribute,
     componentDatatype: componentDatatype,
@@ -356,6 +361,8 @@ function addMatrixAttributeToRenderResources(
   // The stride between corresponding columns of two matrices is constant
   // regardless of where you start
   const strideInBytes = attribute.byteStride;
+  const vertexBuffer =
+    renderResources.model.gpuResources.getVertexBuffer(attribute);
 
   for (let i = 0; i < columnCount; i++) {
     const offsetInBytes = attribute.byteOffset + i * columnLengthInBytes;
@@ -363,7 +370,7 @@ function addMatrixAttributeToRenderResources(
     // upload a single column vector.
     const columnAttribute = {
       index: attributeIndex + i,
-      vertexBuffer: attribute.buffer,
+      vertexBuffer: vertexBuffer,
       componentsPerAttribute: componentsPerColumn,
       componentDatatype: componentDatatype,
       offsetInBytes: offsetInBytes,

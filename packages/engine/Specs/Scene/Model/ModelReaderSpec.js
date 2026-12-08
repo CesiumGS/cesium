@@ -32,6 +32,14 @@ const baseUrl = "./Data/Models/glTF-2.0/unitSquare/";
  * @param {object} gltf The gltf
  * @returns {Model} The model
  */
+// Hand-built attributes and indices keep their buffers and typed arrays
+// on themselves
+const mockGpuResources = {
+  getVertexBuffer: (attribute) => attribute.buffer,
+  getIndexBuffer: (indices) => indices.buffer,
+  getTypedArray: (attributeOrIndices) => attributeOrIndices.typedArray,
+};
+
 async function loadAsModel(scene, gltf) {
   const basePath = "SPEC_BASE_PATH";
   const model = await Model.fromGltfAsync({
@@ -194,9 +202,11 @@ async function loadPrimitiveAsIndexedTriangleSet(scene, url) {
   const matrix = getNodeMatrix(node);
 
   const primitive = node.primitives[0];
+  const gpuResources = model.gpuResources;
   const indices = ModelReader.readIndicesAsTriangleIndicesTypedArray(
     primitive.indices,
     primitive.primitiveType,
+    gpuResources,
   );
   const positionAttribute = ModelUtility.getAttributeBySemantic(
     primitive,
@@ -207,9 +217,15 @@ async function loadPrimitiveAsIndexedTriangleSet(scene, url) {
     "TEXCOORD",
     0,
   );
-  const rawPositions = ModelReader.readAttributeAsTypedArray(positionAttribute);
+  const rawPositions = ModelReader.readAttributeAsTypedArray(
+    positionAttribute,
+    gpuResources,
+  );
   const positions = ModelReader.transform3D(rawPositions, matrix, undefined);
-  const texCoords = ModelReader.readAttributeAsTypedArray(texCoordAttribute);
+  const texCoords = ModelReader.readAttributeAsTypedArray(
+    texCoordAttribute,
+    gpuResources,
+  );
 
   const its = new SpecIndexedTriangleSet(indices, positions, texCoords);
   return its;
@@ -536,7 +552,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result.length).toBe(6);
         expect(result[0]).toBe(1);
@@ -556,7 +575,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result.length).toBe(4);
         expect(result[0]).toBe(10);
@@ -574,7 +596,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result.length).toBe(3);
         expect(result[0]).toBe(7);
@@ -598,7 +623,10 @@ describe(
           buffer: createMockBuffer(interleaved),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result.length).toBe(6);
         expect(result[0]).toBe(1);
@@ -624,7 +652,10 @@ describe(
           buffer: createMockBuffer(interleaved),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result.length).toBe(6);
         expect(result[0]).toBe(10);
@@ -647,7 +678,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(6);
@@ -667,7 +701,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(3);
@@ -695,7 +732,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(3);
@@ -725,7 +765,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(4);
@@ -751,7 +794,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(2);
@@ -786,7 +832,10 @@ describe(
           buffer: createMockBuffer(encodedData),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(3);
@@ -808,7 +857,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result[0]).toBe(1.5);
         expect(result[1]).toBe(2.5);
@@ -824,7 +876,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Uint16Array);
         expect(result.length).toBe(6);
@@ -850,7 +905,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         // After dequantization: value * 1 + 0 = value, as Float32Array
         expect(result).toBeInstanceOf(Float32Array);
@@ -869,7 +927,10 @@ describe(
           typedArray: new Uint8Array([0, 128, 255, 255, 0, 128]),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(6);
@@ -888,7 +949,10 @@ describe(
           typedArray: new Uint16Array([0, 65535, 32768]),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(3);
@@ -914,7 +978,10 @@ describe(
           typedArray: new Uint16Array([100, 200, 300]),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(3);
@@ -938,7 +1005,10 @@ describe(
           typedArray: new Uint16Array([100, 200]),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(2);
@@ -969,7 +1039,10 @@ describe(
           typedArray: new Uint8Array([encodedC2.x, encodedC2.y, 0]),
         });
 
-        const result = ModelReader.readAttributeAsTypedArray(attribute);
+        const result = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(3);
@@ -1069,8 +1142,10 @@ describe(
           buffer: createUnreachableBuffer(),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         // Should be the exact same reference
         expect(result).toBe(typedArray);
@@ -1087,8 +1162,10 @@ describe(
           buffer: createUnreachableBuffer(),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBe(typedArray);
       });
@@ -1104,8 +1181,10 @@ describe(
           buffer: createUnreachableBuffer(),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         // Should be the same reference
         expect(result).toBe(typedArray);
@@ -1123,8 +1202,10 @@ describe(
           buffer: createUnreachableBuffer(),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         // Should be the same reference
         expect(result).toBe(typedArray);
@@ -1142,8 +1223,10 @@ describe(
           buffer: createUnreachableBuffer(),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         // Should be the same reference
         expect(result).toBe(typedArray);
@@ -1164,8 +1247,10 @@ describe(
           buffer: createUnreachableBuffer(),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         // Should return the typedArray directly (zero offset, default stride)
         expect(result).toBe(typedArray);
@@ -1182,8 +1267,10 @@ describe(
           buffer: createUnreachableBuffer(),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBe(typedArray);
       });
@@ -1200,8 +1287,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(6);
@@ -1224,8 +1313,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(6);
@@ -1251,8 +1342,10 @@ describe(
           buffer: createMockBuffer(interleaved),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(6);
@@ -1278,8 +1371,10 @@ describe(
           buffer: createMockBuffer(interleaved),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(6);
@@ -1304,8 +1399,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Uint16Array);
         expect(result.length).toBe(3);
@@ -1324,8 +1421,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Uint16Array);
         expect(result.length).toBe(4);
@@ -1345,8 +1444,10 @@ describe(
           buffer: createMockBuffer(data),
         });
 
-        const result =
-          ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+        const result = ModelReader.readAttributeAsRawCompactTypedArray(
+          attribute,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Float32Array);
         expect(result.length).toBe(3);
@@ -1375,7 +1476,10 @@ describe(
           indexDatatype: IndexDatatype.UNSIGNED_SHORT,
         };
 
-        const result = ModelReader.readIndicesAsTypedArray(primitiveIndices);
+        const result = ModelReader.readIndicesAsTypedArray(
+          primitiveIndices,
+          mockGpuResources,
+        );
 
         expect(result).toBe(typedArray);
       });
@@ -1389,7 +1493,10 @@ describe(
           indexDatatype: IndexDatatype.UNSIGNED_BYTE,
         };
 
-        const result = ModelReader.readIndicesAsTypedArray(primitiveIndices);
+        const result = ModelReader.readIndicesAsTypedArray(
+          primitiveIndices,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Uint8Array);
         expect(result.length).toBe(3);
@@ -1407,7 +1514,10 @@ describe(
           indexDatatype: IndexDatatype.UNSIGNED_SHORT,
         };
 
-        const result = ModelReader.readIndicesAsTypedArray(primitiveIndices);
+        const result = ModelReader.readIndicesAsTypedArray(
+          primitiveIndices,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Uint16Array);
         expect(result.length).toBe(3);
@@ -1425,7 +1535,10 @@ describe(
           indexDatatype: IndexDatatype.UNSIGNED_INT,
         };
 
-        const result = ModelReader.readIndicesAsTypedArray(primitiveIndices);
+        const result = ModelReader.readIndicesAsTypedArray(
+          primitiveIndices,
+          mockGpuResources,
+        );
 
         expect(result).toBeInstanceOf(Uint32Array);
         expect(result.length).toBe(3);
@@ -1443,7 +1556,10 @@ describe(
           indexDatatype: IndexDatatype.UNSIGNED_SHORT,
         };
 
-        const result = ModelReader.readIndicesAsTypedArray(primitiveIndices);
+        const result = ModelReader.readIndicesAsTypedArray(
+          primitiveIndices,
+          mockGpuResources,
+        );
 
         expect(result.length).toBe(6);
         expect(result[5]).toBe(5);
@@ -1459,7 +1575,10 @@ describe(
           indexDatatype: IndexDatatype.UNSIGNED_SHORT,
         };
 
-        const result = ModelReader.readIndicesAsTypedArray(primitiveIndices);
+        const result = ModelReader.readIndicesAsTypedArray(
+          primitiveIndices,
+          mockGpuResources,
+        );
 
         expect(result).toBe(typedArray);
         expect(result[0]).toBe(10);
@@ -1624,6 +1743,7 @@ describe(
         options = options ?? {};
         return {
           modelMatrix: options.modelMatrix ?? Matrix4.IDENTITY,
+          gpuResources: mockGpuResources,
         };
       }
 

@@ -25,15 +25,15 @@ NodeStatisticsPipelineStage.process = function (
   node,
   frameState,
 ) {
-  const statistics = renderResources.model.statistics;
+  const { statistics, gpuResources } = renderResources.model;
   const instances = node.instances;
   const runtimeNode = renderResources.runtimeNode;
 
-  countInstancingAttributes(statistics, instances);
+  countInstancingAttributes(statistics, instances, gpuResources);
   countGeneratedBuffers(statistics, runtimeNode);
 };
 
-function countInstancingAttributes(statistics, instances) {
+function countInstancingAttributes(statistics, instances, gpuResources) {
   if (!defined(instances)) {
     return;
   }
@@ -41,11 +41,11 @@ function countInstancingAttributes(statistics, instances) {
   const attributes = instances.attributes;
   const length = attributes.length;
   for (let i = 0; i < length; i++) {
-    const attribute = attributes[i];
-    if (defined(attribute.buffer)) {
+    const buffer = gpuResources.getVertexBuffer(attributes[i]);
+    if (defined(buffer)) {
       // Any typed arrays should have been unloaded before this stage.
       const hasCpuCopy = false;
-      statistics.addBuffer(attribute.buffer, hasCpuCopy);
+      statistics.addBuffer(buffer, hasCpuCopy);
     }
   }
 }

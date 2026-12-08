@@ -19,7 +19,7 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/MaterialPipelineStage",
@@ -70,9 +70,7 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
     const boomBox = "./Data/Models/glTF-2.0/BoomBox/glTF/BoomBox.gltf";
@@ -108,7 +106,12 @@ describe(
       }
     }
 
-    function mockRenderResources(classificationType) {
+    // Hand-built materials keep their textures on their texture readers
+    const mockGpuResources = {
+      getTexture: (textureReader) => textureReader.texture,
+    };
+
+    function mockRenderResources(classificationType, gpuResources) {
       return {
         shaderBuilder: new ShaderBuilder(),
         uniformMap: {},
@@ -118,15 +121,16 @@ describe(
         model: {
           statistics: new ModelStatistics(),
           classificationType: classificationType,
+          gpuResources: gpuResources ?? mockGpuResources,
         },
       };
     }
 
     it("processes default material", async function () {
-      const gltfLoader = await loadGltf(triangle);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(triangle);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -144,9 +148,9 @@ describe(
     });
 
     it("adds material and metallic roughness uniforms", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -180,27 +184,30 @@ describe(
       const metallicRoughness = primitive.material.metallicRoughness;
       const material = primitive.material;
       const expectedUniforms = {
-        u_emissiveTexture: material.emissiveTexture.texture,
+        u_emissiveTexture: gpuResources.getTexture(material.emissiveTexture),
         u_emissiveFactor: material.emissiveFactor,
-        u_normalTexture: material.normalTexture.texture,
-        u_occlusionTexture: material.occlusionTexture.texture,
-        u_baseColorTexture: metallicRoughness.baseColorTexture.texture,
-        u_metallicRoughnessTexture:
-          metallicRoughness.metallicRoughnessTexture.texture,
+        u_normalTexture: gpuResources.getTexture(material.normalTexture),
+        u_occlusionTexture: gpuResources.getTexture(material.occlusionTexture),
+        u_baseColorTexture: gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        ),
+        u_metallicRoughnessTexture: gpuResources.getTexture(
+          metallicRoughness.metallicRoughnessTexture,
+        ),
       };
       expectUniformMap(uniformMap, expectedUniforms);
     });
 
     it("adds metallic roughness uniforms without defaults", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
 
       const metallicRoughness = primitive.material.metallicRoughness;
       metallicRoughness.baseColorFactor = new Cartesian4(0.5, 0.5, 0.5, 0.5);
       metallicRoughness.metallicFactor = 0.5;
       metallicRoughness.roughnessFactor = 0.5;
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -238,10 +245,13 @@ describe(
       ]);
 
       const expectedUniforms = {
-        u_baseColorTexture: metallicRoughness.baseColorTexture.texture,
+        u_baseColorTexture: gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        ),
         u_baseColorFactor: metallicRoughness.baseColorFactor,
-        u_metallicRoughnessTexture:
-          metallicRoughness.metallicRoughnessTexture.texture,
+        u_metallicRoughnessTexture: gpuResources.getTexture(
+          metallicRoughness.metallicRoughnessTexture,
+        ),
         u_metallicFactor: metallicRoughness.metallicFactor,
         u_roughnessFactor: metallicRoughness.roughnessFactor,
       };
@@ -249,8 +259,8 @@ describe(
     });
 
     it("doesn't add emissive uniforms when emissive factor is default", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
 
       const material = primitive.material;
       material.emissiveFactor = Cartesian3.clone(
@@ -258,7 +268,7 @@ describe(
       );
       const metallicRoughness = material.metallicRoughness;
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -285,25 +295,28 @@ describe(
       ]);
 
       const expectedUniforms = {
-        u_normalTexture: material.normalTexture.texture,
-        u_occlusionTexture: material.occlusionTexture.texture,
-        u_baseColorTexture: metallicRoughness.baseColorTexture.texture,
-        u_metallicRoughnessTexture:
-          metallicRoughness.metallicRoughnessTexture.texture,
+        u_normalTexture: gpuResources.getTexture(material.normalTexture),
+        u_occlusionTexture: gpuResources.getTexture(material.occlusionTexture),
+        u_baseColorTexture: gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        ),
+        u_metallicRoughnessTexture: gpuResources.getTexture(
+          metallicRoughness.metallicRoughnessTexture,
+        ),
       };
       expectUniformMap(uniformMap, expectedUniforms);
     });
 
     it("adds emissiveStrength uniforms when KHR_materials_emissive_strength is present", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
 
       const material = primitive.material;
       material.emissiveStrength = {
         emissiveStrength: 12,
       };
       const metallicRoughness = material.metallicRoughness;
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -337,20 +350,23 @@ describe(
       ]);
 
       const expectedUniforms = {
-        u_normalTexture: material.normalTexture.texture,
-        u_occlusionTexture: material.occlusionTexture.texture,
-        u_baseColorTexture: metallicRoughness.baseColorTexture.texture,
-        u_metallicRoughnessTexture:
-          metallicRoughness.metallicRoughnessTexture.texture,
+        u_normalTexture: gpuResources.getTexture(material.normalTexture),
+        u_occlusionTexture: gpuResources.getTexture(material.occlusionTexture),
+        u_baseColorTexture: gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        ),
+        u_metallicRoughnessTexture: gpuResources.getTexture(
+          metallicRoughness.metallicRoughnessTexture,
+        ),
         u_emissiveStrength: material.emissiveStrength.emissiveStrength,
       };
       expectUniformMap(uniformMap, expectedUniforms);
     });
 
     it("adds specular glossiness uniforms", async function () {
-      const gltfLoader = await loadGltf(boomBoxSpecularGlossiness);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boomBoxSpecularGlossiness);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -384,23 +400,26 @@ describe(
 
       const specularGlossiness = primitive.material.specularGlossiness;
       const expectedUniforms = {
-        u_diffuseTexture: specularGlossiness.diffuseTexture.texture,
-        u_specularGlossinessTexture:
-          specularGlossiness.specularGlossinessTexture.texture,
+        u_diffuseTexture: gpuResources.getTexture(
+          specularGlossiness.diffuseTexture,
+        ),
+        u_specularGlossinessTexture: gpuResources.getTexture(
+          specularGlossiness.specularGlossinessTexture,
+        ),
         u_glossinessFactor: specularGlossiness.glossinessFactor,
       };
       expectUniformMap(uniformMap, expectedUniforms);
     });
 
     it("adds specular glossiness uniforms without defaults", async function () {
-      const gltfLoader = await loadGltf(boomBoxSpecularGlossiness);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(boomBoxSpecularGlossiness);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
 
       const specularGlossiness = primitive.material.specularGlossiness;
       specularGlossiness.diffuseFactor = new Cartesian4(0.5, 0.5, 0.5, 0.5);
       specularGlossiness.specularFactor = new Cartesian3(0.5, 0.5, 0.5);
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -438,10 +457,13 @@ describe(
       ]);
 
       const expectedUniforms = {
-        u_diffuseTexture: specularGlossiness.diffuseTexture.texture,
+        u_diffuseTexture: gpuResources.getTexture(
+          specularGlossiness.diffuseTexture,
+        ),
         u_diffuseFactor: specularGlossiness.diffuseFactor,
-        u_specularGlossinessTexture:
-          specularGlossiness.specularGlossinessTexture.texture,
+        u_specularGlossinessTexture: gpuResources.getTexture(
+          specularGlossiness.specularGlossinessTexture,
+        ),
         u_legacySpecularFactor: specularGlossiness.specularFactor,
         u_glossinessFactor: specularGlossiness.glossinessFactor,
       };
@@ -449,11 +471,11 @@ describe(
     });
 
     it("adds uniforms and defines for KHR_materials_specular", async function () {
-      const gltfLoader = await loadGltf(specularTestData);
+      const gpuResources = await loadGltf(specularTestData);
 
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
+      const primitive = gpuResources.components.nodes[1].primitives[0];
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -491,17 +513,17 @@ describe(
       const expectedUniforms = {
         u_specularFactor: specularFactor,
         u_specularColorFactor: specularColorFactor,
-        u_specularTexture: specularTexture.texture,
-        u_specularColorTexture: specularColorTexture.texture,
+        u_specularTexture: gpuResources.getTexture(specularTexture),
+        u_specularColorTexture: gpuResources.getTexture(specularColorTexture),
       };
       expectUniformMap(uniformMap, expectedUniforms);
     });
 
     it("adds uniforms and defines for KHR_materials_anisotropy", async function () {
-      const gltfLoader = await loadGltf(anisotropyTestData);
+      const gpuResources = await loadGltf(anisotropyTestData);
 
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
       const { shaderBuilder, uniformMap } = renderResources;
 
@@ -536,16 +558,16 @@ describe(
       );
       const expectedUniforms = {
         u_anisotropy: expectedAnisotropy,
-        u_anisotropyTexture: anisotropyTexture.texture,
+        u_anisotropyTexture: gpuResources.getTexture(anisotropyTexture),
       };
       expectUniformMap(uniformMap, expectedUniforms);
     });
 
     it("adds uniforms and defines for KHR_materials_clearcoat", async function () {
-      const gltfLoader = await loadGltf(clearcoatTestData);
+      const gpuResources = await loadGltf(clearcoatTestData);
 
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
       const { shaderBuilder, uniformMap } = renderResources;
 
@@ -589,19 +611,23 @@ describe(
       const expectedUniforms = {
         u_clearcoatFactor: clearcoatFactor,
         u_clearcoatRoughnessFactor: clearcoatRoughnessFactor,
-        u_clearcoatTexture: clearcoatTexture.texture,
-        u_clearcoatRoughnessTexture: clearcoatRoughnessTexture.texture,
-        u_clearcoatNormalTexture: clearcoatNormalTexture.texture,
+        u_clearcoatTexture: gpuResources.getTexture(clearcoatTexture),
+        u_clearcoatRoughnessTexture: gpuResources.getTexture(
+          clearcoatRoughnessTexture,
+        ),
+        u_clearcoatNormalTexture: gpuResources.getTexture(
+          clearcoatNormalTexture,
+        ),
         u_clearcoatNormalTextureScale: clearcoatNormalTexture.scale,
       };
       expectUniformMap(uniformMap, expectedUniforms);
     });
 
     it("adds uniforms and defines for a normal texture scalar", async function () {
-      const gltfLoader = await loadGltf(boxScaledNormalTexture);
+      const gpuResources = await loadGltf(boxScaledNormalTexture);
 
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
       const { shaderBuilder, uniformMap } = renderResources;
 
@@ -632,9 +658,12 @@ describe(
     });
 
     it("doesn't add texture uniforms for classification models", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources(ClassificationType.BOTH);
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(
+        ClassificationType.BOTH,
+        gpuResources,
+      );
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -657,15 +686,15 @@ describe(
     });
 
     it("doesn't add metallic roughness textures for classification models", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
 
       const metallicRoughness = primitive.material.metallicRoughness;
       metallicRoughness.baseColorFactor = new Cartesian4(0.5, 0.5, 0.5, 0.5);
       metallicRoughness.metallicFactor = 0.5;
       metallicRoughness.roughnessFactor = 0.5;
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -711,9 +740,9 @@ describe(
     });
 
     it("enables PBR lighting for metallic roughness materials", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const lightingOptions = renderResources.lightingOptions;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -721,9 +750,9 @@ describe(
     });
 
     it("enables PBR lighting for specular glossiness materials", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const lightingOptions = renderResources.lightingOptions;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -731,9 +760,9 @@ describe(
     });
 
     it("enables unlit lighting when KHR_materials_unlit is present", async function () {
-      const gltfLoader = await loadGltf(boxUnlit);
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boxUnlit);
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const lightingOptions = renderResources.lightingOptions;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -741,9 +770,12 @@ describe(
     });
 
     it("enables unlit lighting for classification models", async function () {
-      const gltfLoader = await loadGltf(boxUnlit);
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources(ClassificationType.BOTH);
+      const gpuResources = await loadGltf(boxUnlit);
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(
+        ClassificationType.BOTH,
+        gpuResources,
+      );
       const lightingOptions = renderResources.lightingOptions;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -751,9 +783,9 @@ describe(
     });
 
     it("gracefully falls back to unlit shading for models without normals", async function () {
-      const gltfLoader = await loadGltf(boxNoNormals);
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boxNoNormals);
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const lightingOptions = renderResources.lightingOptions;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -761,9 +793,9 @@ describe(
     });
 
     it("handles opaque material", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
 
@@ -772,13 +804,13 @@ describe(
     });
 
     it("handles alpha mask material", async function () {
-      const gltfLoader = await loadGltf(boomBox);
+      const gpuResources = await loadGltf(boomBox);
       const cutoff = 0.6;
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const primitive = gpuResources.components.nodes[0].primitives[0];
       primitive.material.alphaMode = AlphaMode.MASK;
       primitive.material.alphaCutoff = cutoff;
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
 
       expect(renderResources.alphaOptions.pass).not.toBeDefined();
@@ -786,11 +818,11 @@ describe(
     });
 
     it("handles translucent material", async function () {
-      const gltfLoader = await loadGltf(boomBox);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(boomBox);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
       primitive.material.alphaMode = AlphaMode.BLEND;
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       renderResources.pass = Pass.OPAQUE;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -800,10 +832,10 @@ describe(
     });
 
     it("disables back-face culling if model.backFaceCulling is false", async function () {
-      const gltfLoader = await loadGltf(boxUnlit);
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
+      const gpuResources = await loadGltf(boxUnlit);
+      const primitive = gpuResources.components.nodes[1].primitives[0];
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const renderStateOptions = renderResources.renderStateOptions;
       renderResources.model.backFaceCulling = false;
       renderResources.cull = true;
@@ -813,9 +845,9 @@ describe(
     });
 
     it("enables back-face culling if material is not double-sided", async function () {
-      const gltfLoader = await loadGltf(boxUnlit);
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boxUnlit);
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const renderStateOptions = renderResources.renderStateOptions;
       renderResources.model.backFaceCulling = true;
       renderResources.cull = true;
@@ -825,9 +857,9 @@ describe(
     });
 
     it("disables back-face culling if material is double-sided", async function () {
-      const gltfLoader = await loadGltf(boxUnlit);
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(boxUnlit);
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       renderResources.model.backFaceCulling = true;
       const renderStateOptions = renderResources.renderStateOptions;
 
@@ -838,11 +870,11 @@ describe(
     });
 
     it("adds material stage functions to the fragment shader", async function () {
-      const gltfLoader = await loadGltf(boxUnlit);
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
+      const gpuResources = await loadGltf(boxUnlit);
+      const primitive = gpuResources.components.nodes[1].primitives[0];
       primitive.material.doubleSided = true;
 
-      const renderResources = mockRenderResources();
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const shaderBuilder = renderResources.shaderBuilder;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -854,9 +886,9 @@ describe(
     });
 
     it("adds define to shader if material is double-sided", async function () {
-      const gltfLoader = await loadGltf(twoSidedPlane);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(twoSidedPlane);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const shaderBuilder = renderResources.shaderBuilder;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -917,6 +949,7 @@ describe(
       MaterialPipelineStage._processTexture(
         shaderBuilder,
         uniformMap,
+        mockGpuResources,
         textureReader,
         "u_testTexture",
         "TEST",
@@ -952,6 +985,7 @@ describe(
       MaterialPipelineStage._processTexture(
         shaderBuilder,
         uniformMap,
+        mockGpuResources,
         textureReader,
         "u_testTexture",
         "TEST",
@@ -1054,9 +1088,9 @@ describe(
     });
 
     it("adds point diameter uniforms for BENTLEY_materials_point_style extension", async function () {
-      const gltfLoader = await loadGltf(pointStyleTestData);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(pointStyleTestData);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -1083,9 +1117,9 @@ describe(
 
     it("does not add point diameter uniforms when pointDiameter is undefined", async function () {
       // Use triangle model which has no BENTLEY_materials_point_style extension
-      const gltfLoader = await loadGltf(triangle);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(triangle);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
@@ -1101,10 +1135,10 @@ describe(
       "./Data/Models/glTF-2.0/PlanarFill/glTF/planar-fill-polygons.gltf";
 
     it("adds planar fill depth define for BENTLEY_materials_planar_fill extension", async function () {
-      const gltfLoader = await loadGltf(planarFillTestData);
+      const gpuResources = await loadGltf(planarFillTestData);
       // Node 0 has planarFill with behind: false
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder } = renderResources;
 
       const frameStateWithPlanarFill = Object.assign({}, mockFrameState);
@@ -1128,10 +1162,10 @@ describe(
     });
 
     it("adds planar fill behind defines for primitives with behind: true", async function () {
-      const gltfLoader = await loadGltf(planarFillTestData);
+      const gpuResources = await loadGltf(planarFillTestData);
       // Node 1 has planarFill with behind: true
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder } = renderResources;
 
       const frameStateWithPlanarFill = Object.assign({}, mockFrameState);
@@ -1152,10 +1186,10 @@ describe(
     });
 
     it("adds background fill define for primitives with backgroundFill: true", async function () {
-      const gltfLoader = await loadGltf(planarFillTestData);
+      const gpuResources = await loadGltf(planarFillTestData);
       // Node 2 has planarFill with backgroundFill: true but NO feature IDs
-      const primitive = gltfLoader.components.nodes[2].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[2].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, lightingOptions } = renderResources;
 
       const frameStateWithPlanarFill = Object.assign({}, mockFrameState);
@@ -1178,10 +1212,10 @@ describe(
     });
 
     it("sets planarFillIdPass on renderResources for non-behind primitives with feature IDs", async function () {
-      const gltfLoader = await loadGltf(planarFillTestData);
+      const gpuResources = await loadGltf(planarFillTestData);
       // Node 0 has planarFill with behind: false and has feature IDs
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { uniformMap } = renderResources;
 
       const frameStateWithPlanarFill = Object.assign({}, mockFrameState);
@@ -1200,9 +1234,9 @@ describe(
     });
 
     it("does not add planar fill defines when extension is not present", async function () {
-      const gltfLoader = await loadGltf(triangle);
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const gpuResources = await loadGltf(triangle);
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder } = renderResources;
 
       const frameStateWithPlanarFill = Object.assign({}, mockFrameState);
@@ -1222,10 +1256,10 @@ describe(
     });
 
     it("processes EXT_textureInfo_constant_lod extension", async function () {
-      const gltfLoader = await loadGltf(constantLodTestData);
+      const gpuResources = await loadGltf(constantLodTestData);
 
-      const primitive = gltfLoader.components.nodes[0].primitives[0];
-      const renderResources = mockRenderResources();
+      const primitive = gpuResources.components.nodes[0].primitives[0];
+      const renderResources = mockRenderResources(undefined, gpuResources);
       const { shaderBuilder, uniformMap } = renderResources;
 
       // Add required function, outside a test this would already exist
@@ -1262,8 +1296,9 @@ describe(
       ]);
 
       // Get the actual texture and constant LOD data from the loaded primitive
-      const baseColorTexture =
-        primitive.material.metallicRoughness.baseColorTexture.texture;
+      const baseColorTexture = gpuResources.getTexture(
+        primitive.material.metallicRoughness.baseColorTexture,
+      );
       const constantLodData =
         primitive.material.metallicRoughness.baseColorTexture.constantLod;
 

@@ -49,7 +49,8 @@ PrimitiveOutlinePipelineStage.process = function (
   const outlineCoordinates = primitive.outlineCoordinates;
   const vertexAttribute = {
     index: renderResources.attributeIndex++,
-    vertexBuffer: outlineCoordinates.buffer,
+    vertexBuffer:
+      renderResources.model.gpuResources.getVertexBuffer(outlineCoordinates),
     componentsPerAttribute: AttributeType.getNumberOfComponents(
       outlineCoordinates.type,
     ),

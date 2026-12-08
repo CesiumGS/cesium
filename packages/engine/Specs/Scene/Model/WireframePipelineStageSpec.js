@@ -9,7 +9,7 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/WireframePipelineStage",
@@ -66,12 +66,10 @@ describe(
     async function loadGltf(gltfPath, scene, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
-    function mockRenderResources(primitive) {
+    function mockRenderResources(primitive, gpuResources) {
       return {
         indices: primitive.indices,
         count: primitive.indices.count,
@@ -80,6 +78,7 @@ describe(
         model: {
           _pipelineResources: resources,
           statistics: new ModelStatistics(),
+          gpuResources: gpuResources,
         },
         shaderBuilder: new ShaderBuilder(),
       };
@@ -87,13 +86,13 @@ describe(
 
     it("adds define to shader", function () {
       return loadGltf(boxTexturedBinary, sceneWithWebgl2).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[1];
           const primitive = node.primitives[0];
           const frameState = sceneWithWebgl2.frameState;
 
-          const renderResources = mockRenderResources(primitive);
+          const renderResources = mockRenderResources(primitive, gpuResources);
           const shaderBuilder = renderResources.shaderBuilder;
 
           WireframePipelineStage.process(
@@ -115,13 +114,13 @@ describe(
       }
 
       return loadGltf(boxTexturedBinary, sceneWithWebgl2).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[1];
           const primitive = node.primitives[0];
           const frameState = sceneWithWebgl2.frameState;
 
-          const renderResources = mockRenderResources(primitive);
+          const renderResources = mockRenderResources(primitive, gpuResources);
 
           expect(renderResources.count).toBe(36);
           expect(renderResources.primitiveType).toBe(PrimitiveType.TRIANGLES);
@@ -150,13 +149,13 @@ describe(
         loadIndicesForWireframe: true,
       };
       return loadGltf(boxTexturedBinary, scene, options).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[1];
           const primitive = node.primitives[0];
           const frameState = scene.frameState;
 
-          const renderResources = mockRenderResources(primitive);
+          const renderResources = mockRenderResources(primitive, gpuResources);
 
           expect(renderResources.count).toBe(36);
           expect(renderResources.primitiveType).toBe(PrimitiveType.TRIANGLES);
