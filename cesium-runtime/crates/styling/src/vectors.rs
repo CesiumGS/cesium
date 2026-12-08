@@ -27,9 +27,13 @@ use crate::inputs::{SetFrame, View};
 use crate::ramp::{RampFilter, RampOutside, RampTable, RampVarying};
 use crate::records::{Billboard, Decal, Fill, Orientation, Picture, ShapeBuffer, ShapeKind};
 use crate::stages::aggregate::{Binning, aggregate};
-use crate::stages::emit::{BillboardStyle, CollisionResult, DecalStyle, EmitInputs, HeightReference, Style, emit};
+use crate::stages::emit::{
+    BillboardStyle, CollisionResult, DecalStyle, EmitInputs, HeightReference, Style, emit,
+};
 use crate::stages::evaluate::evaluate;
-use crate::stages::generate::{ElementCount, GenerateParams, Generator, count_items, generate, write_items};
+use crate::stages::generate::{
+    ElementCount, GenerateParams, Generator, count_items, generate, write_items,
+};
 use crate::stages::warp::{POSITION, warp};
 use crate::stages::{Elements, StageError};
 use crate::terrain::{HeightGrid, TerrainSample, column_words, sample_items};
@@ -48,11 +52,17 @@ pub enum J {
 }
 
 fn n64(x: f64) -> J {
-    assert!(x.is_finite(), "the record holds finite numbers only, not {x}");
+    assert!(
+        x.is_finite(),
+        "the record holds finite numbers only, not {x}"
+    );
     J::Num(format!("{x:?}"))
 }
 fn n32(x: f32) -> J {
-    assert!(x.is_finite(), "the record holds finite numbers only, not {x}");
+    assert!(
+        x.is_finite(),
+        "the record holds finite numbers only, not {x}"
+    );
     J::Num(format!("{x:?}"))
 }
 fn int(x: impl Into<i64>) -> J {
@@ -68,7 +78,7 @@ fn hex(bytes: &[u8]) -> J {
     J::Str(bytes.iter().map(|b| format!("{b:02x}")).collect())
 }
 fn words(w: &[u32]) -> J {
-    arr(w.iter().copied(), |x| int(x))
+    arr(w.iter().copied(), int)
 }
 
 impl J {
@@ -135,7 +145,15 @@ pub fn record() -> String {
     let mut out = String::new();
     J::Obj(vec![
         ("about", s(ABOUT)),
-        ("versions", J::Obj(LAYOUTS.iter().map(|(n, v)| (*n, s(&v.to_string()))).collect())),
+        (
+            "versions",
+            J::Obj(
+                LAYOUTS
+                    .iter()
+                    .map(|(n, v)| (*n, s(&v.to_string())))
+                    .collect(),
+            ),
+        ),
         ("tolerances", tolerances()),
         ("formats", J::Arr(format_cases())),
         ("evaluate", J::Arr(evaluate_cases())),
@@ -158,34 +176,51 @@ fn tolerances() -> J {
     J::Obj(vec![
         (
             "exact",
-            s("counts, dropped, pass 1's per-element counts, capacities, strides, set ids, feature rows, show and visible bits, units, modes, pictures, fill kinds, orders, candidates, cells and representatives"),
+            s(
+                "counts, dropped, pass 1's per-element counts, capacities, strides, set ids, feature rows, show and visible bits, units, modes, pictures, fill kinds, orders, candidates, cells and representatives",
+            ),
         ),
-        ("unorm8", s("1 unit, per lane: color, opacity, ramp entries")),
+        (
+            "unorm8",
+            s("1 unit, per lane: color, opacity, ramp entries"),
+        ),
         ("float16", s("1 unit in the last place: size, offset")),
         (
             "float32 positions",
-            s("|gpu - cpu| <= 1e-6 (1 + |the case's largest coordinate|) meters, per lane: anchors and centers; in the pipeline case, plus the warp's tolerance"),
+            s(
+                "|gpu - cpu| <= 1e-6 (1 + |the case's largest coordinate|) meters, per lane: anchors and centers; in the pipeline case, plus the warp's tolerance",
+            ),
         ),
         (
             "float32 warped positions",
-            s("|gpu - cpu| <= 1e-37 + 3e-7 (1 + |the case's largest coordinate in or out|) meters per lane, per op the warp's program runs"),
+            s(
+                "|gpu - cpu| <= 1e-37 + 3e-7 (1 + |the case's largest coordinate in or out|) meters per lane, per op the warp's program runs",
+            ),
         ),
         (
             "float32 headings",
-            s("compared around the circle (pi and -pi are one heading): |gpu - cpu| <= 4096 ulp of float32 at |cpu| + 1e-6 radians, WGSL's atan2 bound (about 1e-3 radians near pi), for east and north both nonzero; on the axes the kernel's rule is exact: east 0 and north 0 gives 0, east 0 gives 0 for north > 0 and pi for north < 0, north 0 gives +pi/2 or -pi/2 by the sign of east; for an item within the position tolerance of a vertex, either segment's heading conforms, and any heading conforms where a segment's horizontal length is under 1e-3 of its length"),
+            s(
+                "compared around the circle (pi and -pi are one heading): |gpu - cpu| <= 4096 ulp of float32 at |cpu| + 1e-6 radians, WGSL's atan2 bound (about 1e-3 radians near pi), for east and north both nonzero; on the axes the kernel's rule is exact: east 0 and north 0 gives 0, east 0 gives 0 for north > 0 and pi for north < 0, north 0 gives +pi/2 or -pi/2 by the sign of east; for an item within the position tolerance of a vertex, either segment's heading conforms, and any heading conforms where a segment's horizontal length is under 1e-3 of its length",
+            ),
         ),
         (
             "float32 terrain",
-            s("|gpu - cpu| <= 1e-6 (1 + |the grid's largest height|) meters for a height delta, and 1e-6 (1 + |slope|) for a slope"),
+            s(
+                "|gpu - cpu| <= 1e-6 (1 + |the grid's largest height|) meters for a height delta, and 1e-6 (1 + |slope|) for a slope",
+            ),
         ),
         ("ramp samples", s("|gpu - cpu| <= 1/255 + 1e-6, per lane")),
         (
             "ramp fragments",
-            s("a fragment whose interpolated validity is within 1e-6 of 1/2 may give the no-data color or a value's; the vectors hold none there"),
+            s(
+                "a fragment whose interpolated validity is within 1e-6 of 1/2 may give the no-data color or a value's; the vectors hold none there",
+            ),
         ),
         (
             "float32 ramp attribute",
-            s("|gpu - cpu| <= 1e-37 + 3e-7 |cpu| per op the program runs, as the style tree's readback tolerances state an op's"),
+            s(
+                "|gpu - cpu| <= 1e-37 + 3e-7 |cpu| per op the program runs, as the style tree's readback tolerances state an op's",
+            ),
         ),
     ])
 }
@@ -194,7 +229,9 @@ fn decode_value(v: &AttributeValue) -> J {
     match v {
         AttributeValue::Show(b) => b.map_or(J::Null, J::Bool),
         AttributeValue::Color(c) => c.map_or(J::Null, |c| arr(c, n64)),
-        AttributeValue::Opacity(x) | AttributeValue::Size(x) | AttributeValue::Ramp(x) => x.map_or(J::Null, n64),
+        AttributeValue::Opacity(x) | AttributeValue::Size(x) | AttributeValue::Ramp(x) => {
+            x.map_or(J::Null, n64)
+        }
         AttributeValue::Offset(o) => o.map_or(J::Null, |o| arr(o, n64)),
     }
 }
@@ -205,11 +242,19 @@ fn column_json(c: &AttributeColumn) -> J {
         ("unit", c.unit.map_or(J::Null, |u| s(u.tree_unit()))),
         ("rows", int(c.rows as i64)),
         ("bytes", hex(&c.bytes)),
-        ("reads", J::Arr((0..c.rows).map(|i| decode_value(&c.read(i))).collect())),
+        (
+            "reads",
+            J::Arr((0..c.rows).map(|i| decode_value(&c.read(i))).collect()),
+        ),
     ])
 }
 
-fn format_case(name: &str, attribute: Attribute, unit: Option<SizeUnit>, values: Vec<AttributeValue>) -> J {
+fn format_case(
+    name: &str,
+    attribute: Attribute,
+    unit: Option<SizeUnit>,
+    values: Vec<AttributeValue>,
+) -> J {
     let column = AttributeColumn::write(attribute, unit, &values).expect("a format case writes");
     J::Obj(vec![
         ("name", s(name)),
@@ -299,20 +344,29 @@ fn format_cases() -> Vec<J> {
     ]
 }
 
+/// One evaluate case: its name, tree, table and the values it sets.
+pub type EvaluateInput = (&'static str, Tree, FeatureTable, Vec<(&'static str, Value)>);
+
 /// The tree and table of each evaluate case, by name.
-pub fn evaluate_inputs() -> Vec<(&'static str, Tree, FeatureTable, Vec<(&'static str, Value)>)> {
+pub fn evaluate_inputs() -> Vec<EvaluateInput> {
     let mut out = Vec::new();
 
     // Bands by height: show, color, opacity, size and ramp; a missing height.
     let mut t = Tree::new();
-    let h = t.column("height", Ty::float().in_unit("m").maybe_missing()).unwrap();
+    let h = t
+        .column("height", Ty::float().in_unit("m").maybe_missing())
+        .unwrap();
     let ten = t.literal(Value::float(10.0), Some("m")).unwrap();
     let hundred = t.literal(Value::float(100.0), Some("m")).unwrap();
     let span = t.literal(Value::float(200.0), Some("m")).unwrap();
     let tall = t.op(Op::Gt, &[h, ten]).unwrap();
     let very = t.op(Op::Gt, &[h, hundred]).unwrap();
-    let red = t.constant(Value::Float(vec![1.0, 0.0, 0.0, 1.0]), Ty::floatn(4)).unwrap();
-    let blue = t.constant(Value::Float(vec![0.0, 0.25, 1.0, 0.5]), Ty::floatn(4)).unwrap();
+    let red = t
+        .constant(Value::Float(vec![1.0, 0.0, 0.0, 1.0]), Ty::floatn(4))
+        .unwrap();
+    let blue = t
+        .constant(Value::Float(vec![0.0, 0.25, 1.0, 0.5]), Ty::floatn(4))
+        .unwrap();
     let color = t.op(Op::Select, &[very, red, blue]).unwrap();
     let frac = t.op(Op::Div, &[h, span]).unwrap();
     let zero = t.number(0.0);
@@ -434,7 +488,10 @@ fn warp_case() -> J {
     let inputs = [("route_strength", Value::float(1.5))];
     let out = warp(&tree, &positions, &inputs).expect("the warp case runs");
     J::Obj(vec![
-        ("name", s("a route's warp stand-in: east and north scaled by its strength, lifted 2.5 m")),
+        (
+            "name",
+            s("a route's warp stand-in: east and north scaled by its strength, lifted 2.5 m"),
+        ),
         ("listing", s(&tree.listing())),
         ("inputs", J::Obj(vec![("route_strength", n64(1.5))])),
         ("positions", arr(positions, |p| arr(p, n32))),
@@ -463,12 +520,19 @@ fn billboard_json(b: &Billboard) -> J {
         ("anchor", arr(b.anchor, n32)),
         ("set", int(b.set)),
         ("row", int(b.row)),
-        ("size", if b.size == crate::formats::F16_NONE { J::Null } else { n64(f16_value(b.size)) }),
+        (
+            "size",
+            if b.size == crate::formats::F16_NONE {
+                J::Null
+            } else {
+                n64(f16_value(b.size))
+            },
+        ),
         ("unit", s(b.unit.tree_unit())),
         ("mode", int(b.mode)),
         ("angles", arr(b.angles, n32)),
-        ("pivot", arr(b.pivot, |x| int(x))),
-        ("color", arr(b.color, |x| int(x))),
+        ("pivot", arr(b.pivot, int)),
+        ("color", arr(b.color, int)),
         (
             "picture",
             match b.picture {
@@ -492,7 +556,7 @@ fn decal_json(d: &Decal) -> J {
         (
             "fill",
             match d.fill {
-                Fill::Color(c) => J::Obj(vec![("color", arr(c, |x| int(x)))]),
+                Fill::Color(c) => J::Obj(vec![("color", arr(c, int))]),
                 Fill::Pattern(i) => J::Obj(vec![("pattern", int(i))]),
             },
         ),
@@ -572,7 +636,13 @@ fn generate_case(name: &str, params: GenerateParams, elements: Elements, frame: 
 
 /// A case of passes 2 and 3 alone, from the counts given: what a kernel's
 /// third pass writes when another pass 1 counted more than the line holds.
-fn write_items_case(name: &str, params: GenerateParams, elements: Elements, frame: &SetFrame, counts: &[ElementCount]) -> J {
+fn write_items_case(
+    name: &str,
+    params: GenerateParams,
+    elements: Elements,
+    frame: &SetFrame,
+    counts: &[ElementCount],
+) -> J {
     let out = write_items(&params, elements, frame, counts).expect("a write_items case runs");
     J::Obj(vec![
         ("name", s(name)),
@@ -709,7 +779,10 @@ fn generate_cases() -> Vec<J> {
                 rows: &[9],
             },
             &TURNED,
-            &[ElementCount { written: 5, beyond: 0 }],
+            &[ElementCount {
+                written: 5,
+                beyond: 0,
+            }],
         ),
     ]
 }
@@ -729,15 +802,32 @@ const STEPPED: [[f32; 3]; 7] = [
 ];
 
 /// Two lines: 100 m east, and 3 m north.
-const CAPPED: [[f32; 3]; 4] = [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 5.0, 0.0], [0.0, 8.0, 0.0]];
+const CAPPED: [[f32; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [100.0, 0.0, 0.0],
+    [0.0, 5.0, 0.0],
+    [0.0, 8.0, 0.0],
+];
 
 /// 6 m along the set's +x, then 6 m along its +y, then a zero-length
 /// segment: 12 m, so items every 4 m from 0 are four (0, 4, 8, 12); a fifth
 /// given sits at the end.
-const PAST_END: [[f32; 3]; 4] = [[0.0, 0.0, 0.0], [6.0, 0.0, 0.0], [6.0, 6.0, 0.0], [6.0, 6.0, 0.0]];
+const PAST_END: [[f32; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+    [6.0, 6.0, 0.0],
+    [6.0, 6.0, 0.0],
+];
 
-fn aggregate_case(name: &str, binning: Binning, positions: &[[f32; 3]], rows: &[u32], capacity: u32) -> J {
-    let a = aggregate(&binning, positions, rows, &SetFrame::LOCAL, 6, capacity).expect("an aggregate case runs");
+fn aggregate_case(
+    name: &str,
+    binning: Binning,
+    positions: &[[f32; 3]],
+    rows: &[u32],
+    capacity: u32,
+) -> J {
+    let a = aggregate(&binning, positions, rows, &SetFrame::LOCAL, 6, capacity)
+        .expect("an aggregate case runs");
     let binning_json = match binning {
         Binning::Screen { view, cell } => J::Obj(vec![(
             "screen",
@@ -901,7 +991,12 @@ fn attribute_columns() -> Vec<AttributeColumn> {
 
 fn emit_items(kind: ShapeKind) -> ShapeBuffer {
     let mut buf = ShapeBuffer::new(kind, 5).unwrap();
-    let items = [([10.0, 20.0, 30.0], 0, 0.5f32), ([-4.0, 0.0, 2.0], 1, 0.0), ([0.0, 0.0, 0.0], 2, -1.25), ([7.0, 7.0, 7.0], 9, 3.0)];
+    let items = [
+        ([10.0, 20.0, 30.0], 0, 0.5f32),
+        ([-4.0, 0.0, 2.0], 1, 0.0),
+        ([0.0, 0.0, 0.0], 2, -1.25),
+        ([7.0, 7.0, 7.0], 9, 3.0),
+    ];
     for (anchor, row, heading) in items {
         match kind {
             ShapeKind::Billboard => buf.push(&Billboard::item(anchor, 3, row, heading).to_words()),
@@ -994,7 +1089,7 @@ fn style_json(style: &Style) -> J {
             J::Obj(vec![
                 ("half_extents", arr(d.half_extents, n64)),
                 ("heading", n64(d.heading)),
-                ("pattern", d.pattern.map_or(J::Null, |p| int(p))),
+                ("pattern", d.pattern.map_or(J::Null, int)),
                 ("order", int(d.order)),
                 ("height", height(d.height)),
             ]),
@@ -1027,9 +1122,19 @@ fn emit_case(name: &str, style: Style, frame: &SetFrame, collision: bool, terrai
         ("style", style_json(&style)),
         ("frame", frame_json(frame)),
         ("items", buffer_json(&items)),
-        ("attributes", J::Arr(columns.iter().map(column_json).collect())),
+        (
+            "attributes",
+            J::Arr(columns.iter().map(column_json).collect()),
+        ),
         ("collision", if collision { words(&c) } else { J::Null }),
-        ("terrain", if terrain { words(&column_words(&t)) } else { J::Null }),
+        (
+            "terrain",
+            if terrain {
+                words(&column_words(&t))
+            } else {
+                J::Null
+            },
+        ),
         ("records", buffer_json(&out)),
     ])
 }
@@ -1047,28 +1152,44 @@ fn emit_cases() -> Vec<J> {
     vec![
         emit_case(
             "screen billboards, rotated, with collision and no terrain",
-            billboard(Orientation::Screen, [0.75, 0.0, 0.0], HeightReference::Absolute),
+            billboard(
+                Orientation::Screen,
+                [0.75, 0.0, 0.0],
+                HeightReference::Absolute,
+            ),
             &SetFrame::LOCAL,
             true,
             false,
         ),
         emit_case(
             "upright billboards clamped to terrain, in a turned frame",
-            billboard(Orientation::Upright, [0.0; 3], HeightReference::ClampToTerrain),
+            billboard(
+                Orientation::Upright,
+                [0.0; 3],
+                HeightReference::ClampToTerrain,
+            ),
             &TURNED,
             false,
             true,
         ),
         emit_case(
             "ground billboards: heading added, slopes from terrain",
-            billboard(Orientation::Ground, [0.25, 0.0, 0.0], HeightReference::ClampToTerrain),
+            billboard(
+                Orientation::Ground,
+                [0.25, 0.0, 0.0],
+                HeightReference::ClampToTerrain,
+            ),
             &SetFrame::LOCAL,
             true,
             true,
         ),
         emit_case(
             "fixed billboards: heading, pitch and roll",
-            billboard(Orientation::Fixed, [-0.5, 0.125, 1.5], HeightReference::Absolute),
+            billboard(
+                Orientation::Fixed,
+                [-0.5, 0.125, 1.5],
+                HeightReference::Absolute,
+            ),
             &SetFrame::LOCAL,
             false,
             false,
@@ -1125,7 +1246,10 @@ fn terrain_case() -> J {
         [0.0, -4.5, 0.0],
     ];
     J::Obj(vec![
-        ("name", s("bilinear samples in a turned frame: corners, inside, the far edge and two outside")),
+        (
+            "name",
+            s("bilinear samples in a turned frame: corners, inside, the far edge and two outside"),
+        ),
         ("frame", frame_json(&TURNED)),
         (
             "grid",
@@ -1162,7 +1286,10 @@ fn terrain_case() -> J {
 }
 
 fn varying_json(v: RampVarying) -> J {
-    J::Obj(vec![("weighted", n64(v.weighted)), ("validity", n64(v.validity))])
+    J::Obj(vec![
+        ("weighted", n64(v.weighted)),
+        ("validity", n64(v.validity)),
+    ])
 }
 
 fn ramp_case(name: &str, table: RampTable, values: &[f32]) -> J {
@@ -1224,16 +1351,32 @@ fn ramp_cases() -> Vec<J> {
     ];
     let none = f32::from_bits(crate::formats::F32_NONE);
     // Away from the nearest table's band edges (multiples of 10 from −10).
-    let values = [-20.0, -10.0, -3.3, 0.5, 7.0, 28.0, 31.0, 41.0, 50.0, 60.0, none];
+    let values = [
+        -20.0, -10.0, -3.3, 0.5, 7.0, 28.0, 31.0, 41.0, 50.0, 60.0, none,
+    ];
     vec![
         ramp_case(
             "linear, clamped outside: four stops resampled to 16 entries; fragments across a triangle with a missing vertex",
-            RampTable::from_stops(&stops, 16, RampFilter::Linear, RampOutside::Clamp, [255, 0, 255, 255]).unwrap(),
+            RampTable::from_stops(
+                &stops,
+                16,
+                RampFilter::Linear,
+                RampOutside::Clamp,
+                [255, 0, 255, 255],
+            )
+            .unwrap(),
             &values,
         ),
         ramp_case(
             "nearest (6 bands), no data outside; fragments across a triangle with a missing vertex",
-            RampTable::from_stops(&stops, 6, RampFilter::Nearest, RampOutside::NoData, [0, 0, 0, 0]).unwrap(),
+            RampTable::from_stops(
+                &stops,
+                6,
+                RampFilter::Nearest,
+                RampOutside::NoData,
+                [0, 0, 0, 0],
+            )
+            .unwrap(),
             &values,
         ),
     ]
@@ -1244,8 +1387,17 @@ fn ramp_cases() -> Vec<J> {
 /// on the terrain, in the catalog's order.
 fn pipeline_case() -> J {
     let run = || -> Result<J, StageError> {
-        let lines = [[0.0, 0.0, 0.0], [40.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 30.0, 4.0]];
-        let warped = warp(&warp_tree(), &lines, &[("route_strength", Value::float(0.5))])?;
+        let lines = [
+            [0.0, 0.0, 0.0],
+            [40.0, 0.0, 0.0],
+            [0.0, 10.0, 0.0],
+            [0.0, 30.0, 4.0],
+        ];
+        let warped = warp(
+            &warp_tree(),
+            &lines,
+            &[("route_strength", Value::float(0.5))],
+        )?;
         let elements = Elements::Lines {
             positions: &warped,
             starts: &[0, 2, 4],
@@ -1286,7 +1438,9 @@ fn pipeline_case() -> J {
         Ok(J::Obj(vec![
             (
                 "name",
-                s("warp, generate along lines, sample the terrain case's grid at each item, evaluate 'bands by height', emit ground billboards clamped to terrain"),
+                s(
+                    "warp, generate along lines, sample the terrain case's grid at each item, evaluate 'bands by height', emit ground billboards clamped to terrain",
+                ),
             ),
             ("lines", arr(lines, |p| arr(p, n32))),
             ("warped", arr(warped.iter(), |p| arr(*p, n32))),
@@ -1309,6 +1463,8 @@ mod tests {
         for (name, _) in LAYOUTS {
             assert_eq!(r.matches(&format!("\"{name}\"")).count(), 1, "{name}");
         }
-        assert!(r.contains(&format!("\"{ATTRIBUTES_LAYOUT}\": \"{ATTRIBUTES_VERSION}\"")));
+        assert!(r.contains(&format!(
+            "\"{ATTRIBUTES_LAYOUT}\": \"{ATTRIBUTES_VERSION}\""
+        )));
     }
 }

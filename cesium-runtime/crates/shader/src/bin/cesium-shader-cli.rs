@@ -28,7 +28,12 @@ fn run(args: &[String]) -> Result<(), ExitCode> {
         eprintln!("{message}");
         ExitCode::from(1)
     };
-    match args.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
+    match args
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
         ["validate", file] => validate_wgsl(&read(file)?).map_err(refuse),
         ["glsl", stage, entry, file, rest @ ..] if rest.len() <= 1 => {
             let stage = match *stage {

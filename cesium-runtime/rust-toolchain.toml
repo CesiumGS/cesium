@@ -5,8 +5,9 @@
 # third-party crates are naga (the shader module), pxfm (the math crate's
 # elementary functions), miniz_oxide with adler2 (the source readers'
 # DEFLATE) and harfrust (the text crate's shaper, CS-1326), each pinned in
-# Cargo.lock.
+# Cargo.lock. The rustfmt and clippy components come with it (CS-1957).
 [toolchain]
 channel = "1.100.0"
 profile = "minimal"
+components = ["rustfmt", "clippy"]
 targets = ["wasm32-unknown-unknown"]

@@ -76,7 +76,10 @@ impl Elements<'_> {
     /// finite.
     pub fn check(&self) -> Result<(), StageError> {
         if self.len() > MAX_ELEMENTS {
-            return refuse(format!("a set of {} elements is past the {MAX_ELEMENTS} a stage takes", self.len()));
+            return refuse(format!(
+                "a set of {} elements is past the {MAX_ELEMENTS} a stage takes",
+                self.len()
+            ));
         }
         let (Elements::Points { positions, .. } | Elements::Lines { positions, .. }) = self;
         check_finite(positions)?;
@@ -120,7 +123,10 @@ impl Elements<'_> {
 /// Refused, naming the first: a position with a coordinate that isn't
 /// finite.
 pub(crate) fn check_finite(positions: &[[f32; 3]]) -> Result<(), StageError> {
-    match positions.iter().position(|p| !p.iter().all(|x| x.is_finite())) {
+    match positions
+        .iter()
+        .position(|p| !p.iter().all(|x| x.is_finite()))
+    {
         Some(i) => refuse(format!("position {i} isn't finite: {:?}", positions[i])),
         None => Ok(()),
     }
@@ -344,13 +350,16 @@ mod scan {
                 let called = code[offset + word.len()..].trim_start().starts_with('(');
                 let declared = k > 0 && ws[k - 1].1 == "fn";
                 if called && !declared && enclosing.as_deref() == Some(word) {
-                    out.push(format!("{at}: `{word}` calls itself: recursion in an invocation"));
+                    out.push(format!(
+                        "{at}: `{word}` calls itself: recursion in an invocation"
+                    ));
                 }
                 match word {
                     "while" | "loop" => out.push(format!("{at}: `{word}` in an invocation")),
-                    "for" if !bounded_for(&code, offset, constants) => {
-                        out.push(format!("{at}: a `for` not bounded by a constant: {}", code.trim()))
-                    }
+                    "for" if !bounded_for(&code, offset, constants) => out.push(format!(
+                        "{at}: a `for` not bounded by a constant: {}",
+                        code.trim()
+                    )),
                     _ => {}
                 }
             }
@@ -367,7 +376,10 @@ mod scan {
                     out.push(format!("{at}: a labeled loop in an invocation"));
                 }
             }
-            if ws.windows(2).any(|w| matches!(w[0].1, "let" | "mut" | "const") && LOOP_BOUNDS.contains(&w[1].1)) {
+            if ws
+                .windows(2)
+                .any(|w| matches!(w[0].1, "let" | "mut" | "const") && LOOP_BOUNDS.contains(&w[1].1))
+            {
                 out.push(format!("{at}: a declaration shadows a loop bound"));
             }
             for adapter in ADAPTERS {
@@ -397,18 +409,33 @@ mod scan {
             all.extend(p);
             names.push(name);
         }
-        for stage in ["aggregate.rs", "emit.rs", "evaluate.rs", "generate.rs", "warp.rs"] {
-            assert!(names.iter().any(|n| n == stage), "the scan didn't read {stage}: {names:?}");
+        for stage in [
+            "aggregate.rs",
+            "emit.rs",
+            "evaluate.rs",
+            "generate.rs",
+            "warp.rs",
+        ] {
+            assert!(
+                names.iter().any(|n| n == stage),
+                "the scan didn't read {stage}: {names:?}"
+            );
         }
         assert!(all.is_empty(), "{}", all.join("\n"));
     }
 
     #[test]
     fn every_loop_bound_is_a_declared_constant() {
-        let declared: String = files(&src()).into_iter().map(|(_, t)| t).collect::<Vec<_>>().join("\n");
+        let declared: String = files(&src())
+            .into_iter()
+            .map(|(_, t)| t)
+            .collect::<Vec<_>>()
+            .join("\n");
         for name in LOOP_BOUNDS {
             assert!(
-                declared.lines().any(|l| l.contains("const ") && l.contains(&format!("{name}:"))),
+                declared
+                    .lines()
+                    .any(|l| l.contains("const ") && l.contains(&format!("{name}:"))),
                 "{name} isn't a const this crate declares"
             );
         }
@@ -424,9 +451,13 @@ mod scan {
         ];
         for source in planted {
             let (p, _) = problems("planted.rs", source, &constants);
-            assert!(p.iter().any(|m| m.contains("recursion")), "the scan missed: {source}: {p:?}");
+            assert!(
+                p.iter().any(|m| m.contains("recursion")),
+                "the scan missed: {source}: {p:?}"
+            );
         }
-        let ok = "fn a(k: u32) -> u32 {\n// invocation: begin\nlet r = b(k);\n// invocation: end\nr }";
+        let ok =
+            "fn a(k: u32) -> u32 {\n// invocation: begin\nlet r = b(k);\n// invocation: end\nr }";
         let (p, _) = problems("ok.rs", ok, &constants);
         assert!(p.is_empty(), "{p:?}");
     }

@@ -12,7 +12,9 @@
 use std::path::PathBuf;
 
 fn path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("vectors").join("stages.json")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("vectors")
+        .join("stages.json")
 }
 
 #[test]
@@ -38,5 +40,8 @@ fn the_record_is_current() {
 
 #[test]
 fn the_record_is_the_same_on_a_second_write() {
-    assert_eq!(cesium_styling::vectors::record(), cesium_styling::vectors::record());
+    assert_eq!(
+        cesium_styling::vectors::record(),
+        cesium_styling::vectors::record()
+    );
 }

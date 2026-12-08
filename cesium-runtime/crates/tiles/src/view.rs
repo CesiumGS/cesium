@@ -6,8 +6,8 @@
 use cesium_decoded_tile::Refusal;
 
 use crate::{
-    ALIGN, COLUMN_COUNT, HEADER_BYTES, MAGIC, MAX_EXTENSIONS_BYTES, NONE, VERSION_MAJOR, VOLUME_BOX,
-    VOLUME_REGION, VOLUME_SPHERE, column,
+    ALIGN, COLUMN_COUNT, HEADER_BYTES, MAGIC, MAX_EXTENSIONS_BYTES, NONE, VERSION_MAJOR,
+    VOLUME_BOX, VOLUME_REGION, VOLUME_SPHERE, column,
 };
 
 /// A checked tile table.
@@ -107,14 +107,21 @@ impl<'a> TableView<'a> {
         let strings = self.count(column::STRINGS);
         let same = |cs: &[usize], n: usize| cs.iter().all(|&c| self.count(c) == n);
         if tiles == 0
-            || !same(&(column::TILE_PARENT..=column::TILE_IMPLICIT).collect::<Vec<_>>(), tiles)
+            || !same(
+                &(column::TILE_PARENT..=column::TILE_IMPLICIT).collect::<Vec<_>>(),
+                tiles,
+            )
             || !same(&[column::VOLUME_NUMBERS], volumes)
-            || !same(&[column::CONTENT_URI_BYTES, column::CONTENT_VOLUME], contents)
+            || !same(
+                &[column::CONTENT_URI_BYTES, column::CONTENT_VOLUME],
+                contents,
+            )
             || !same(
                 &(column::IMPLICIT_SCHEME..=column::IMPLICIT_SUBTREES_BYTES).collect::<Vec<_>>(),
                 implicits,
             )
-            || self.count(column::REQUIRED_EXTENSION_BYTES) != self.count(column::REQUIRED_EXTENSION)
+            || self.count(column::REQUIRED_EXTENSION_BYTES)
+                != self.count(column::REQUIRED_EXTENSION)
         {
             return Err(BAD);
         }
@@ -130,7 +137,9 @@ impl<'a> TableView<'a> {
         if u32_at(self.bytes, 48) != NONE
             && u64::from(u32_at(self.bytes, 52)) > MAX_EXTENSIONS_BYTES
         {
-            return Err(Refusal("a tile table's extensions past MAX_EXTENSIONS_BYTES"));
+            return Err(Refusal(
+                "a tile table's extensions past MAX_EXTENSIONS_BYTES",
+            ));
         }
         for row in 0..tiles {
             let parent = self.u32(column::TILE_PARENT, row);
@@ -142,7 +151,8 @@ impl<'a> TableView<'a> {
             let first = self.u32(column::TILE_FIRST_CHILD, row);
             let children = self.u32(column::TILE_CHILD_COUNT, row) as u64;
             if (first == NONE) != (children == 0)
-                || (first != NONE && (first as usize <= row || first as u64 + children > tiles as u64))
+                || (first != NONE
+                    && (first as usize <= row || first as u64 + children > tiles as u64))
             {
                 return Err(BAD);
             }
@@ -212,9 +222,7 @@ impl<'a> TableView<'a> {
         }
         for row in 0..self.count(column::REQUIRED_EXTENSION) {
             let offset = self.u32(column::REQUIRED_EXTENSION, row);
-            if offset == NONE
-                || !string(offset, self.u32(column::REQUIRED_EXTENSION_BYTES, row))
-            {
+            if offset == NONE || !string(offset, self.u32(column::REQUIRED_EXTENSION_BYTES, row)) {
                 return Err(BAD);
             }
         }

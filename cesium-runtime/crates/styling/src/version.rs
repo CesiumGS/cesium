@@ -19,9 +19,18 @@ impl std::fmt::Display for Version {
 /// Every layout the stage catalog defines, by its version kind's name: what
 /// the C interface answers for `CR_VERSIONED_LAYOUT`.
 pub const LAYOUTS: [(&str, Version); 5] = [
-    (crate::formats::ATTRIBUTES_LAYOUT, crate::formats::ATTRIBUTES_VERSION),
-    (crate::records::BILLBOARD_LAYOUT, crate::records::BILLBOARD_VERSION),
+    (
+        crate::formats::ATTRIBUTES_LAYOUT,
+        crate::formats::ATTRIBUTES_VERSION,
+    ),
+    (
+        crate::records::BILLBOARD_LAYOUT,
+        crate::records::BILLBOARD_VERSION,
+    ),
     (crate::records::DECAL_LAYOUT, crate::records::DECAL_VERSION),
     (crate::ramp::RAMP_LAYOUT, crate::ramp::RAMP_VERSION),
-    (crate::terrain::TERRAIN_SAMPLE_LAYOUT, crate::terrain::TERRAIN_SAMPLE_VERSION),
+    (
+        crate::terrain::TERRAIN_SAMPLE_LAYOUT,
+        crate::terrain::TERRAIN_SAMPLE_VERSION,
+    ),
 ];

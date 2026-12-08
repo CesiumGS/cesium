@@ -115,7 +115,9 @@ impl HeightGrid {
             ));
         }
         if !spacing.iter().all(|s| s.is_finite() && *s > 0.0) {
-            return Err(format!("a height grid's spacing {spacing:?} isn't positive and finite"));
+            return Err(format!(
+                "a height grid's spacing {spacing:?} isn't positive and finite"
+            ));
         }
         if heights.len() != cols * rows {
             return Err(format!(
@@ -151,7 +153,10 @@ impl HeightGrid {
         let (tx, ty) = (fx - i as f64, fy - j as f64);
         let h = |i: usize, j: usize| self.heights[j * self.cols + i] as f64;
         let (h00, h10, h01, h11) = (h(i, j), h(i + 1, j), h(i, j + 1), h(i + 1, j + 1));
-        let height = h00 * (1.0 - tx) * (1.0 - ty) + h10 * tx * (1.0 - ty) + h01 * (1.0 - tx) * ty + h11 * tx * ty;
+        let height = h00 * (1.0 - tx) * (1.0 - ty)
+            + h10 * tx * (1.0 - ty)
+            + h01 * (1.0 - tx) * ty
+            + h11 * tx * ty;
         let slope_east = ((h10 - h00) * (1.0 - ty) + (h11 - h01) * ty) / self.spacing[0];
         let slope_north = ((h01 - h00) * (1.0 - tx) + (h11 - h10) * tx) / self.spacing[1];
         TerrainSample {
@@ -167,11 +172,22 @@ impl HeightGrid {
 /// anchor (a billboard's anchor or a decal's center: both are words 0 to 2):
 /// what the samples are made from, each time the items or the terrain
 /// change.
-pub fn sample_items(grid: &HeightGrid, frame: &SetFrame, items: &ShapeBuffer) -> Vec<TerrainSample> {
+pub fn sample_items(
+    grid: &HeightGrid,
+    frame: &SetFrame,
+    items: &ShapeBuffer,
+) -> Vec<TerrainSample> {
     (0..items.count as usize)
         .map(|i| {
             let w = items.record(i);
-            grid.sample(frame, [f32::from_bits(w[0]), f32::from_bits(w[1]), f32::from_bits(w[2])])
+            grid.sample(
+                frame,
+                [
+                    f32::from_bits(w[0]),
+                    f32::from_bits(w[1]),
+                    f32::from_bits(w[2]),
+                ],
+            )
         })
         .collect()
 }
@@ -191,7 +207,9 @@ pub fn column_words(samples: &[TerrainSample]) -> Vec<u32> {
 /// samples missing.
 pub fn read_column(w: &[u32]) -> Result<Vec<TerrainSample>, String> {
     if w.len() < TERRAIN_HEADER_WORDS {
-        return Err(format!("a terrain sample column's header is {TERRAIN_HEADER_WORDS} words"));
+        return Err(format!(
+            "a terrain sample column's header is {TERRAIN_HEADER_WORDS} words"
+        ));
     }
     let (count, stride) = (w[0] as u64, w[1] as u64);
     if stride < TERRAIN_SAMPLE_WORDS as u64 {
@@ -244,12 +262,21 @@ mod tests {
         // The far corner belongs to the last cell.
         let s = grid().sample(&SetFrame::LOCAL, [10.0, 10.0, 0.0]);
         assert_eq!((s.height_delta, s.valid), (107.5, true));
-        assert_eq!(grid().sample(&SetFrame::LOCAL, [10.5, 0.0, 0.0]), TerrainSample::NONE);
-        assert_eq!(grid().sample(&SetFrame::LOCAL, [0.0, -0.01, 0.0]), TerrainSample::NONE);
+        assert_eq!(
+            grid().sample(&SetFrame::LOCAL, [10.5, 0.0, 0.0]),
+            TerrainSample::NONE
+        );
+        assert_eq!(
+            grid().sample(&SetFrame::LOCAL, [0.0, -0.01, 0.0]),
+            TerrainSample::NONE
+        );
         // The near edges are valid too.
         let s = grid().sample(&SetFrame::LOCAL, [-10.0, 0.0, 0.0]);
         assert_eq!((s.height_delta, s.valid), (95.0, true));
-        assert_eq!(grid().sample(&SetFrame::LOCAL, [f32::NAN, 0.0, 0.0]), TerrainSample::NONE);
+        assert_eq!(
+            grid().sample(&SetFrame::LOCAL, [f32::NAN, 0.0, 0.0]),
+            TerrainSample::NONE
+        );
     }
 
     #[test]

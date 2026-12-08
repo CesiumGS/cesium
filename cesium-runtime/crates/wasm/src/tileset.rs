@@ -41,11 +41,11 @@ pub unsafe extern "C" fn cesium_runtime_tileset_decode(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::STATUS_BAD_POINTER;
     use crate::source::{
         STATUS_REFUSED, cesium_runtime_result_bytes, cesium_runtime_result_data,
         cesium_runtime_result_release, cesium_runtime_result_status,
     };
-    use crate::STATUS_BAD_POINTER;
 
     #[test]
     fn decodes_tileset_json_into_an_aligned_table_and_refuses_with_text() {

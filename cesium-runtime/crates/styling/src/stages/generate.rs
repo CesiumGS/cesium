@@ -75,13 +75,20 @@ pub struct ElementCount {
 /// finite and at least zero, a line of more than `MAX_LINE_VERTICES`
 /// vertices, and elements that don't fit together or that `Elements::check`
 /// refuses (more than `MAX_ELEMENTS`, a position that isn't finite).
-pub fn generate(params: &GenerateParams, elements: Elements, frame: &SetFrame) -> Result<ShapeBuffer, StageError> {
+pub fn generate(
+    params: &GenerateParams,
+    elements: Elements,
+    frame: &SetFrame,
+) -> Result<ShapeBuffer, StageError> {
     let counts = count_items(params, elements)?;
     write_items(params, elements, frame, &counts)
 }
 
 /// Pass 1: each element's count. Refused as `generate` refuses.
-pub fn count_items(params: &GenerateParams, elements: Elements) -> Result<Vec<ElementCount>, StageError> {
+pub fn count_items(
+    params: &GenerateParams,
+    elements: Elements,
+) -> Result<Vec<ElementCount>, StageError> {
     check(params, elements)?;
     let mut counts = Vec::with_capacity(elements.len());
     for e in 0..elements.len() {
@@ -118,13 +125,19 @@ pub fn write_items(
     };
     for (e, c) in counts.iter().enumerate() {
         if c.written > most {
-            return refuse(format!("element {e} writes {} items, past the {most} it can", c.written));
+            return refuse(format!(
+                "element {e} writes {} items, past the {most} it can",
+                c.written
+            ));
         }
         if let Elements::Lines { starts, .. } = elements
             && c.written > 0
             && starts[e] == starts[e + 1]
         {
-            return refuse(format!("line {e} has no vertices but writes {} items", c.written));
+            return refuse(format!(
+                "line {e} has no vertices but writes {} items",
+                c.written
+            ));
         }
     }
     let mut dropped: u64 = counts.iter().map(|c| c.beyond as u64).sum();
@@ -144,9 +157,11 @@ pub fn write_items(
                 continue;
             }
             let words: Vec<u32> = match params.kind {
-                ShapeKind::Billboard => Billboard::item(item.anchor, params.set, item.row, item.heading)
-                    .to_words()
-                    .to_vec(),
+                ShapeKind::Billboard => {
+                    Billboard::item(item.anchor, params.set, item.row, item.heading)
+                        .to_words()
+                        .to_vec()
+                }
                 ShapeKind::Decal => Decal::item(item.anchor, params.set, item.row, item.heading)
                     .to_words()
                     .to_vec(),
@@ -167,7 +182,11 @@ fn check(params: &GenerateParams, elements: Elements) -> Result<(), StageError> 
     match (params.generator, elements) {
         (Generator::AtPoint, Elements::Points { .. }) => {}
         (Generator::AlongLine { .. } | Generator::LineMiddle, Elements::Lines { .. }) => {}
-        (g, _) => return refuse(format!("the {g:?} generator doesn't take this set's elements")),
+        (g, _) => {
+            return refuse(format!(
+                "the {g:?} generator doesn't take this set's elements"
+            ));
+        }
     }
     if let Generator::AlongLine { spacing, start } = params.generator
         && !(spacing.is_finite() && spacing > 0.0 && start.is_finite() && start >= 0.0)
@@ -203,11 +222,21 @@ struct Item {
 fn count_invocation(generator: Generator, elements: Elements, e: usize) -> (u32, u32) {
     let total: f64 = match (generator, elements) {
         (Generator::AtPoint, _) => 1.0,
-        (Generator::LineMiddle, Elements::Lines { positions, starts, .. }) => {
+        (
+            Generator::LineMiddle,
+            Elements::Lines {
+                positions, starts, ..
+            },
+        ) => {
             let len = line_length(positions, starts[e] as usize, starts[e + 1] as usize);
             if len > 0.0 { 1.0 } else { 0.0 }
         }
-        (Generator::AlongLine { spacing, start }, Elements::Lines { positions, starts, .. }) => {
+        (
+            Generator::AlongLine { spacing, start },
+            Elements::Lines {
+                positions, starts, ..
+            },
+        ) => {
             let len = line_length(positions, starts[e] as usize, starts[e + 1] as usize);
             if len > 0.0 && start <= len {
                 ((len - start) / spacing).floor() + 1.0
@@ -239,14 +268,32 @@ fn write_invocation(
                 heading: 0.0,
             };
         }
-        (Generator::LineMiddle, Elements::Lines { positions, starts, rows }) => {
+        (
+            Generator::LineMiddle,
+            Elements::Lines {
+                positions,
+                starts,
+                rows,
+            },
+        ) => {
             let (first, end) = (starts[e] as usize, starts[e + 1] as usize);
             let half = line_length(positions, first, end) * 0.5;
-            walk(positions, first, end, half, 0.0, written, rows[e], frame, out);
+            walk(
+                positions, first, end, half, 0.0, written, rows[e], frame, out,
+            );
         }
-        (Generator::AlongLine { spacing, start }, Elements::Lines { positions, starts, rows }) => {
+        (
+            Generator::AlongLine { spacing, start },
+            Elements::Lines {
+                positions,
+                starts,
+                rows,
+            },
+        ) => {
             let (first, end) = (starts[e] as usize, starts[e + 1] as usize);
-            walk(positions, first, end, start, spacing, written, rows[e], frame, out);
+            walk(
+                positions, first, end, start, spacing, written, rows[e], frame, out,
+            );
         }
         _ => {}
     }
@@ -386,7 +433,12 @@ mod tests {
             positions: &positions,
             rows: &[10, 11],
         };
-        let buf = generate(&params(Generator::AtPoint, ShapeKind::Billboard, 8), elements, &SetFrame::LOCAL).unwrap();
+        let buf = generate(
+            &params(Generator::AtPoint, ShapeKind::Billboard, 8),
+            elements,
+            &SetFrame::LOCAL,
+        )
+        .unwrap();
         assert_eq!((buf.count, buf.dropped), (2, 0));
         let b = billboards(&buf);
         assert_eq!(b[1], Billboard::item([4.0, 5.0, 6.0], 4, 11, 0.0));
@@ -395,7 +447,12 @@ mod tests {
     #[test]
     fn spaces_items_along_a_bent_line_with_their_headings() {
         // East 10 m, then north 10 m; a zero-length segment in the middle.
-        let positions = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 10.0, 0.0]];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 10.0, 0.0],
+        ];
         let elements = Elements::Lines {
             positions: &positions,
             starts: &[0, 4],
@@ -405,26 +462,50 @@ mod tests {
             spacing: 4.0,
             start: 1.0,
         };
-        let buf = generate(&params(g, ShapeKind::Billboard, 8), elements, &SetFrame::LOCAL).unwrap();
+        let buf = generate(
+            &params(g, ShapeKind::Billboard, 8),
+            elements,
+            &SetFrame::LOCAL,
+        )
+        .unwrap();
         let b = billboards(&buf);
         let anchors: Vec<[f32; 3]> = b.iter().map(|x| x.anchor).collect();
         assert_eq!(
             anchors,
-            vec![[1.0, 0.0, 0.0], [5.0, 0.0, 0.0], [9.0, 0.0, 0.0], [10.0, 3.0, 0.0], [10.0, 7.0, 0.0]]
+            vec![
+                [1.0, 0.0, 0.0],
+                [5.0, 0.0, 0.0],
+                [9.0, 0.0, 0.0],
+                [10.0, 3.0, 0.0],
+                [10.0, 7.0, 0.0]
+            ]
         );
         assert_eq!(b[0].angles[0], FRAC_PI_2 as f32);
         assert_eq!(b[3].angles[0], 0.0);
         assert!(b.iter().all(|x| x.row == 7 && x.set == 4));
 
-        let buf = generate(&params(Generator::LineMiddle, ShapeKind::Decal, 8), elements, &SetFrame::LOCAL).unwrap();
+        let buf = generate(
+            &params(Generator::LineMiddle, ShapeKind::Decal, 8),
+            elements,
+            &SetFrame::LOCAL,
+        )
+        .unwrap();
         let d = Decal::from_words(buf.record(0)).unwrap();
-        assert_eq!((buf.count, d.center, d.heading), (1, [10.0, 0.0, 0.0], FRAC_PI_2 as f32));
+        assert_eq!(
+            (buf.count, d.center, d.heading),
+            (1, [10.0, 0.0, 0.0], FRAC_PI_2 as f32)
+        );
     }
 
     #[test]
     fn an_item_on_a_vertex_takes_the_segment_before_it() {
         // East 10 m, a zero-length segment, then north 10 m; items every 5 m from 0.
-        let positions = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 10.0, 0.0]];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 10.0, 0.0],
+        ];
         let elements = Elements::Lines {
             positions: &positions,
             starts: &[0, 4],
@@ -434,7 +515,12 @@ mod tests {
             spacing: 5.0,
             start: 0.0,
         };
-        let buf = generate(&params(g, ShapeKind::Billboard, 8), elements, &SetFrame::LOCAL).unwrap();
+        let buf = generate(
+            &params(g, ShapeKind::Billboard, 8),
+            elements,
+            &SetFrame::LOCAL,
+        )
+        .unwrap();
         let b = billboards(&buf);
         let placed: Vec<([f32; 3], f32)> = b.iter().map(|x| (x.anchor, x.angles[0])).collect();
         let (east, north) = (FRAC_PI_2 as f32, 0.0);
@@ -455,14 +541,24 @@ mod tests {
             starts: &[0, 3],
             rows: &[7],
         };
-        let buf = generate(&params(g, ShapeKind::Billboard, 8), elements, &SetFrame::LOCAL).unwrap();
+        let buf = generate(
+            &params(g, ShapeKind::Billboard, 8),
+            elements,
+            &SetFrame::LOCAL,
+        )
+        .unwrap();
         assert_eq!(billboards(&buf)[0].angles[0], north);
     }
 
     #[test]
     fn headings_are_zero_straight_up_and_pi_due_south() {
         // East 10 m, straight up 6 m, then south 8 m.
-        let positions = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [10.0, 0.0, 6.0], [10.0, -8.0, 6.0]];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 0.0, 6.0],
+            [10.0, -8.0, 6.0],
+        ];
         let elements = Elements::Lines {
             positions: &positions,
             starts: &[0, 4],
@@ -472,10 +568,20 @@ mod tests {
             spacing: 6.0,
             start: 1.0,
         };
-        let b = billboards(&generate(&params(g, ShapeKind::Billboard, 8), elements, &SetFrame::LOCAL).unwrap());
+        let b = billboards(
+            &generate(
+                &params(g, ShapeKind::Billboard, 8),
+                elements,
+                &SetFrame::LOCAL,
+            )
+            .unwrap(),
+        );
         let headings: Vec<f32> = b.iter().map(|x| x.angles[0]).collect();
         // Items at 1, 7 (east), 13 (up) and 19 (south).
-        assert_eq!(headings, vec![FRAC_PI_2 as f32, FRAC_PI_2 as f32, 0.0, PI as f32]);
+        assert_eq!(
+            headings,
+            vec![FRAC_PI_2 as f32, FRAC_PI_2 as f32, 0.0, PI as f32]
+        );
         // −π from atan2(−0, −1) is written π.
         assert_eq!(heading_of([-0.0, -1.0, 0.0], &SetFrame::LOCAL), PI);
         assert_eq!(heading_of([0.0, 0.0, -3.0], &SetFrame::LOCAL), 0.0);
@@ -496,20 +602,50 @@ mod tests {
             start: 0.0,
         };
         let p = params(g, ShapeKind::Billboard, 8);
-        assert_eq!(count_items(&p, elements).unwrap(), vec![ElementCount { written: 3, beyond: 0 }]);
-        let counts = [ElementCount { written: 4, beyond: 1 }];
+        assert_eq!(
+            count_items(&p, elements).unwrap(),
+            vec![ElementCount {
+                written: 3,
+                beyond: 0
+            }]
+        );
+        let counts = [ElementCount {
+            written: 4,
+            beyond: 1,
+        }];
         let buf = write_items(&p, elements, &SetFrame::LOCAL, &counts).unwrap();
         assert_eq!((buf.count, buf.dropped), (4, 1));
         let b = billboards(&buf);
-        assert_eq!((b[3].anchor, b[3].angles[0]), ([10.0, 0.0, 0.0], FRAC_PI_2 as f32));
-        let e = write_items(&p, elements, &SetFrame::LOCAL, &[ElementCount { written: 65, beyond: 0 }]).unwrap_err();
+        assert_eq!(
+            (b[3].anchor, b[3].angles[0]),
+            ([10.0, 0.0, 0.0], FRAC_PI_2 as f32)
+        );
+        let e = write_items(
+            &p,
+            elements,
+            &SetFrame::LOCAL,
+            &[ElementCount {
+                written: 65,
+                beyond: 0,
+            }],
+        )
+        .unwrap_err();
         assert!(e.0.contains("writes 65 items, past the 64"), "{e}");
         let empty = Elements::Lines {
             positions: &positions,
             starts: &[0, 0],
             rows: &[2],
         };
-        let e = write_items(&p, empty, &SetFrame::LOCAL, &[ElementCount { written: 1, beyond: 0 }]).unwrap_err();
+        let e = write_items(
+            &p,
+            empty,
+            &SetFrame::LOCAL,
+            &[ElementCount {
+                written: 1,
+                beyond: 0,
+            }],
+        )
+        .unwrap_err();
         assert!(e.0.contains("line 0 has no vertices"), "{e}");
         // An empty line at the end of the positions makes nothing, and doesn't read past them.
         let lines = Elements::Lines {
@@ -524,7 +660,13 @@ mod tests {
     #[test]
     fn counts_what_it_drops_in_element_order() {
         // Line 0 would make 101 items (64 written), line 1 three; the buffer holds 66.
-        let positions = [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [5.0, 5.0, 5.0]];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [100.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            [5.0, 5.0, 5.0],
+        ];
         let elements = Elements::Lines {
             positions: &positions,
             starts: &[0, 2, 4, 5],
@@ -534,7 +676,12 @@ mod tests {
             spacing: 1.0,
             start: 0.0,
         };
-        let buf = generate(&params(g, ShapeKind::Billboard, 66), elements, &SetFrame::LOCAL).unwrap();
+        let buf = generate(
+            &params(g, ShapeKind::Billboard, 66),
+            elements,
+            &SetFrame::LOCAL,
+        )
+        .unwrap();
         assert_eq!((buf.count, buf.dropped), (66, 37 + 1));
         let b = billboards(&buf);
         assert_eq!((b[63].row, b[63].anchor[0]), (0, 63.0));
@@ -548,7 +695,12 @@ mod tests {
             positions: &positions,
             rows: &[0],
         };
-        let e = generate(&params(Generator::LineMiddle, ShapeKind::Decal, 1), points, &SetFrame::LOCAL).unwrap_err();
+        let e = generate(
+            &params(Generator::LineMiddle, ShapeKind::Decal, 1),
+            points,
+            &SetFrame::LOCAL,
+        )
+        .unwrap_err();
         assert!(e.0.contains("LineMiddle generator doesn't take"), "{e}");
         let lines = Elements::Lines {
             positions: &positions,
@@ -567,14 +719,24 @@ mod tests {
             starts: &[0, MAX_LINE_VERTICES as u32 + 1],
             rows: &[0],
         };
-        let e = generate(&params(Generator::LineMiddle, ShapeKind::Decal, 1), lines, &SetFrame::LOCAL).unwrap_err();
+        let e = generate(
+            &params(Generator::LineMiddle, ShapeKind::Decal, 1),
+            lines,
+            &SetFrame::LOCAL,
+        )
+        .unwrap_err();
         assert!(e.0.contains("line 0 has 1025 vertices"), "{e}");
         let bad = Elements::Lines {
             positions: &positions,
             starts: &[0, 2],
             rows: &[0],
         };
-        let e = generate(&params(Generator::LineMiddle, ShapeKind::Decal, 1), bad, &SetFrame::LOCAL).unwrap_err();
+        let e = generate(
+            &params(Generator::LineMiddle, ShapeKind::Decal, 1),
+            bad,
+            &SetFrame::LOCAL,
+        )
+        .unwrap_err();
         assert!(e.0.contains("don't increase within its 1 positions"), "{e}");
         let nan = [[0.0, 0.0, 0.0], [1.0, f32::NAN, 0.0]];
         let lines = Elements::Lines {
@@ -582,7 +744,12 @@ mod tests {
             starts: &[0, 2],
             rows: &[0],
         };
-        let e = generate(&params(Generator::LineMiddle, ShapeKind::Decal, 1), lines, &SetFrame::LOCAL).unwrap_err();
+        let e = generate(
+            &params(Generator::LineMiddle, ShapeKind::Decal, 1),
+            lines,
+            &SetFrame::LOCAL,
+        )
+        .unwrap_err();
         assert!(e.0.contains("position 1 isn't finite"), "{e}");
     }
 }

@@ -31,12 +31,21 @@ pub const POSITION: &str = "position";
 /// output isn't a never-missing `position` float3 in `m`, a feature-rate
 /// input other than that, more than `MAX_ELEMENTS` positions, a position in
 /// or out that isn't finite, and what the evaluator refuses.
-pub fn warp(tree: &Tree, positions: &[[f32; 3]], inputs: Uniforms) -> Result<Vec<[f32; 3]>, StageError> {
+pub fn warp(
+    tree: &Tree,
+    positions: &[[f32; 3]],
+    inputs: Uniforms,
+) -> Result<Vec<[f32; 3]>, StageError> {
     if positions.len() > MAX_ELEMENTS {
-        return refuse(format!("a warp of {} positions is past the {MAX_ELEMENTS} a stage takes", positions.len()));
+        return refuse(format!(
+            "a warp of {} positions is past the {MAX_ELEMENTS} a stage takes",
+            positions.len()
+        ));
     }
     check_finite(positions)?;
-    let fits = |ty: &cesium_style_tree::Ty| ty.base == Base::Float(3) && ty.unit.as_deref() == Some("m") && !ty.missing;
+    let fits = |ty: &cesium_style_tree::Ty| {
+        ty.base == Base::Float(3) && ty.unit.as_deref() == Some("m") && !ty.missing
+    };
     match tree.outputs() {
         [(name, id)] if name == POSITION && fits(&tree.node(*id).ty) => {}
         _ => {
@@ -61,7 +70,8 @@ pub fn warp(tree: &Tree, positions: &[[f32; 3]], inputs: Uniforms) -> Result<Vec
         lanes.extend([p[0] as f64, p[1] as f64, p[2] as f64]);
     }
     let table = FeatureTable::new(positions.len()).with(POSITION, Column::vectors(3, lanes));
-    let out = cesium_style_tree::evaluate(tree, &table, inputs, &[POSITION]).map_err(|e| StageError(e.0))?;
+    let out = cesium_style_tree::evaluate(tree, &table, inputs, &[POSITION])
+        .map_err(|e| StageError(e.0))?;
     let ColumnData::Float { values, .. } = &out[0].data else {
         return refuse("a warp's output isn't a float column".to_owned());
     };
@@ -77,7 +87,11 @@ pub fn warp(tree: &Tree, positions: &[[f32; 3]], inputs: Uniforms) -> Result<Vec
 /// Element `e`'s warped position, rounded to `float32`: what one invocation
 /// of the interpreter stores after the tree's ops.
 fn round_invocation(values: &[f64], e: usize) -> [f32; 3] {
-    [values[e * 3] as f32, values[e * 3 + 1] as f32, values[e * 3 + 2] as f32]
+    [
+        values[e * 3] as f32,
+        values[e * 3 + 1] as f32,
+        values[e * 3 + 2] as f32,
+    ]
 }
 // invocation: end
 
@@ -90,7 +104,9 @@ mod tests {
     fn maps_positions_through_the_tree() {
         let mut t = Tree::new();
         let p = t.column(POSITION, Ty::floatn(3).in_unit("m")).unwrap();
-        let shift = t.uniform("route_shift", Ty::floatn(3).in_unit("m")).unwrap();
+        let shift = t
+            .uniform("route_shift", Ty::floatn(3).in_unit("m"))
+            .unwrap();
         let moved = t.op(Op::Add, &[p, shift]).unwrap();
         t.output(POSITION, moved).unwrap();
         let inputs = [("route_shift", Value::Float(vec![1.0, -2.0, 0.5]))];

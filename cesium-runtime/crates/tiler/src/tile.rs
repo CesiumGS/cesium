@@ -540,10 +540,7 @@ impl Index {
         let first = z_order(key) << d;
         let past = (z_order(key) + 1) << d;
         let at = self.tiles.partition_point(|(k, _)| z_order(*k) < first);
-        let holds = self
-            .tiles
-            .get(at)
-            .is_some_and(|(k, _)| z_order(*k) < past);
+        let holds = self.tiles.get(at).is_some_and(|(k, _)| z_order(*k) < past);
         let Some(upper) = &self.upper else {
             return Ok(empty(key));
         };

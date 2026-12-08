@@ -64,7 +64,10 @@ fn flattens_a_tree_breadth_first_with_every_field() {
         view.extensions(),
         Some(r#"{"3DTILES_ellipsoid": {"body": "MOON", "radii": [1737400, 1737400, 1737400]}}"#)
     );
-    assert_eq!(view.required_extensions(), ["3DTILES_content_gltf", "EXT_x"]);
+    assert_eq!(
+        view.required_extensions(),
+        ["3DTILES_content_gltf", "EXT_x"]
+    );
     assert_eq!(view.flags() & FLAG_ASCII, FLAG_ASCII);
 
     // Rows: 0 root; 1, 2, 3 its children; 4 the first child's child.
@@ -83,7 +86,9 @@ fn flattens_a_tree_breadth_first_with_every_field() {
     assert!(view.tile_geometric_error(2).is_nan());
     assert_eq!(
         view.transform(0),
-        Some([1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 10., 20., 30., 1.])
+        Some([
+            1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 10., 20., 30., 1.
+        ])
     );
     assert_eq!(view.transform(1), None);
 
@@ -93,14 +98,24 @@ fn flattens_a_tree_breadth_first_with_every_field() {
     let both = view.volume(2);
     assert!(both.r#box.is_some() && both.sphere == Some([0., 0., 0., 3.]));
     assert_eq!(view.volume(3).r#box.unwrap()[11], 1.0, "the first 12 of 13");
-    assert_eq!(view.request_volume(1).unwrap().sphere, Some([1., 2., 3., 4.]));
+    assert_eq!(
+        view.request_volume(1).unwrap().sphere,
+        Some([1., 2., 3., 4.])
+    );
     assert_eq!(view.request_volume(0), None);
 
     assert_eq!(view.contents(0).len(), 1);
     let c = view.contents(0).start;
     assert_eq!(view.content_uri(c), Some("root.b3dm"));
-    assert_eq!(view.content_volume(c).unwrap().sphere, Some([0., 0., 0., 5.]));
-    assert_eq!(view.content_uri(view.contents(4).start), Some("deep.glb"), "`url`, 1.0's");
+    assert_eq!(
+        view.content_volume(c).unwrap().sphere,
+        Some([0., 0., 0., 5.])
+    );
+    assert_eq!(
+        view.content_uri(view.contents(4).start),
+        Some("deep.glb"),
+        "`url`, 1.0's"
+    );
     let two: Vec<_> = view.contents(2).map(|c| view.content_uri(c)).collect();
     assert_eq!(two, [Some("a.glb"), Some("b.glb")]);
     assert_eq!(view.contents(1), 0..0);
@@ -164,7 +179,10 @@ fn refuses_what_it_cant_flatten_with_fixed_text() {
         ("[]", "tileset JSON isn't an object"),
         ("{}", "tileset JSON has no root tile"),
         (r#"{"root": {}}"#, "tile has no supported bounding volume"),
-        (r#"{"root": {"boundingVolume": {"cylinder": [1]}}}"#, "tile has no supported bounding volume"),
+        (
+            r#"{"root": {"boundingVolume": {"cylinder": [1]}}}"#,
+            "tile has no supported bounding volume",
+        ),
         (
             r#"{"root": {"boundingVolume": {"box": [1, 2]}}}"#,
             "a bounding volume's box, region or sphere isn't an array of enough numbers",
@@ -209,7 +227,7 @@ fn a_wide_tree_keeps_each_run_of_children_together() {
     let leaf = r#"{"boundingVolume": {"sphere": [0,0,0,1]}, "content": {"uri": "l.glb"}}"#;
     let mid = format!(
         r#"{{"boundingVolume": {{"sphere": [0,0,0,2]}}, "children": [{}]}}"#,
-        vec![leaf; 4].join(",")
+        [leaf; 4].join(",")
     );
     let json = format!(
         r#"{{"root": {{"boundingVolume": {{"sphere": [0,0,0,3]}}, "children": [{}]}}}}"#,
@@ -327,13 +345,19 @@ fn child_ranges_partition_the_rows_after_the_root() {
 fn refuses_top_level_extensions_past_their_cap() {
     let cap = cesium_3d_tiles::MAX_EXTENSIONS_BYTES as usize;
     let tileset = |extensions: &str| {
-        format!(r#"{{"extensions": {extensions}, "root": {{"boundingVolume": {{"sphere": [0,0,0,1]}}}}}}"#)
+        format!(
+            r#"{{"extensions": {extensions}, "root": {{"boundingVolume": {{"sphere": [0,0,0,1]}}}}}}"#
+        )
     };
     // `{"a":"…"}` is 8 bytes around its string.
     let at = tileset(&format!(r#"{{"a":"{}"}}"#, "x".repeat(cap - 8)));
     let view_ok = decode(&at).unwrap();
     assert_eq!(
-        TableView::new(view_ok.as_bytes()).unwrap().extensions().unwrap().len(),
+        TableView::new(view_ok.as_bytes())
+            .unwrap()
+            .extensions()
+            .unwrap()
+            .len(),
         cap
     );
     let past = tileset(&format!(r#"{{"a":"{}"}}"#, "x".repeat(cap - 7)));
@@ -346,10 +370,22 @@ fn refuses_top_level_extensions_past_their_cap() {
 /// Every accessor of a checked table, on every row: none may panic.
 fn read_all(view: &TableView) {
     let _ = (view.asset_version(), view.gltf_up_axis(), view.extensions());
-    let _ = (view.required_extensions(), view.geometric_error(), view.flags());
+    let _ = (
+        view.required_extensions(),
+        view.geometric_error(),
+        view.flags(),
+    );
     for tile in 0..view.tiles() {
-        let _ = (view.parent(tile), view.refine(tile), view.tile_geometric_error(tile));
-        let _ = (view.transform(tile), view.volume(tile), view.request_volume(tile));
+        let _ = (
+            view.parent(tile),
+            view.refine(tile),
+            view.tile_geometric_error(tile),
+        );
+        let _ = (
+            view.transform(tile),
+            view.volume(tile),
+            view.request_volume(tile),
+        );
         let _ = view.implicit(tile);
         for child in view.children(tile) {
             assert_eq!(view.parent(child), Some(tile));
@@ -400,7 +436,21 @@ fn truncated_and_mutated_tables_are_refused_or_read_never_a_panic() {
                 _ if bytes.len() >= 4 => {
                     let at = next(bytes.len() / 4) * 4;
                     let len = good.len() as u32;
-                    let values = [0, 1, 2, 3, 4, 8, 25, 64, 264, len, len - 8, 0x7fff_ffff, NONE];
+                    let values = [
+                        0,
+                        1,
+                        2,
+                        3,
+                        4,
+                        8,
+                        25,
+                        64,
+                        264,
+                        len,
+                        len - 8,
+                        0x7fff_ffff,
+                        NONE,
+                    ];
                     set(&mut bytes, at, values[next(values.len())]);
                 }
                 _ => {}
@@ -415,5 +465,8 @@ fn truncated_and_mutated_tables_are_refused_or_read_never_a_panic() {
         }
     }
     // Both outcomes are reached, so the mutations exercise the checks.
-    assert!(read > 100 && refused > 100, "read {read}, refused {refused}");
+    assert!(
+        read > 100 && refused > 100,
+        "read {read}, refused {refused}"
+    );
 }

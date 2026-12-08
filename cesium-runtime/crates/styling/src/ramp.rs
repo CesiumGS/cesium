@@ -113,8 +113,13 @@ impl RampTable {
         no_data: [u8; 4],
     ) -> Result<RampTable, String> {
         if stops.len() < 2 {
-            return Err(format!("a ramp needs two stops or more, not {}", stops.len()));
+            return Err(format!(
+                "a ramp needs two stops or more, not {}",
+                stops.len()
+            ));
         }
+        // The negated test is deliberate: a NaN stop fails `<` and is refused too.
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
         if let Some(w) = stops.windows(2).find(|w| !(w[0].0 < w[1].0)) {
             return Err(format!(
                 "a ramp's stops increase strictly: {} is followed by {}",
@@ -122,7 +127,9 @@ impl RampTable {
             ));
         }
         if !(2..=MAX_RAMP_ENTRIES).contains(&n) {
-            return Err(format!("a ramp table has 2 to {MAX_RAMP_ENTRIES} entries, not {n}"));
+            return Err(format!(
+                "a ramp table has 2 to {MAX_RAMP_ENTRIES} entries, not {n}"
+            ));
         }
         let (lo, hi) = (stops[0].0, stops[stops.len() - 1].0);
         let entries = (0..n)
@@ -132,7 +139,10 @@ impl RampTable {
                     RampFilter::Nearest => (k as f64 + 0.5) / n as f64,
                 };
                 let v = lo + (hi - lo) * t;
-                let s = stops.windows(2).find(|w| v <= w[1].0).unwrap_or(&stops[stops.len() - 2..]);
+                let s = stops
+                    .windows(2)
+                    .find(|w| v <= w[1].0)
+                    .unwrap_or(&stops[stops.len() - 2..]);
                 let f = ((v - s[0].0) / (s[1].0 - s[0].0)).clamp(0.0, 1.0);
                 let mut c = [0u8; 4];
                 for (lane, out) in c.iter_mut().enumerate() {
@@ -165,12 +175,18 @@ impl RampTable {
     /// version 0.1's, a short table, and what `new` refuses.
     pub fn from_words(w: &[u32]) -> Result<RampTable, String> {
         if w.len() < RAMP_HEADER_WORDS || (w[0] as usize) < RAMP_HEADER_WORDS {
-            return Err(format!("a ramp table's header is {RAMP_HEADER_WORDS} words or more"));
+            return Err(format!(
+                "a ramp table's header is {RAMP_HEADER_WORDS} words or more"
+            ));
         }
         let h = w[0] as usize;
         let n = (w[3] & 0xffff) as usize;
         if (w.len() as u64) < h as u64 + n as u64 {
-            return Err(format!("a ramp table of {n} entries is {} words, not {}", h as u64 + n as u64, w.len()));
+            return Err(format!(
+                "a ramp table of {n} entries is {} words, not {}",
+                h as u64 + n as u64,
+                w.len()
+            ));
         }
         RampTable::new(
             [f32::from_bits(w[1]), f32::from_bits(w[2])],
@@ -201,6 +217,8 @@ impl RampTable {
     /// color; otherwise the value is the weighted value over the validity,
     /// and `lookup` maps it.
     pub fn sample_fragment(&self, v: RampVarying) -> [f64; 4] {
+        // The negated test is deliberate: a NaN validity takes the no-data color.
+        #[allow(clippy::neg_cmp_op_on_partial_ord)]
         if !(v.validity >= RAMP_VALID_AT) {
             return self.no_data.map(from_unorm8);
         }
@@ -315,9 +333,18 @@ mod tests {
 
     #[test]
     fn a_linear_ramp_from_stops_runs_end_to_end() {
-        let r = RampTable::from_stops(&BLACK_TO_WHITE, 3, RampFilter::Linear, RampOutside::Clamp, [0; 4])
-            .unwrap();
-        assert_eq!(r.entries, vec![[0, 0, 0, 255], [128, 128, 128, 255], [255; 4]]);
+        let r = RampTable::from_stops(
+            &BLACK_TO_WHITE,
+            3,
+            RampFilter::Linear,
+            RampOutside::Clamp,
+            [0; 4],
+        )
+        .unwrap();
+        assert_eq!(
+            r.entries,
+            vec![[0, 0, 0, 255], [128, 128, 128, 255], [255; 4]]
+        );
         assert_eq!(r.lookup(0.0), [0.0, 0.0, 0.0, 1.0]);
         assert_eq!(r.lookup(100.0), [1.0; 4]);
         assert_eq!(r.lookup(-5.0), [0.0, 0.0, 0.0, 1.0]);
@@ -347,14 +374,26 @@ mod tests {
 
     #[test]
     fn a_missing_vertex_gives_no_data_where_its_weight_passes_a_half() {
-        let r = RampTable::from_stops(&BLACK_TO_WHITE, 3, RampFilter::Linear, RampOutside::Clamp, [9, 9, 9, 9])
-            .unwrap();
+        let r = RampTable::from_stops(
+            &BLACK_TO_WHITE,
+            3,
+            RampFilter::Linear,
+            RampOutside::Clamp,
+            [9, 9, 9, 9],
+        )
+        .unwrap();
         let v = [
             RampVarying::of_word(20.0f32.to_bits()),
             RampVarying::of_word(60.0f32.to_bits()),
             RampVarying::of_word(F32_NONE),
         ];
-        assert_eq!(v[2], RampVarying { weighted: 0.0, validity: 0.0 });
+        assert_eq!(
+            v[2],
+            RampVarying {
+                weighted: 0.0,
+                validity: 0.0
+            }
+        );
         // Away from the missing vertex: the present ones' values, weighted.
         let f = RampVarying::interpolate(v, [0.5, 0.25, 0.25]);
         assert_eq!((f.weighted, f.validity), (25.0, 0.75));
@@ -370,18 +409,38 @@ mod tests {
 
     #[test]
     fn hardware_texture_coordinates_land_on_texel_centers() {
-        let lin = RampTable::from_stops(&BLACK_TO_WHITE, 4, RampFilter::Linear, RampOutside::NoData, [0; 4]).unwrap();
+        let lin = RampTable::from_stops(
+            &BLACK_TO_WHITE,
+            4,
+            RampFilter::Linear,
+            RampOutside::NoData,
+            [0; 4],
+        )
+        .unwrap();
         assert_eq!(lin.texture_u(0.0), Some(0.125));
         assert_eq!(lin.texture_u(100.0), Some(0.875));
         assert_eq!(lin.texture_u(101.0), None);
-        let near = RampTable::from_stops(&BLACK_TO_WHITE, 4, RampFilter::Nearest, RampOutside::Clamp, [0; 4]).unwrap();
+        let near = RampTable::from_stops(
+            &BLACK_TO_WHITE,
+            4,
+            RampFilter::Nearest,
+            RampOutside::Clamp,
+            [0; 4],
+        )
+        .unwrap();
         assert_eq!(near.texture_u(150.0), Some(1.0));
     }
 
     #[test]
     fn a_table_round_trips_and_bad_ones_are_refused() {
-        let r = RampTable::from_stops(&BLACK_TO_WHITE, 5, RampFilter::Linear, RampOutside::NoData, [1, 2, 3, 4])
-            .unwrap();
+        let r = RampTable::from_stops(
+            &BLACK_TO_WHITE,
+            5,
+            RampFilter::Linear,
+            RampOutside::NoData,
+            [1, 2, 3, 4],
+        )
+        .unwrap();
         let w = r.to_words();
         assert_eq!((w[0], w[3]), (5, 5 | 1 << 16 | 1 << 17));
         assert_eq!(RampTable::from_words(&w).unwrap(), r);
@@ -396,8 +455,14 @@ mod tests {
         short[0] = 4;
         let e = RampTable::from_words(&short).unwrap_err();
         assert!(e.contains("header is 5 words or more"), "{e}");
-        let e = RampTable::from_stops(&BLACK_TO_WHITE[..1], 4, RampFilter::Linear, RampOutside::Clamp, [0; 4])
-            .unwrap_err();
+        let e = RampTable::from_stops(
+            &BLACK_TO_WHITE[..1],
+            4,
+            RampFilter::Linear,
+            RampOutside::Clamp,
+            [0; 4],
+        )
+        .unwrap_err();
         assert!(e.contains("two stops"), "{e}");
         let e = RampTable::from_stops(
             &[(1.0, [0.0; 4]), (1.0, [1.0; 4])],
@@ -408,11 +473,23 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.contains("increase strictly"), "{e}");
-        let e = RampTable::new([0.0, 1.0], RampFilter::Linear, RampOutside::Clamp, [0; 4], vec![[0; 4]; 257])
-            .unwrap_err();
+        let e = RampTable::new(
+            [0.0, 1.0],
+            RampFilter::Linear,
+            RampOutside::Clamp,
+            [0; 4],
+            vec![[0; 4]; 257],
+        )
+        .unwrap_err();
         assert!(e.contains("not 257"), "{e}");
-        let e = RampTable::new([1.0, 1.0], RampFilter::Linear, RampOutside::Clamp, [0; 4], vec![[0; 4]; 2])
-            .unwrap_err();
+        let e = RampTable::new(
+            [1.0, 1.0],
+            RampFilter::Linear,
+            RampOutside::Clamp,
+            [0; 4],
+            vec![[0; 4]; 2],
+        )
+        .unwrap_err();
         assert!(e.contains("finite and increasing"), "{e}");
     }
 }

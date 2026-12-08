@@ -111,8 +111,8 @@ const LANDMARKS: [f64; 25] = [
     f64::MIN_POSITIVE,
     9.007_199_254_740_992e15, // 2⁵³
     1.0e22,
-    -1.0,                     // pow(-1, ±infinity) is 1
-    f64::INFINITY,            // an exponent of pow
+    -1.0,          // pow(-1, ±infinity) is 1
+    f64::INFINITY, // an exponent of pow
     f64::NEG_INFINITY,
 ];
 

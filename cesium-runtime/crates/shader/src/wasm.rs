@@ -124,9 +124,9 @@ pub unsafe extern "C" fn cesium_shader_glsl(
     entry: *const u8,
     entry_len: usize,
 ) -> u32 {
-    let (Some(source), Some(entry)) =
-        (unsafe { text(src, src_len) }, unsafe { text(entry, entry_len) })
-    else {
+    let (Some(source), Some(entry)) = (unsafe { text(src, src_len) }, unsafe {
+        text(entry, entry_len)
+    }) else {
         set_result(Vec::new());
         return STATUS_BAD_ARGUMENT;
     };

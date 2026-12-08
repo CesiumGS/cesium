@@ -245,6 +245,9 @@ impl ArrowSchema {
 /// after the parent is gone.
 struct Node {
     buffers: [*const c_void; 2],
+    // The boxes keep each child at a fixed address, which a consumer holds
+    // by pointer, so a `Vec<ArrowX>` that moves on growth would not do.
+    #[allow(clippy::vec_box)]
     kids: Vec<Box<ArrowArray>>,
     kid_list: Vec<*mut ArrowArray>,
 }
@@ -278,6 +281,8 @@ unsafe extern "C" fn release_node(array: *mut ArrowArray) {
 
 /// Makes an array of `length` with its own node: `buffers[..n_buffers]` and
 /// `kids`. The buffers' memory is the state's columns.
+// The children stay boxed so each keeps its address (see `Node`).
+#[allow(clippy::vec_box)]
 fn make_array(
     length: i64,
     n_buffers: i64,
@@ -356,11 +361,8 @@ pub unsafe extern "C" fn arrow_tick(
     fill(s, n, seconds, tick);
     // Take the columns' addresses now: `make_array` reaches the state too, so
     // `s` isn't used again.
-    let (matrices, status, revision) = (
-        s.matrices.as_ptr(),
-        s.status.as_ptr(),
-        s.revision.as_ptr(),
-    );
+    let (matrices, status, revision) =
+        (s.matrices.as_ptr(), s.status.as_ptr(), s.revision.as_ptr());
     let rows = i64::from(count);
     let values = make_array(rows * 16, 2, [null(), matrices.cast()], Vec::new());
     let matrix = make_array(rows, 1, [null(); 2], vec![Box::new(values)]);
@@ -405,6 +407,9 @@ pub unsafe extern "C" fn arrow_release_array(array: *mut ArrowArray) {
 /// moves. Every schema has its own, for the same reason as `Node`: a consumer
 /// may move a child out and release it after the parent.
 struct SchemaNode {
+    // The boxes keep each child at a fixed address, which a consumer holds
+    // by pointer, so a `Vec<ArrowX>` that moves on growth would not do.
+    #[allow(clippy::vec_box)]
     kids: Vec<Box<ArrowSchema>>,
     kid_list: Vec<*mut ArrowSchema>,
 }
@@ -426,6 +431,8 @@ unsafe extern "C" fn release_schema_node(schema: *mut ArrowSchema) {
 }
 
 /// A schema of `format` and `name`, none nullable (flags 0), owning `kids`.
+// The children stay boxed so each keeps its address (see `Node`).
+#[allow(clippy::vec_box)]
 fn make_schema(
     format: &'static CStr,
     name: &'static CStr,

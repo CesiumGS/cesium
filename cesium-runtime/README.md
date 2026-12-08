@@ -130,9 +130,18 @@ node scripts/ctest.mjs                      # build the C library and run the C 
 node scripts/math-vectors.mjs               # the math and frames crates as WebAssembly, against the native tests' vector records
 node scripts/math-cross-build.mjs           # the seeded cross-build check: native, x86_64 (Rosetta, on a Mac) and wasm32, line by line
 node scripts/layering.mjs                   # no crate depends upward
+node scripts/lint.mjs                       # rustfmt and clippy (-D warnings) over the workspace and tools/cbindgen (--fix formats first)
 ```
 
-In 2.0's repository, `npm run runtime` runs the three build scripts, `npm run runtime:check` runs them with `--check`, `npm run runtime:c` runs the C test and `npm run runtime:math` the vector records.
+In 2.0's repository, `npm run runtime` runs the three build scripts, `npm run runtime:check` runs them with `--check` after the lint script, `npm run runtime:c` runs the C test and `npm run runtime:math` the vector records.
+
+### rustfmt and clippy (CS-1957)
+
+`node scripts/lint.mjs` runs `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --offline --locked -- -D warnings`, and the same two in `tools/cbindgen`, on the pinned toolchain; `rust-toolchain.toml` lists both components, so rustup installs them with it. Every warning is an error. A lint that is wrong for the code is allowed on the narrowest item, with a comment saying why. These are all of them:
+
+- `clippy::vec_box` on `Node::kids`, `SchemaNode::kids`, `make_array` and `make_schema` in `crates/math/examples/arrow_crossing_wasm.rs`: each Arrow child stays boxed so it keeps its address, which a consumer holds by pointer.
+- `clippy::manual_map` on `element_value` and `first` in `crates/styling/src/stages/evaluate.rs`: they are invocation code, which stays in the plain subset a shader takes, and the scan in `stages/mod.rs` refuses `.map(` and the other iterator adapters there.
+- `clippy::neg_cmp_op_on_partial_ord` on two tests in `crates/styling/src/ramp.rs` (the stops' strict increase and the validity threshold): the negated comparison is deliberate, so a NaN fails the test and is refused or given the no-data color.
 
 The built modules are committed, as 2.0's generated shaders are, so 2.0's tests and builds need no Rust. Change a crate, run the build scripts, and commit the modules and the header with the change.
 

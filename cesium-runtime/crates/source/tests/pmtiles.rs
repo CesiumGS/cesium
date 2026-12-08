@@ -667,7 +667,7 @@ fn refuses_a_fourth_level_of_leaves_after_three_rounds_with_no_fourth_fetch() {
             Ok(TileStep::Tile(_)) => panic!("a tile behind a fourth level of leaves"),
             Ok(TileStep::Index { state, needs }) => {
                 assert_eq!(needs.len(), 1);
-                fetched.push(needs[0].clone());
+                fetched.push(needs[0]);
                 assert!(fetched.len() <= MAX_INDEX_ROUNDS, "a fourth round");
                 match r()
                     .feed(&state, 0, &fetch(&four, &needs[0]), &mut Budget::job())

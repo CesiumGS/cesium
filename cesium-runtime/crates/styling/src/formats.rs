@@ -322,7 +322,9 @@ impl AttributeColumn {
                 }
                 (Attribute::Ramp, AttributeValue::Ramp(v)) => {
                     let bits = match v {
-                        Some(x) if !x.is_nan() => (x.clamp(-f32::MAX as f64, f32::MAX as f64) as f32).to_bits(),
+                        Some(x) if !x.is_nan() => {
+                            (x.clamp(-f32::MAX as f64, f32::MAX as f64) as f32).to_bits()
+                        }
                         _ => F32_NONE,
                     };
                     bytes[i * 4..i * 4 + 4].copy_from_slice(&bits.to_le_bytes());
@@ -448,7 +450,10 @@ mod tests {
         let opacity = AttributeColumn::write(
             Attribute::Opacity,
             None,
-            &[AttributeValue::Opacity(Some(0.0)), AttributeValue::Opacity(None)],
+            &[
+                AttributeValue::Opacity(Some(0.0)),
+                AttributeValue::Opacity(None),
+            ],
         )
         .unwrap();
         assert_eq!(opacity.bytes, vec![0, 255, 0, 0]);

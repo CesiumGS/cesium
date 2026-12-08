@@ -490,7 +490,8 @@ fn features_dont_vanish_between_levels() {
         }
         let core = options.scheme.bounds(*key).unwrap();
         let below: BTreeSet<u64> = key
-            .children().unwrap()
+            .children()
+            .unwrap()
             .iter()
             .filter_map(|c| tiles.get(c))
             .flat_map(|c| c.content.keys.iter().copied())
@@ -788,7 +789,12 @@ fn the_geographic_tree_has_an_explicit_root_over_two_implicit_quadtrees() {
     // rounding.
     let key = TileKey::new(5, 41, 9);
     let parent = s.bounds(key).unwrap();
-    let kids: Vec<_> = key.children().unwrap().iter().map(|k| s.bounds(*k).unwrap()).collect();
+    let kids: Vec<_> = key
+        .children()
+        .unwrap()
+        .iter()
+        .map(|k| s.bounds(*k).unwrap())
+        .collect();
     let [mid_x, mid_y] = parent.center();
     assert_eq!((kids[0].max_x, kids[0].min_y), (mid_x, mid_y));
     assert_eq!((kids[3].min_x, kids[3].max_y), (mid_x, mid_y));
@@ -1001,7 +1007,10 @@ fn the_index_cuts_at_the_first_level_its_bound_holds() {
     assert!(any_past);
     // Each slice reads back from its bytes.
     for (_, s) in &index.tiles {
-        assert_eq!(&Slice::decode(&s.encode().unwrap(), &mut Budget::job()).unwrap(), s);
+        assert_eq!(
+            &Slice::decode(&s.encode().unwrap(), &mut Budget::job()).unwrap(),
+            s
+        );
     }
 }
 
@@ -1201,7 +1210,10 @@ fn options_and_features_out_of_range_are_refused_by_name() {
     large.index_slice_bytes = cesium_tiler::MAX_SLICE_BYTES + 1;
     for o in [thin, large] {
         let refusal = Index::build(&features, &o, &mut budget).err().unwrap();
-        assert!(refusal.0.starts_with("tiling options out of range"), "{refusal}");
+        assert!(
+            refusal.0.starts_with("tiling options out of range"),
+            "{refusal}"
+        );
     }
     // Features built by hand, with offsets that don't hold.
     let options = options();

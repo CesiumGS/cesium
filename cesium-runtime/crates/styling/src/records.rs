@@ -181,13 +181,21 @@ impl Billboard {
         let unit = SizeUnit::from_tag(tag)
             .ok_or_else(|| format!("a billboard's size unit tag {tag} is no unit"))?;
         Ok(Billboard {
-            anchor: [f32::from_bits(w[0]), f32::from_bits(w[1]), f32::from_bits(w[2])],
+            anchor: [
+                f32::from_bits(w[0]),
+                f32::from_bits(w[1]),
+                f32::from_bits(w[2]),
+            ],
             set: w[3],
             row: w[4],
             size: w[5] as u16,
             unit,
             mode: (w[5] >> 24) as u8,
-            angles: [f32::from_bits(w[6]), f32::from_bits(w[7]), f32::from_bits(w[8])],
+            angles: [
+                f32::from_bits(w[6]),
+                f32::from_bits(w[7]),
+                f32::from_bits(w[8]),
+            ],
             pivot: [w[9] as u16, (w[9] >> 16) as u16],
             color: w[10].to_le_bytes(),
             picture: Picture::from_word(w[11]),
@@ -265,7 +273,10 @@ impl Decal {
             self.half_extents[2].to_bits(),
             self.heading.to_bits(),
             fill,
-            self.opacity as u32 | (self.visible as u32) << 8 | pattern << 9 | (self.order as u32) << 16,
+            self.opacity as u32
+                | (self.visible as u32) << 8
+                | pattern << 9
+                | (self.order as u32) << 16,
         ]
     }
 
@@ -278,10 +289,18 @@ impl Decal {
             ));
         }
         Ok(Decal {
-            center: [f32::from_bits(w[0]), f32::from_bits(w[1]), f32::from_bits(w[2])],
+            center: [
+                f32::from_bits(w[0]),
+                f32::from_bits(w[1]),
+                f32::from_bits(w[2]),
+            ],
             set: w[3],
             row: w[4],
-            half_extents: [f32::from_bits(w[5]), f32::from_bits(w[6]), f32::from_bits(w[7])],
+            half_extents: [
+                f32::from_bits(w[5]),
+                f32::from_bits(w[6]),
+                f32::from_bits(w[7]),
+            ],
             heading: f32::from_bits(w[8]),
             fill: if w[10] & 0x200 != 0 {
                 Fill::Pattern(w[9])
@@ -521,7 +540,10 @@ mod tests {
         assert_eq!((buf.count, buf.dropped), (1, 1));
         let words = buf.to_words();
         assert_eq!(&words[..4], &[1, 1, 1, 13]);
-        assert_eq!(ShapeBuffer::from_words(ShapeKind::Billboard, &words).unwrap(), buf);
+        assert_eq!(
+            ShapeBuffer::from_words(ShapeKind::Billboard, &words).unwrap(),
+            buf
+        );
 
         // A later minor version's stride of 16: a 0.1 reader reads its first 13 words.
         let mut wide = vec![1, 0, 1, 16];
@@ -544,7 +566,8 @@ mod tests {
     #[test]
     fn a_buffer_past_the_size_limit_is_refused() {
         // 13 words × 4 bytes × 2,581,109 records + the header is 134,217,684 bytes; one more is past 134,217,728.
-        let most = ((MAX_SHAPE_BUFFER_BYTES / 4 - HEADER_WORDS as u64) / BILLBOARD_WORDS as u64) as u32;
+        let most =
+            ((MAX_SHAPE_BUFFER_BYTES / 4 - HEADER_WORDS as u64) / BILLBOARD_WORDS as u64) as u32;
         assert!(ShapeBuffer::new(ShapeKind::Billboard, most).is_ok());
         let e = ShapeBuffer::new(ShapeKind::Billboard, most + 1).unwrap_err();
         assert!(e.contains("past the 134217728-byte limit"), "{e}");

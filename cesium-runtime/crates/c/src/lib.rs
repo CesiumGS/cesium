@@ -1074,21 +1074,29 @@ mod tests {
         for (name, version) in LAYOUTS {
             let name = CString::new(*name).unwrap();
             let mut out = cr_version { major: 9, minor: 9 };
-            let status = unsafe { cr_version_of(CR_VERSIONED_LAYOUT, name.as_ptr(), &mut out, room.ptr()) };
+            let status =
+                unsafe { cr_version_of(CR_VERSIONED_LAYOUT, name.as_ptr(), &mut out, room.ptr()) };
             assert_eq!((status, out), (CR_STATUS_OK, *version));
-            let status = unsafe { cr_require(CR_VERSIONED_LAYOUT, name.as_ptr(), *version, room.ptr()) };
+            let status =
+                unsafe { cr_require(CR_VERSIONED_LAYOUT, name.as_ptr(), *version, room.ptr()) };
             assert_eq!(status, CR_STATUS_OK);
             let newer = cr_version {
                 major: version.major,
                 minor: version.minor + 1,
             };
-            let status = unsafe { cr_require(CR_VERSIONED_LAYOUT, name.as_ptr(), newer, room.ptr()) };
+            let status =
+                unsafe { cr_require(CR_VERSIONED_LAYOUT, name.as_ptr(), newer, room.ptr()) };
             assert_eq!(status, CR_STATUS_REFUSED_VERSION);
-            assert!(room.text().contains("a newer minor version"), "{}", room.text());
+            assert!(
+                room.text().contains("a newer minor version"),
+                "{}",
+                room.text()
+            );
         }
         let name = CString::new("cesium-runtime:label").unwrap();
         let mut out = cr_version { major: 0, minor: 0 };
-        let status = unsafe { cr_version_of(CR_VERSIONED_LAYOUT, name.as_ptr(), &mut out, room.ptr()) };
+        let status =
+            unsafe { cr_version_of(CR_VERSIONED_LAYOUT, name.as_ptr(), &mut out, room.ptr()) };
         assert_eq!(status, CR_STATUS_REFUSED_VERSION);
         assert_eq!(
             room.text(),

@@ -83,23 +83,35 @@ pub fn aggregate(
         ));
     }
     if positions.len() > MAX_ELEMENTS {
-        return refuse(format!("a set of {} elements is past the {MAX_ELEMENTS} a stage takes", positions.len()));
+        return refuse(format!(
+            "a set of {} elements is past the {MAX_ELEMENTS} a stage takes",
+            positions.len()
+        ));
     }
     check_finite(positions)?;
     let (cols, grid_rows) = match binning {
         Binning::Screen { view, cell } => {
             if !(cell.is_finite() && *cell > 0.0) {
-                return refuse(format!("a screen cell of {cell} pixels isn't positive and finite"));
+                return refuse(format!(
+                    "a screen cell of {cell} pixels isn't positive and finite"
+                ));
             }
             if !view.viewport.iter().all(|v| v.is_finite() && *v > 0.0) {
-                return refuse(format!("a viewport of {:?} pixels isn't positive and finite", view.viewport));
+                return refuse(format!(
+                    "a viewport of {:?} pixels isn't positive and finite",
+                    view.viewport
+                ));
             }
             let along = |px: f64| (px / cell).ceil().min(MAX_CELLS as f64 + 1.0) as u64;
             (along(view.viewport[0]), along(view.viewport[1]))
         }
-        Binning::Ground { cell, cols, rows, .. } => {
+        Binning::Ground {
+            cell, cols, rows, ..
+        } => {
             if !(cell.is_finite() && *cell > 0.0) {
-                return refuse(format!("a ground cell of {cell} meters isn't positive and finite"));
+                return refuse(format!(
+                    "a ground cell of {cell} meters isn't positive and finite"
+                ));
             }
             (*cols as u64, *rows as u64)
         }
@@ -157,7 +169,13 @@ pub fn aggregate(
 
 // invocation: begin
 /// The cell an element at `p` falls in, or `None` when it is outside.
-fn cell_invocation(binning: &Binning, frame: &SetFrame, cols: usize, rows: usize, p: [f32; 3]) -> Option<usize> {
+fn cell_invocation(
+    binning: &Binning,
+    frame: &SetFrame,
+    cols: usize,
+    rows: usize,
+    p: [f32; 3],
+) -> Option<usize> {
     let (x, y) = match binning {
         Binning::Screen { view, cell } => {
             let px = view.to_pixels(widen(p))?;
@@ -211,7 +229,10 @@ mod tests {
         let edges = [[30.0, 5.0, 0.0], [5.0, 20.0, 0.0], [10.0, 10.0, 0.0]];
         let b = aggregate(&binning, &edges, &[0, 1, 2], &SetFrame::LOCAL, 5, 2).unwrap();
         assert_eq!((b.counts.clone(), b.outside), (vec![0, 0, 0, 0, 1, 0], 2));
-        assert_eq!(a.representatives, vec![0, 1, NO_ELEMENT, NO_ELEMENT, NO_ELEMENT, 3]);
+        assert_eq!(
+            a.representatives,
+            vec![0, 1, NO_ELEMENT, NO_ELEMENT, NO_ELEMENT, 3]
+        );
         assert_eq!(a.outside, 1);
         assert_eq!((a.shapes.count, a.shapes.dropped), (2, 1));
         assert_eq!(a.shape_counts, vec![2, 2]);
@@ -223,12 +244,19 @@ mod tests {
     fn bins_screen_cells_through_the_view() {
         let s = 0.01;
         let view = View {
-            view_projection: [s, 0.0, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0],
+            view_projection: [
+                s, 0.0, 0.0, 0.0, 0.0, s, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+            ],
             set_offset: [0.0, 0.0, 0.0],
             viewport: [200.0, 100.0],
         };
         // Pixels: (150, 50), (0, 0), (200, 100), and one past the clip volume.
-        let positions = [[50.0, 0.0, 0.5], [-100.0, 100.0, 0.0], [100.0, -100.0, 0.0], [0.0, 0.0, 2.0]];
+        let positions = [
+            [50.0, 0.0, 0.5],
+            [-100.0, 100.0, 0.0],
+            [100.0, -100.0, 0.0],
+            [0.0, 0.0, 2.0],
+        ];
         let binning = Binning::Screen { view, cell: 64.0 };
         let a = aggregate(&binning, &positions, &[0, 1, 2, 3], &SetFrame::LOCAL, 0, 8).unwrap();
         assert_eq!((a.cols, a.rows), (4, 2));
@@ -271,7 +299,15 @@ mod tests {
             cols: 1,
             rows: 1,
         };
-        let e = aggregate(&ok, &[[0.0, f32::INFINITY, 0.0]], &[0], &SetFrame::LOCAL, 0, 1).unwrap_err();
+        let e = aggregate(
+            &ok,
+            &[[0.0, f32::INFINITY, 0.0]],
+            &[0],
+            &SetFrame::LOCAL,
+            0,
+            1,
+        )
+        .unwrap_err();
         assert!(e.0.contains("position 0 isn't finite"), "{e}");
     }
 }

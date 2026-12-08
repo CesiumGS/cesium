@@ -251,10 +251,17 @@ mod tests {
         );
         let lock = include_str!("../../../Cargo.lock");
         assert!(
-            lock.contains(&format!("name = \"naga\"\nversion = \"{}\"", super::NAGA_VERSION)),
+            lock.contains(&format!(
+                "name = \"naga\"\nversion = \"{}\"",
+                super::NAGA_VERSION
+            )),
             "Cargo.lock holds another naga than NAGA_VERSION"
         );
-        assert_eq!(lock.matches("name = \"naga\"\n").count(), 1, "more than one naga");
+        assert_eq!(
+            lock.matches("name = \"naga\"\n").count(),
+            1,
+            "more than one naga"
+        );
     }
 
     const VERTEX: &str = "struct U { scale: f32 }\n\

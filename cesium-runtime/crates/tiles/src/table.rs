@@ -9,9 +9,8 @@ use cesium_decoded_tile::{Budget, Refusal};
 use crate::json::{self, OUT_OF_MEMORY, Object, Value, reserve};
 use crate::{
     ALIGN, COLUMN_COUNT, HEADER_BYTES, MAGIC, MAX_EXTENSIONS_BYTES, MAX_TILES, MAX_TILESET_BYTES,
-    NONE, REFINE_ADD,
-    REFINE_REPLACE, SCHEME_OCTREE, SCHEME_QUADTREE, VERSION_MAJOR, VERSION_MINOR, VOLUME_BOX,
-    VOLUME_REGION, VOLUME_SPHERE, column,
+    NONE, REFINE_ADD, REFINE_REPLACE, SCHEME_OCTREE, SCHEME_QUADTREE, VERSION_MAJOR, VERSION_MINOR,
+    VOLUME_BOX, VOLUME_REGION, VOLUME_SPHERE, column,
 };
 
 /// A tile table: one buffer, aligned to 8, that never moves once made.
@@ -46,7 +45,9 @@ impl TileTable {
 
 impl std::fmt::Debug for TileTable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("TileTable").field("bytes", &self.bytes).finish()
+        f.debug_struct("TileTable")
+            .field("bytes", &self.bytes)
+            .finish()
     }
 }
 
@@ -79,7 +80,14 @@ fn lossy<'a>(input: &'a [u8], budget: &mut Budget) -> Result<Cow<'a, str>, Refus
     const REPLACEMENT: &str = "\u{FFFD}";
     let length: usize = input
         .utf8_chunks()
-        .map(|c| c.valid().len() + if c.invalid().is_empty() { 0 } else { REPLACEMENT.len() })
+        .map(|c| {
+            c.valid().len()
+                + if c.invalid().is_empty() {
+                    0
+                } else {
+                    REPLACEMENT.len()
+                }
+        })
         .sum();
     budget.charge(length as u64)?;
     let mut out = String::new();
@@ -339,7 +347,11 @@ impl<'t, 'b> Flattener<'t, 'b> {
             Some(Value::Number(x)) => *x,
             Some(_) => return Err(Refusal("a geometricError isn't a number")),
         };
-        put(&mut self.tiles.geometric_error, geometric_error, self.budget)?;
+        put(
+            &mut self.tiles.geometric_error,
+            geometric_error,
+            self.budget,
+        )?;
 
         let transform = match tile.get("transform") {
             // Absent where the old path's truthiness test fails.
@@ -446,13 +458,24 @@ impl<'t, 'b> Flattener<'t, 'b> {
         };
         let subtree_levels = whole(field("subtreeLevels"));
         let available_levels = whole(field("availableLevels"));
-        let subtrees = match field("subtrees").and_then(Value::as_object).and_then(|s| s.get("uri")) {
+        let subtrees = match field("subtrees")
+            .and_then(Value::as_object)
+            .and_then(|s| s.get("uri"))
+        {
             Some(Value::String(s)) => self.string(s)?,
             _ => NO_STRING,
         };
         put(&mut self.implicit_scheme, scheme, self.budget)?;
-        put(&mut self.implicit_subtree_levels, subtree_levels, self.budget)?;
-        put(&mut self.implicit_available_levels, available_levels, self.budget)?;
+        put(
+            &mut self.implicit_subtree_levels,
+            subtree_levels,
+            self.budget,
+        )?;
+        put(
+            &mut self.implicit_available_levels,
+            available_levels,
+            self.budget,
+        )?;
         put(&mut self.implicit_subtrees, subtrees, self.budget)?;
         Ok(self.implicit_scheme.len() as u32 - 1)
     }
@@ -576,22 +599,22 @@ impl Column<'_> {
         match self {
             Column::Bytes(v) => out[..v.len()].copy_from_slice(v),
             Column::U32(v) => {
-                for (chunk, x) in out.chunks_exact_mut(4).zip(v.iter()) {
+                for (chunk, x) in out.as_chunks_mut::<4>().0.iter_mut().zip(v.iter()) {
                     chunk.copy_from_slice(&x.to_le_bytes());
                 }
             }
             Column::F64(v) => {
-                for (chunk, x) in out.chunks_exact_mut(8).zip(v.iter()) {
+                for (chunk, x) in out.as_chunks_mut::<8>().0.iter_mut().zip(v.iter()) {
                     chunk.copy_from_slice(&x.to_le_bytes());
                 }
             }
             Column::Offsets(v) => {
-                for (chunk, x) in out.chunks_exact_mut(4).zip(v.iter()) {
+                for (chunk, x) in out.as_chunks_mut::<4>().0.iter_mut().zip(v.iter()) {
                     chunk.copy_from_slice(&x.0.to_le_bytes());
                 }
             }
             Column::Lengths(v) => {
-                for (chunk, x) in out.chunks_exact_mut(4).zip(v.iter()) {
+                for (chunk, x) in out.as_chunks_mut::<4>().0.iter_mut().zip(v.iter()) {
                     chunk.copy_from_slice(&x.1.to_le_bytes());
                 }
             }

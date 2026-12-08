@@ -78,7 +78,9 @@ impl View {
             return None;
         }
         let ndc = [clip[0] / w, clip[1] / w, clip[2] / w];
-        if !(-1.0..=1.0).contains(&ndc[0]) || !(-1.0..=1.0).contains(&ndc[1]) || !(0.0..=1.0).contains(&ndc[2])
+        if !(-1.0..=1.0).contains(&ndc[0])
+            || !(-1.0..=1.0).contains(&ndc[1])
+            || !(0.0..=1.0).contains(&ndc[2])
         {
             return None;
         }

@@ -12,13 +12,18 @@ fn cli() -> Command {
 
 #[test]
 fn translates_an_entry_point_to_glsl_es_300_and_writes_its_reflection() {
-    let reflection = std::env::temp_dir().join(format!("cesium-shader-cli-{}.json", std::process::id()));
+    let reflection =
+        std::env::temp_dir().join(format!("cesium-shader-cli-{}.json", std::process::id()));
     let out = cli()
         .args(["glsl", "vertex", "vs", SAMPLE])
         .arg(&reflection)
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let code = String::from_utf8(out.stdout).unwrap();
     assert!(code.starts_with("#version 300 es\n"), "{code}");
     assert!(code.contains("layout(location = 0) in vec2"));
@@ -37,7 +42,10 @@ fn validates_and_refuses_with_a_status() {
         .unwrap();
     assert_eq!(refused.status.code(), Some(1));
     assert!(!refused.stderr.is_empty());
-    let bad = cli().args(["glsl", "geometry", "vs", SAMPLE]).status().unwrap();
+    let bad = cli()
+        .args(["glsl", "geometry", "vs", SAMPLE])
+        .status()
+        .unwrap();
     assert_eq!(bad.code(), Some(2));
     assert_eq!(cli().status().unwrap().code(), Some(2));
 }

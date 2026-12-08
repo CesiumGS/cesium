@@ -86,7 +86,7 @@
     "shaders": "node scripts/slangBuild.mjs",
     "shaders:check": "node scripts/slangBuild.mjs --check",
     "runtime": "node cesium-runtime/scripts/build.mjs && node cesium-runtime/scripts/build-shader.mjs && node cesium-runtime/scripts/header.mjs",
-    "runtime:check": "node cesium-runtime/scripts/build.mjs --check && node cesium-runtime/scripts/build-shader.mjs --check && node cesium-runtime/scripts/header.mjs --check && node cesium-runtime/scripts/notices.mjs --check && node scripts/runtimeNotices.mjs --check",
+    "runtime:check": "node cesium-runtime/scripts/lint.mjs && node cesium-runtime/scripts/build.mjs --check && node cesium-runtime/scripts/build-shader.mjs --check && node cesium-runtime/scripts/header.mjs --check && node cesium-runtime/scripts/notices.mjs --check && node scripts/runtimeNotices.mjs --check",
     "runtime:notices": "node cesium-runtime/scripts/notices.mjs && node scripts/runtimeNotices.mjs",
     "runtime:c": "node cesium-runtime/scripts/ctest.mjs",
     "runtime:math": "node cesium-runtime/scripts/math-vectors.mjs",

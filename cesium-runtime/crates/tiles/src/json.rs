@@ -85,7 +85,8 @@ pub(crate) fn reserve<T>(
     let capacity = need.max(v.capacity().saturating_mul(2)).max(4);
     let grow = (capacity - v.capacity()) as u64;
     budget.charge(grow.saturating_mul(size_of::<T>() as u64))?;
-    v.try_reserve_exact(capacity - v.len()).map_err(|_| OUT_OF_MEMORY)
+    v.try_reserve_exact(capacity - v.len())
+        .map_err(|_| OUT_OF_MEMORY)
 }
 
 /// A vector of exactly `count` elements' room, charged first.
@@ -392,7 +393,9 @@ impl<'a> Parser<'a, '_> {
                                 self.at += 2;
                                 let low = self.hex4()?;
                                 if (0xDC00..0xE000).contains(&low) {
-                                    char::from_u32(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00))
+                                    char::from_u32(
+                                        0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00),
+                                    )
                                 } else {
                                     // Not its pair: read that escape on its own.
                                     self.at = back;
@@ -454,7 +457,10 @@ mod tests {
         );
         let b = o.get("b").unwrap().as_object().unwrap();
         assert_eq!(b.get("c"), Some(&Value::String(Cow::Borrowed("d"))));
-        assert_eq!(&r#" {"a": [1, -0.5, 2e3, true, false, null], "b": {"c": "d"}} "#[b.span.clone()], r#"{"c": "d"}"#);
+        assert_eq!(
+            &r#" {"a": [1, -0.5, 2e3, true, false, null], "b": {"c": "d"}} "#[b.span.clone()],
+            r#"{"c": "d"}"#
+        );
     }
 
     #[test]
@@ -487,11 +493,16 @@ mod tests {
         let v = parsed(r#""a\"b\\c\/d\b\f\n\r\t\u00e9\ud83d\ude00""#).unwrap();
         assert_eq!(
             v,
-            Value::String(Cow::Owned("a\"b\\c/d\u{8}\u{c}\n\r\t\u{e9}\u{1F600}".into()))
+            Value::String(Cow::Owned(
+                "a\"b\\c/d\u{8}\u{c}\n\r\t\u{e9}\u{1F600}".into()
+            ))
         );
         // A lone surrogate, high or low, and a high one before a non-low escape.
         let v = parsed(r#""\ud800x\udc00\ud800\u0041""#).unwrap();
-        assert_eq!(v, Value::String(Cow::Owned("\u{FFFD}x\u{FFFD}\u{FFFD}A".into())));
+        assert_eq!(
+            v,
+            Value::String(Cow::Owned("\u{FFFD}x\u{FFFD}\u{FFFD}A".into()))
+        );
         // Characters past ASCII copy whole around an escape.
         let v = parsed("\"é\\n漢字\"").unwrap();
         assert_eq!(v, Value::String(Cow::Owned("é\n漢字".into())));
@@ -500,9 +511,32 @@ mod tests {
     #[test]
     fn refuses_what_json_parse_refuses() {
         for text in [
-            "", " ", "{", "[1,]", "{\"a\":1,}", "[1 2]", "01", "1.", ".5", "1e", "+1", "-", "NaN",
-            "Infinity", "'a'", "\"a", "\"\\x\"", "\"\\u12\"", "\"\\u12g4\"", "\"a\nb\"", "{a:1}",
-            "{\"a\" 1}", "[1] x", "tru", "nul", "\u{FEFF}1",
+            "",
+            " ",
+            "{",
+            "[1,]",
+            "{\"a\":1,}",
+            "[1 2]",
+            "01",
+            "1.",
+            ".5",
+            "1e",
+            "+1",
+            "-",
+            "NaN",
+            "Infinity",
+            "'a'",
+            "\"a",
+            "\"\\x\"",
+            "\"\\u12\"",
+            "\"\\u12g4\"",
+            "\"a\nb\"",
+            "{a:1}",
+            "{\"a\" 1}",
+            "[1] x",
+            "tru",
+            "nul",
+            "\u{FEFF}1",
         ] {
             assert!(parsed(text).is_err(), "{text:?}");
         }

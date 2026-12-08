@@ -27,7 +27,11 @@ use crate::formats::{Attribute, AttributeColumn, AttributeValue, SizeUnit};
 /// `inputs`. Refused, naming it: an output that is no attribute, an output
 /// of another type or unit than its attribute's, and whatever the tree's
 /// evaluator refuses (a column the table lacks, a uniform without a value).
-pub fn evaluate(tree: &Tree, table: &FeatureTable, inputs: Uniforms) -> Result<Vec<AttributeColumn>, StageError> {
+pub fn evaluate(
+    tree: &Tree,
+    table: &FeatureTable,
+    inputs: Uniforms,
+) -> Result<Vec<AttributeColumn>, StageError> {
     let mut wanted: Vec<(Attribute, Option<SizeUnit>, &str)> = Vec::new();
     for (name, id) in tree.outputs() {
         let Some(attribute) = Attribute::from_name(name) else {
@@ -64,7 +68,8 @@ pub fn evaluate(tree: &Tree, table: &FeatureTable, inputs: Uniforms) -> Result<V
     }
     wanted.sort_by_key(|(a, _, _)| a.code());
     let names: Vec<&str> = wanted.iter().map(|(_, _, n)| *n).collect();
-    let columns = cesium_style_tree::evaluate(tree, table, inputs, &names).map_err(|e| StageError(e.0))?;
+    let columns =
+        cesium_style_tree::evaluate(tree, table, inputs, &names).map_err(|e| StageError(e.0))?;
     let mut out = Vec::with_capacity(columns.len());
     for ((attribute, unit, _), column) in wanted.iter().zip(&columns) {
         let mut values = Vec::with_capacity(table.rows);
@@ -79,6 +84,10 @@ pub fn evaluate(tree: &Tree, table: &FeatureTable, inputs: Uniforms) -> Result<V
 // invocation: begin
 /// Element `i`'s value of `attribute` from the evaluator's column: what one
 /// invocation of the interpreter stores before rounding it into the format.
+// Allowed: invocation code stays in the plain subset a shader takes, with no
+// iterator adapter (the scan in stages/mod.rs refuses `.map(`), so the
+// `match` stays.
+#[allow(clippy::manual_map)]
 fn element_value(attribute: Attribute, column: &Column, i: usize) -> AttributeValue {
     let present = column.present(i);
     let lanes = |n: usize| -> Option<[f64; 4]> {
@@ -113,6 +122,10 @@ fn element_value(attribute: Attribute, column: &Column, i: usize) -> AttributeVa
     }
 }
 
+// Allowed: invocation code stays in the plain subset a shader takes, with no
+// iterator adapter (the scan in stages/mod.rs refuses `.map(`), so the
+// `match` stays.
+#[allow(clippy::manual_map)]
 fn first(v: Option<[f64; 4]>) -> Option<f64> {
     match v {
         Some(v) => Some(v[0]),
@@ -138,10 +151,14 @@ mod tests {
         let size = t.op(Op::Mul, &[px, mpp]).unwrap();
         t.output("size", size).unwrap();
         t.output("ramp", h).unwrap();
-        let table = FeatureTable::new(2).with("height", cesium_style_tree::Column::floats(vec![5.0, 20.0]));
+        let table =
+            FeatureTable::new(2).with("height", cesium_style_tree::Column::floats(vec![5.0, 20.0]));
         let out = evaluate(&t, &table, &[("view_metersPerPixel", Value::float(1.5))]).unwrap();
         let attrs: Vec<Attribute> = out.iter().map(|c| c.attribute).collect();
-        assert_eq!(attrs, vec![Attribute::Show, Attribute::Size, Attribute::Ramp]);
+        assert_eq!(
+            attrs,
+            vec![Attribute::Show, Attribute::Size, Attribute::Ramp]
+        );
         assert_eq!(out[0].read(0), AttributeValue::Show(Some(false)));
         assert_eq!(out[0].read(1), AttributeValue::Show(Some(true)));
         assert_eq!(out[1].unit, Some(SizeUnit::Pixels));

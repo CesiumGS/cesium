@@ -249,7 +249,7 @@ fn a_host_opens_a_template_asks_for_a_tile_and_reads_it_back_field_for_field() {
     // column for every key in key order.
     let (ids, id_validity) = view.source_ids(0).unwrap().unwrap();
     assert_eq!(ids.component_type, ComponentType::U64);
-    assert_eq!(ids_of(&ids.bytes), [10, 11, 0]);
+    assert_eq!(ids_of(ids.bytes), [10, 11, 0]);
     assert_eq!(
         first_bits(id_validity.unwrap().bytes, 3),
         [true, true, false]
@@ -280,7 +280,7 @@ fn a_host_opens_a_template_asks_for_a_tile_and_reads_it_back_field_for_field() {
 
     // The roads table: text, integers, and numbers with a float among them.
     let (ids, id_validity) = view.source_ids(1).unwrap().unwrap();
-    assert_eq!(ids_of(&ids.bytes), [1, 2, 3]);
+    assert_eq!(ids_of(ids.bytes), [1, 2, 3]);
     assert!(id_validity.is_none());
     let props = &tables[1].2;
     let names: Vec<&str> = props.iter().map(|p| p.name).collect();
@@ -592,6 +592,6 @@ fn a_key_named_id_or_mvt_id_is_a_column_beside_the_features_ids() {
     assert_eq!(texts(&props[0]), ["parcel-7", ""]);
     assert_eq!(i64s(&props[1]), [99, 99]);
     let (ids, id_validity) = view.source_ids(0).unwrap().unwrap();
-    assert_eq!(ids_of(&ids.bytes), [42, 0]);
+    assert_eq!(ids_of(ids.bytes), [42, 0]);
     assert_eq!(first_bits(id_validity.unwrap().bytes, 2), [true, false]);
 }

@@ -10,9 +10,13 @@
 //! collision's candidates and the viewer's cull compacts the rest.
 
 use super::{StageError, refuse};
-use crate::formats::{Attribute, AttributeColumn, AttributeValue, F16_NONE, SizeUnit, f16_bits, from_unorm8, unorm8};
+use crate::formats::{
+    Attribute, AttributeColumn, AttributeValue, F16_NONE, SizeUnit, f16_bits, from_unorm8, unorm8,
+};
 use crate::inputs::{SetFrame, narrow, widen};
-use crate::records::{Billboard, Decal, Fill, Orientation, Picture, ShapeBuffer, ShapeKind, rgba8, unorm16};
+use crate::records::{
+    Billboard, Decal, Fill, Orientation, Picture, ShapeBuffer, ShapeKind, rgba8, unorm16,
+};
 use crate::terrain::TerrainSample;
 
 /// Where an anchor goes in height.
@@ -261,7 +265,13 @@ fn read_row(columns: &Columns, row: u32) -> Row {
 }
 
 /// The anchor after terrain and the offset, from the item's.
-fn place(anchor: [f32; 3], offset: [f64; 3], height: HeightReference, terrain: TerrainSample, frame: &SetFrame) -> [f32; 3] {
+fn place(
+    anchor: [f32; 3],
+    offset: [f64; 3],
+    height: HeightReference,
+    terrain: TerrainSample,
+    frame: &SetFrame,
+) -> [f32; 3] {
     let mut p = widen(anchor);
     if height == HeightReference::ClampToTerrain && terrain.valid {
         p = frame.offset(p, [0.0, 0.0, terrain.height_delta as f64]);
@@ -351,19 +361,28 @@ mod tests {
             AttributeColumn::write(
                 Attribute::Show,
                 None,
-                &[AttributeValue::Show(Some(true)), AttributeValue::Show(Some(false))],
+                &[
+                    AttributeValue::Show(Some(true)),
+                    AttributeValue::Show(Some(false)),
+                ],
             )
             .unwrap(),
             AttributeColumn::write(
                 Attribute::Color,
                 None,
-                &[AttributeValue::Color(Some([1.0, 0.0, 0.0, 1.0])), AttributeValue::Color(None)],
+                &[
+                    AttributeValue::Color(Some([1.0, 0.0, 0.0, 1.0])),
+                    AttributeValue::Color(None),
+                ],
             )
             .unwrap(),
             AttributeColumn::write(
                 Attribute::Opacity,
                 None,
-                &[AttributeValue::Opacity(Some(0.5)), AttributeValue::Opacity(Some(1.0))],
+                &[
+                    AttributeValue::Opacity(Some(0.5)),
+                    AttributeValue::Opacity(Some(1.0)),
+                ],
             )
             .unwrap(),
             AttributeColumn::write(
@@ -375,7 +394,10 @@ mod tests {
             AttributeColumn::write(
                 Attribute::Offset,
                 None,
-                &[AttributeValue::Offset(Some([0.0, 0.0, 2.0])), AttributeValue::Offset(None)],
+                &[
+                    AttributeValue::Offset(Some([0.0, 0.0, 2.0])),
+                    AttributeValue::Offset(None),
+                ],
             )
             .unwrap(),
         ]
@@ -440,7 +462,10 @@ mod tests {
         assert_eq!((a.size, a.unit), (f16_bits(12.0), SizeUnit::GroundMeters));
         assert_eq!(a.angles, [0.75, 0.5, -0.25]);
         assert_eq!(a.pivot, [32768, 0]);
-        assert_eq!((a.color, a.opacity, a.visible, a.candidate), ([255, 0, 0, 255], 128, true, 2));
+        assert_eq!(
+            (a.color, a.opacity, a.visible, a.candidate),
+            ([255, 0, 0, 255], 128, true, 2)
+        );
         assert_eq!(a.picture, Picture::Image(3));
         // Row 9 reads the last row (1): hidden, no size, no offset, faded out.
         let b = Billboard::from_words(out.record(1)).unwrap();
@@ -508,7 +533,10 @@ mod tests {
             frame: &SetFrame::LOCAL,
         };
         let e = emit(&decal, &inputs).unwrap_err();
-        assert!(e.0.contains("decal style doesn't emit billboard items"), "{e}");
+        assert!(
+            e.0.contains("decal style doesn't emit billboard items"),
+            "{e}"
+        );
         let billboard = Style::Billboard(BillboardStyle {
             mode: Orientation::Screen,
             angles: [0.0; 3],
