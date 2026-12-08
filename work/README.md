@@ -2387,11 +2387,11 @@ No milestone
 
 ### cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
 
-[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 63 of 112 done, 17 ready, 23 blocked, 9 proposed, 1 dropped.
+[CS-1648](./projects/CS-1648-cesium-runtime-the-rust-runtime-in-webassembly.md), Planned, led by owner: 64 of 114 done, 18 ready, 23 blocked, 9 proposed, 1 dropped.
 
 Milestone: The styling runtime builds, ships and loads as job types ([CS-1342](./milestones/CS-1342-the-styling-runtime-builds-ships-and-loads-as.md), Planned)
 
-- [ ] [CS-1957](./items/CS-1957-cesium-runtime-s-crates-pass-rustfmt-and-clippy.md) cesium-runtime's crates pass rustfmt and clippy on the 1.100.0 toolchain. Needs nothing.
+- [x] [CS-1957](./items/CS-1957-cesium-runtime-s-crates-pass-rustfmt-and-clippy.md) cesium-runtime's crates pass rustfmt and clippy on the 1.100.0 toolchain. Done.
 - [x] [CS-1958](./items/CS-1958-third-party-notices-for-code-linked-into-cesium.md) Third-party notices for code linked into cesium-runtime's module: pxfm, Rust's std and compiler-builtins. Done.
 
 Milestone: cesium-runtime prepares vector content: text shaping, label candidates and collision run as its jobs and kernels ([CS-1650](./milestones/CS-1650-cesium-runtime-prepares-vector-content-text.md), Planned)
@@ -2522,5 +2522,7 @@ No milestone
 - [?] [CS-2009](./items/CS-2009-2-0-takes-cesium-runtime-from-its-own.md) 2.0 takes cesium-runtime from its own repository: one pinned release, cesium-runtime/ removed, and the checks that read the folder retargeted. Proposed. Needs CS-2008.
 - [?] [CS-2010](./items/CS-2010-harfrust-s-language-tag-lookup-becomes-optional.md) harfrust's language-tag lookup becomes optional, upstream or as a pinned patch, so the runtime's module drops the 27 KB it never reaches. Proposed. Needs nothing.
 - [?] [CS-2011](./items/CS-2011-vite-s-dev-server-answers-the-styling-runtime-s.md) Vite's dev server answers the styling runtime's scale job URL, which ends in .wasm, with a 500. Proposed. Needs nothing.
+- [ ] [CS-2012](./items/CS-2012-design-frames-time-and-crs-as-cesium-runtime-s.md) Design: frames, time and CRS as cesium-runtime's API for every viewer: which repository owns the JavaScript layer, what CesiumJS 1.x and a host that embeds it call, and how much of @cesium/time and @cesium/crs moves. Needs CS-1924.
+- [ ] [CS-2013](./items/CS-2013-design-cesium-runtime-ships-its-own-language.md) Design: cesium-runtime ships its own language bindings (JavaScript and TypeScript over WebAssembly, C and C++, Rust, C#), so no user of it writes their own. Needs nothing.
 
 <!-- work:lists:end -->

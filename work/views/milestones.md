@@ -670,12 +670,11 @@ CS-1167 The public API is frozen after a final review [Planned], under CS-437 Th
 
 CS-1342 The styling runtime builds, ships and loads as job types [Planned], under CS-1648 cesium-runtime: the Rust runtime in WebAssembly for styling, vector preparation, tile selection and decoding, shared with Cesium Native
   outcome: The styling runtime's Rust workspace builds in CI, its WebAssembly package ships with the engine and loads as job types, and 2.0 pins cesium-runtime's package version.
-  constraints: 7 of 9 done
+  constraints: 8 of 9 done
   unmet: c1 The styling runtime's Rust workspace builds in CI, and its WebAssembly package ships with the engine and loads as job types. (check not passed)
   unmet: c2 The old public format's files are gone from @cesium/core, and 2.0 pins cesium-runtime's package version. (check not passed)
   unmet: c3 The workspace has the private tree's crate, each front end in its own crate over it, and the shader module's crate. (check not passed)
   unmet: c4 cesium-runtime has its private expression tree, a column evaluator over feature tables, and WGSL and 1.x GLSL writers, each with readback tests. (open: CS-1451; check not passed)
-  unmet: not linked to a clause yet (open: CS-1957; check not passed)
   to shape: link CS-1957, CS-1958 to a clause
 
 CS-1639 Every content kind draws on WebGPU and WebGL 2 [Planned], under CS-8 Engine profiles

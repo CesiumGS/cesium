@@ -1880,7 +1880,7 @@ graph LR
     CS_1946["CS-1946 A reader for NAIF's text frame kernels (FK) as a host input to"]:::proposed
     CS_1955["CS-1955 packages/time points to cesium-runtime's frames crate as the o"]:::open
     CS_1956["CS-1956 The frames crate runs test/fixtures/frames/dtdb.json, and a fi"]:::open
-    CS_1957["CS-1957 cesium-runtime's crates pass rustfmt and clippy on the 1.100.0"]:::open
+    CS_1957["CS-1957 cesium-runtime's crates pass rustfmt and clippy on the 1.100.0"]:::done
     CS_1958["CS-1958 Third-party notices for code linked into cesium-runtime's modu"]:::done
     CS_1969["CS-1969 What container carries an application curvilinear function, an"]:::done
     CS_1970["CS-1970 How do applications author curvilinear functions, now that KHR"]:::done
@@ -1901,6 +1901,8 @@ graph LR
     CS_2009["CS-2009 2.0 takes cesium-runtime from its own repository: one pinned r"]:::proposed
     CS_2010["CS-2010 harfrust's language-tag lookup becomes optional, upstream or a"]:::proposed
     CS_2011["CS-2011 Vite's dev server answers the styling runtime's scale job URL,"]:::proposed
+    CS_2012["CS-2012 Design: frames, time and CRS as cesium-runtime's API for every"]:::open
+    CS_2013["CS-2013 Design: cesium-runtime ships its own language bindings (JavaSc"]:::open
   end
   CS_414["CS-414 Renderers plug in behind one seam"]:::done
   CS_560["CS-560 Content from any source loads through one module seam"]:::open
@@ -3643,6 +3645,7 @@ graph LR
   CS_1900 --> CS_2005
   CS_1177 --> CS_2007
   CS_2008 --> CS_2009
+  CS_1924 --> CS_2012
   classDef open fill:#fff,stroke:#333
   classDef done fill:#ddd,color:#666,stroke:#999
   classDef dropped fill:#eee,color:#999,stroke:#ccc,stroke-dasharray:3

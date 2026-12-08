@@ -43,6 +43,10 @@ project: CS-1648
   - small pure-JavaScript parts that answer synchronously before the module loads, where 2.0 needs that today (`Instant.fromUtc`);
   - lazy loading, so the globe-only bundle rule (`test/importBoundary.test.ts`, plan 5a's call 32) still holds.
   Ergonomics comes first, judged by what callers must write.
+- The JavaScript binding is one TypeScript source, shipped as compiled ES-module JavaScript with `.d.ts` types. That one package serves 2.0 and plain-JavaScript callers such as CesiumJS 1.x; there is no separate JavaScript binding. The note covers:
+  - the language level it compiles to, for the oldest browsers a supported viewer needs (2.0 targets ES2023 and Safari 16.4), or two builds;
+  - how the WebAssembly file reaches the page through 1.x's build and its users' bundlers;
+  - a test that imports it from a plain-JavaScript consumer.
 - It keeps the runtime free of side effects and engine types, and keeps large data behind the host-supplied data seam that CS-2012 designs.
 - Every new tool or crate is weighed against the no-MPL rule (build tools that only generate files may be MPL) and CS-1792's review.
 - It lists the owner's decisions with options and a recommendation, and the build items for the main session to file. It also updates `docs/orchestration/cesium-runtime-move.md` to name the note.
