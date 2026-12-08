@@ -2,10 +2,14 @@
 id: CS-1897
 title: "Merge CS-1326: text shaping in cesium-runtime with harfrust and read-fonts"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-190
 decider: owner
+answer: "A: merge, audit later (Recommended)"
+answered_at: 2026-12-08T00:21:29Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -27,4 +31,4 @@ If unanswered by 2026-12-08T12:00:00Z: B. Hold until an audit runs.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner, 2026-12-07: "A: merge, audit later (Recommended)". The cargo deny check (CS-1900 A) runs before any engine path runs a text job. The merge itself waits on CS-1898: the owner chose to measure the module's size before merging.

@@ -2,10 +2,14 @@
 id: CS-1900
 title: "CS-1326: an advisory check for cesium-runtime's crates in CI"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-190
 decider: owner
+answer: "A: cargo deny, pinned (Recommended)"
+answered_at: 2026-12-08T00:21:29Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-08T12:00:00Z: C. Neither.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner, 2026-12-07: "A: cargo deny, pinned (Recommended)".

@@ -2,10 +2,14 @@
 id: CS-1898
 title: "CS-1326: the runtime module grows to about 1 MB with the text jobs"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-190
 decider: owner
+answer: "Measure before merging"
+answered_at: 2026-12-08T00:21:29Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -28,4 +32,4 @@ If unanswered by 2026-12-08T12:00:00Z: A. One module, as now.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner, 2026-12-07, first asked: "why is that so big? would love for there not to be a second module; any way to cut down the size of the text support?" Offered "One module + size work (Recommended)" or "Measure before merging", the owner chose "Measure before merging". So CS-1326 holds until a breakdown of what makes up the ~1 MB is measured and the cuts are known: wasm-opt, unused read-fonts and harfrust features, code the label jobs never reach, and compiling the module once per page shared with every worker. The owner would rather not have a second module.

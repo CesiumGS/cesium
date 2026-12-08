@@ -2,10 +2,14 @@
 id: CS-1901
 title: "Merge CS-57: the pinned naga 30.0.2 as cesium-runtime's shader module, with CI steps"
 kind: decision
-state: planned
+state: done
 created: 2026-12-05
 project: CS-10
 decider: owner
+answer: "A: merge; first load to CS-58 (Recommended)"
+answered_at: 2026-12-08T00:21:29Z
+answered_via: question-tool
+answered_by: owner
 ---
 
 ## Question
@@ -29,4 +33,4 @@ If unanswered by 2026-12-08T12:00:00Z: D. Hold.
 
 ## Answer
 
-Recorded in the front matter once answered.
+The owner, 2026-12-07: "A: merge; first load to CS-58 (Recommended)". CS-57 merges and closes; the shader module's first-load measurement moves to CS-58 and leaves CS-1433.
