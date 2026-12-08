@@ -91,18 +91,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
   }
 
   /**
-   * The message for an error in loading the structural metadata or creating its textures.
-   *
-   *
-   * @type {string}
-   * @readonly
-   * @private
-   */
-  get errorMessage() {
-    return "Failed to load structural metadata";
-  }
-
-  /**
    * Loads the resource.
    * @returns {Promise<GltfStructuralMetadataLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
@@ -130,10 +118,8 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     }
     this._schemaLoader = undefined;
 
-    if (defined(this._structuralMetadata)) {
-      this._structuralMetadata.destroy();
-    }
-
+    // The structural metadata belongs to the component tree, which outlives
+    // this loader
     this._structuralMetadata = undefined;
   }
 }
@@ -202,10 +188,8 @@ function parse(structuralMetadataLoader) {
 function handleError(structuralMetadataLoader, error) {
   structuralMetadataLoader.unload();
   structuralMetadataLoader._state = ResourceLoaderState.FAILED;
-  throw structuralMetadataLoader.getError(
-    structuralMetadataLoader.errorMessage,
-    error,
-  );
+  const errorMessage = "Failed to load structural metadata";
+  throw structuralMetadataLoader.getError(errorMessage, error);
 }
 
 function gatherBufferViewIdsFromProperties(properties, bufferViewIdSet) {

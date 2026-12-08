@@ -14,7 +14,6 @@ import {
   Quaternion,
   RuntimeError,
   combine,
-  defined,
 } from "@cesium/core";
 import {
   ArticulationStageType,
@@ -46,7 +45,6 @@ import generateJsonBuffer from "../../../../Specs/generateJsonBuffer.js";
 import loaderProcess from "../../../../Specs/loaderProcess.js";
 import pollToPromise from "../../../../Specs/pollToPromise.js";
 import loadModelGpuResources from "./Model/loadModelGpuResources.js";
-import waitForLoaderProcess from "../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/GltfLoader",
@@ -109,7 +107,6 @@ describe(
     const duckDraco = "./Data/Models/glTF-2.0/Duck/glTF-Draco/Duck.gltf";
     const boxMixedCompression =
       "./Data/Models/glTF-2.0/BoxMixedCompression/glTF/BoxMixedCompression.gltf";
-    const boomBox = "./Data/Models/glTF-2.0/BoomBox/glTF/BoomBox.gltf";
     const boomBoxSpecularGlossiness =
       "./Data/Models/glTF-2.0/BoomBox/glTF-pbrSpecularGlossiness/BoomBox.gltf";
     const largeFeatureIdTexture =
@@ -250,6 +247,26 @@ describe(
         RuntimeError,
         /^Failed to load glTF\n/,
       );
+    });
+
+    it("unload clears the values of outlined primitives", async function () {
+      const gltfLoader = new GltfLoader(getOptions(boxWithPrimitiveOutline));
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      const primitive = gltfLoader.components.nodes.find(
+        (node) => node.primitives.length > 0,
+      ).primitives[0];
+      const { attributes, indices, outlineCoordinates } = primitive;
+      expect(attributes[0].typedArray).toBeDefined();
+      expect(indices.typedArray).toBeDefined();
+      expect(outlineCoordinates.typedArray).toBeDefined();
+
+      gltfLoader.unload();
+
+      expect(attributes[0].typedArray).toBeUndefined();
+      expect(indices.typedArray).toBeUndefined();
+      expect(outlineCoordinates.typedArray).toBeUndefined();
     });
 
     it("load does not load vertex data", async function () {
@@ -681,11 +698,17 @@ describe(
         );
         expect(metallicRoughness.metallicFactor).toBe(0.0);
         expect(metallicRoughness.roughnessFactor).toBe(1.0);
-        expect(metallicRoughness.baseColorTexture.texture.width).toBe(256);
-        expect(metallicRoughness.baseColorTexture.texture.height).toBe(256);
+        expect(
+          gpuResources.getTexture(metallicRoughness.baseColorTexture).width,
+        ).toBe(256);
+        expect(
+          gpuResources.getTexture(metallicRoughness.baseColorTexture).height,
+        ).toBe(256);
         expect(metallicRoughness.baseColorTexture.texCoord).toBe(0);
 
-        const sampler = metallicRoughness.baseColorTexture.texture.sampler;
+        const sampler = gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        ).sampler;
         expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
         expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
         expect(sampler.magnificationFilter).toBe(
@@ -743,7 +766,9 @@ describe(
         const material = primitive.material;
         const metallicRoughness = material.metallicRoughness;
 
-        const texture = metallicRoughness.baseColorTexture.texture;
+        const texture = gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        );
         const sampler = texture.sampler;
 
         expect(texture.width).toBe(256);
@@ -1318,11 +1343,13 @@ describe(
         expect(tangentAttribute).toBeDefined();
         expect(texcoordAttribute).toBeDefined();
 
-        expect(metallicRoughness.baseColorTexture.texture).toBeDefined();
         expect(
-          metallicRoughness.metallicRoughnessTexture.texture,
+          gpuResources.getTexture(metallicRoughness.baseColorTexture),
         ).toBeDefined();
-        expect(material.normalTexture.texture).toBeDefined();
+        expect(
+          gpuResources.getTexture(metallicRoughness.metallicRoughnessTexture),
+        ).toBeDefined();
+        expect(gpuResources.getTexture(material.normalTexture)).toBeDefined();
         expect(material.doubleSided).toBe(true);
       });
     });
@@ -1390,7 +1417,9 @@ describe(
     it("does not override the wrap mode of feature ID textures", function () {
       return loadGltf(microcosm).then(function (gpuResources) {
         const primitive = gpuResources.components.scene.nodes[0].primitives[0];
-        const { texture } = primitive.featureIds[0].textureReader;
+        const texture = gpuResources.getTexture(
+          primitive.featureIds[0].textureReader,
+        );
 
         // microcosm.gltf declares no sampler at all, so the glTF default of
         // REPEAT applies. Forcing nearest filtering must not clamp the texture.
@@ -1407,7 +1436,9 @@ describe(
         function (gpuResources) {
           const primitive =
             gpuResources.components.scene.nodes[0].primitives[0];
-          const { texture } = primitive.featureIds[0].textureReader;
+          const texture = gpuResources.getTexture(
+            primitive.featureIds[0].textureReader,
+          );
 
           // This glTF asks for CLAMP_TO_EDGE, which must be honored as-is.
           expectNearestSamplerWithWrap(
@@ -1444,10 +1475,14 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_0");
         expect(featureIdTexture.textureReader.channels).toBe("r");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        expect(featureIdTexture.textureReader.texture.width).toBe(256);
-        expect(featureIdTexture.textureReader.texture.height).toBe(256);
+        expect(
+          gpuResources.getTexture(featureIdTexture.textureReader).width,
+        ).toBe(256);
+        expect(
+          gpuResources.getTexture(featureIdTexture.textureReader).height,
+        ).toBe(256);
         expectNearestSamplerWithWrap(
-          featureIdTexture.textureReader.texture,
+          gpuResources.getTexture(featureIdTexture.textureReader),
           TextureWrap.REPEAT,
           TextureWrap.REPEAT,
         );
@@ -1475,8 +1510,12 @@ describe(
           new Cartesian3(194, 194, 194),
         );
         // One row of texels for the GPU-compatible color property
-        expect(propertyTable.texture.width).toBe(256);
-        expect(propertyTable.texture.height).toBe(1);
+        expect(gpuResources.getPropertyTableTexture(propertyTable).width).toBe(
+          256,
+        );
+        expect(gpuResources.getPropertyTableTexture(propertyTable).height).toBe(
+          1,
+        );
 
         const propertyTexture = structuralMetadata.getPropertyTexture(0);
         expect(propertyTexture.id).toEqual(0);
@@ -1484,8 +1523,12 @@ describe(
         const vegetationProperty =
           propertyTexture.getProperty("vegetationDensity");
 
-        expect(vegetationProperty.textureReader.texture.width).toBe(256);
-        expect(vegetationProperty.textureReader.texture.height).toBe(256);
+        expect(
+          gpuResources.getTexture(vegetationProperty.textureReader).width,
+        ).toBe(256);
+        expect(
+          gpuResources.getTexture(vegetationProperty.textureReader).height,
+        ).toBe(256);
       });
     });
 
@@ -1514,10 +1557,14 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_0");
         expect(featureIdTexture.textureReader.channels).toBe("r");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        expect(featureIdTexture.textureReader.texture.width).toBe(256);
-        expect(featureIdTexture.textureReader.texture.height).toBe(256);
+        expect(
+          gpuResources.getTexture(featureIdTexture.textureReader).width,
+        ).toBe(256);
+        expect(
+          gpuResources.getTexture(featureIdTexture.textureReader).height,
+        ).toBe(256);
         expectNearestSamplerWithWrap(
-          featureIdTexture.textureReader.texture,
+          gpuResources.getTexture(featureIdTexture.textureReader),
           TextureWrap.REPEAT,
           TextureWrap.REPEAT,
         );
@@ -1548,8 +1595,12 @@ describe(
         const vegetationProperty =
           propertyTexture.getProperty("vegetationDensity");
 
-        expect(vegetationProperty.textureReader.texture.width).toBe(256);
-        expect(vegetationProperty.textureReader.texture.height).toBe(256);
+        expect(
+          gpuResources.getTexture(vegetationProperty.textureReader).width,
+        ).toBe(256);
+        expect(
+          gpuResources.getTexture(vegetationProperty.textureReader).height,
+        ).toBe(256);
       });
     });
 
@@ -1579,7 +1630,7 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_0");
         expect(featureIdTexture.textureReader.channels).toBe("rgba");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        const texture = featureIdTexture.textureReader.texture;
+        const texture = gpuResources.getTexture(featureIdTexture.textureReader);
         expect(texture.width).toBe(1024);
         expect(texture.height).toBe(1024);
         expectNearestSamplerWithWrap(
@@ -1600,7 +1651,9 @@ describe(
         expect(featureIdTexture.textureReader.channels).toBe("rgb");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
         // All the feature ID textures use the same glTF texture
-        expect(featureIdTexture.textureReader.texture).toBe(texture);
+        expect(gpuResources.getTexture(featureIdTexture.textureReader)).toBe(
+          texture,
+        );
 
         featureIdTexture = primitive.featureIds[2];
         expect(featureIdTexture).toBeInstanceOf(
@@ -1613,7 +1666,9 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_2");
         expect(featureIdTexture.textureReader.channels).toBe("g");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        expect(featureIdTexture.textureReader.texture).toBe(texture);
+        expect(gpuResources.getTexture(featureIdTexture.textureReader)).toBe(
+          texture,
+        );
 
         featureIdTexture = primitive.featureIds[3];
         expect(featureIdTexture).toBeInstanceOf(
@@ -1626,7 +1681,9 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_3");
         expect(featureIdTexture.textureReader.channels).toBe("ba");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        expect(featureIdTexture.textureReader.texture).toBe(texture);
+        expect(gpuResources.getTexture(featureIdTexture.textureReader)).toBe(
+          texture,
+        );
 
         featureIdTexture = primitive.featureIds[4];
         expect(featureIdTexture).toBeInstanceOf(
@@ -1639,7 +1696,9 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_4");
         expect(featureIdTexture.textureReader.channels).toBe("gr");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        expect(featureIdTexture.textureReader.texture).toBe(texture);
+        expect(gpuResources.getTexture(featureIdTexture.textureReader)).toBe(
+          texture,
+        );
 
         featureIdTexture = primitive.featureIds[5];
         expect(featureIdTexture).toBeInstanceOf(
@@ -1652,7 +1711,9 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_5");
         expect(featureIdTexture.textureReader.channels).toBe("agbb");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        expect(featureIdTexture.textureReader.texture).toBe(texture);
+        expect(gpuResources.getTexture(featureIdTexture.textureReader)).toBe(
+          texture,
+        );
 
         featureIdTexture = primitive.featureIds[6];
         expect(featureIdTexture).toBeInstanceOf(
@@ -1665,7 +1726,9 @@ describe(
         expect(featureIdTexture.positionalLabel).toBe("featureId_6");
         expect(featureIdTexture.textureReader.channels).toBe("g");
         expect(featureIdTexture.textureReader.texCoord).toBe(0);
-        expect(featureIdTexture.textureReader.texture).toBe(texture);
+        expect(gpuResources.getTexture(featureIdTexture.textureReader)).toBe(
+          texture,
+        );
       });
     });
 
@@ -2402,11 +2465,17 @@ describe(
         );
         expect(metallicRoughness.metallicFactor).toBe(0.0);
         expect(metallicRoughness.roughnessFactor).toBe(1.0);
-        expect(metallicRoughness.baseColorTexture.texture.width).toBe(256);
-        expect(metallicRoughness.baseColorTexture.texture.height).toBe(256);
+        expect(
+          gpuResources.getTexture(metallicRoughness.baseColorTexture).width,
+        ).toBe(256);
+        expect(
+          gpuResources.getTexture(metallicRoughness.baseColorTexture).height,
+        ).toBe(256);
         expect(metallicRoughness.baseColorTexture.texCoord).toBe(0);
 
-        const sampler = metallicRoughness.baseColorTexture.texture.sampler;
+        const sampler = gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        ).sampler;
         expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
         expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
         expect(sampler.magnificationFilter).toBe(
@@ -3261,13 +3330,20 @@ describe(
 
         expect(components.upAxis).toBe(Axis.Y);
         expect(components.forwardAxis).toBe(Axis.Z);
-        expect(material.occlusionTexture.texture.width).toBe(256);
-        expect(material.normalTexture.texture.width).toBe(256);
-        expect(material.emissiveTexture.texture.width).toBe(256);
-        expect(specularGlossiness.diffuseTexture.texture.width).toBe(256);
-        expect(specularGlossiness.specularGlossinessTexture.texture.width).toBe(
+        expect(gpuResources.getTexture(material.occlusionTexture).width).toBe(
           256,
         );
+        expect(gpuResources.getTexture(material.normalTexture).width).toBe(256);
+        expect(gpuResources.getTexture(material.emissiveTexture).width).toBe(
+          256,
+        );
+        expect(
+          gpuResources.getTexture(specularGlossiness.diffuseTexture).width,
+        ).toBe(256);
+        expect(
+          gpuResources.getTexture(specularGlossiness.specularGlossinessTexture)
+            .width,
+        ).toBe(256);
 
         expect(specularGlossiness.diffuseFactor).toEqual(
           new Cartesian4(1.0, 1.0, 1.0, 1.0),
@@ -3521,7 +3597,7 @@ describe(
       );
     });
 
-    it("releases glTF JSON on the first process call", async function () {
+    it("releases glTF JSON loader when loaded, keeping the JSON until unloaded", async function () {
       const destroyGltfJsonLoader = spyOn(
         GltfJsonLoader.prototype,
         "destroy",
@@ -3534,28 +3610,30 @@ describe(
       );
       gltfLoaders.push(gltfLoader);
       await gltfLoader.load();
-      expect(destroyGltfJsonLoader).not.toHaveBeenCalled();
+      expect(destroyGltfJsonLoader).toHaveBeenCalled();
       expect(gltfLoader.gltfJson).toBeDefined();
 
-      loaderProcess(gltfLoader, scene);
-      expect(destroyGltfJsonLoader).toHaveBeenCalled();
+      gltfLoader.unload();
+      expect(gltfLoader.gltfJson).toBeUndefined();
     });
 
-    it("releases glTF JSON after unload", function () {
+    it("releases glTF JSON after unload", async function () {
       const destroyGltfJsonLoader = spyOn(
         GltfJsonLoader.prototype,
         "destroy",
       ).and.callThrough();
 
-      const options = {
-        releaseGltfJson: false,
-      };
+      const gltfLoader = new GltfLoader(
+        getOptions(triangle, {
+          releaseGltfJson: false,
+        }),
+      );
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+      expect(destroyGltfJsonLoader).not.toHaveBeenCalled();
 
-      return loadGltf(triangle, options).then(function (gpuResources) {
-        expect(destroyGltfJsonLoader).not.toHaveBeenCalled();
-        gpuResources.destroy();
-        expect(destroyGltfJsonLoader).toHaveBeenCalled();
-      });
+      gltfLoader.unload();
+      expect(destroyGltfJsonLoader).toHaveBeenCalled();
     });
 
     it("creates GPU resources asynchronously", function () {
@@ -3658,160 +3736,6 @@ describe(
         expect(destroyIndexBufferLoader.calls.count()).toBe(1);
         expect(destroyTextureLoader.calls.count()).toBe(3);
       });
-    });
-
-    it("process throws if image resource fails to load", async function () {
-      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
-        const error = new Error("404 Not Found");
-        return Promise.reject(error);
-      });
-
-      const destroyTextureLoader = spyOn(
-        GltfTextureLoader.prototype,
-        "destroy",
-      ).and.callThrough();
-
-      const options = {
-        releaseGltfJson: true,
-      };
-
-      const gltfLoader = new GltfLoader(getOptions(boxTextured, options));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-
-      await expectAsync(
-        waitForLoaderProcess(gltfLoader, scene),
-      ).toBeRejectedWithError(
-        RuntimeError,
-        "Failed to load glTF\nFailed to load texture\nFailed to load image: CesiumLogoFlat.png\n404 Not Found",
-      );
-
-      expect(destroyTextureLoader.calls.count()).toBe(1);
-    });
-
-    it("process throws if a structural metadata texture fails to load", async function () {
-      const fetchImage = Resource.prototype.fetchImage;
-      spyOn(Resource.prototype, "fetchImage").and.callFake(function (options) {
-        // Only the property texture uses this image
-        if (this.url.includes("vegetation.png")) {
-          return Promise.reject(new Error("404 Not Found"));
-        }
-        return fetchImage.call(this, options);
-      });
-
-      const gltfLoader = new GltfLoader(getOptions(microcosm));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-
-      await expectAsync(
-        waitForLoaderProcess(gltfLoader, scene),
-      ).toBeRejectedWithError(
-        RuntimeError,
-        "Failed to load glTF\nFailed to load structural metadata\nFailed to load texture\nFailed to load image: vegetation.png\n404 Not Found",
-      );
-    });
-
-    it("process throws one TextureError for textures that fail to load together with incrementallyLoadTextures", async function () {
-      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
-        const error = new Error("404 Not Found");
-        return Promise.reject(error);
-      });
-
-      const gltfLoader = new GltfLoader(
-        getOptions(boomBox, {
-          incrementallyLoadTextures: true,
-        }),
-      );
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-
-      let textureError;
-      await pollToPromise(function () {
-        try {
-          loaderProcess(gltfLoader, scene);
-        } catch (error) {
-          textureError = error;
-        }
-        return defined(textureError);
-      });
-
-      // Extra frames report no more errors
-      for (let i = 0; i < 3; i++) {
-        loaderProcess(gltfLoader, scene);
-      }
-
-      // The metallic roughness and occlusion textures are the same texture,
-      // so four textures fail
-      expect(textureError.name).toBe("TextureError");
-      expect(textureError.message).toContain("Failed to load 4 glTF textures");
-      const failedImages = [
-        ...textureError.message.matchAll(/Failed to load image: (.*)/g),
-      ].map((match) => match[1]);
-      expect(failedImages.sort()).toEqual([
-        "BoomBox_baseColor.png",
-        "BoomBox_emissive.png",
-        "BoomBox_normal.png",
-        "BoomBox_occlusionRoughnessMetallic.png",
-      ]);
-      expect(gltfLoader.components).toBeDefined();
-      expect(gltfLoader.texturesLoaded).toBe(false);
-    });
-
-    it("loads the other textures when one fails to load with incrementallyLoadTextures", async function () {
-      const image = new Image();
-      image.src =
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
-      await image.decode();
-
-      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
-        if (this.url.includes("BoomBox_baseColor.png")) {
-          return Promise.reject(new Error("404 Not Found"));
-        }
-        return Promise.resolve(image);
-      });
-
-      const gltfLoader = new GltfLoader(
-        getOptions(boomBox, {
-          incrementallyLoadTextures: true,
-        }),
-      );
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-
-      const textureErrors = [];
-      function processLoader() {
-        try {
-          loaderProcess(gltfLoader, scene);
-        } catch (error) {
-          textureErrors.push(error);
-        }
-      }
-
-      processLoader();
-      const material = gltfLoader.components.nodes[0].primitives[0].material;
-      const { baseColorTexture, metallicRoughnessTexture } =
-        material.metallicRoughness;
-      const otherTextures = [
-        metallicRoughnessTexture,
-        material.normalTexture,
-        material.occlusionTexture,
-        material.emissiveTexture,
-      ];
-
-      await pollToPromise(function () {
-        processLoader();
-        return (
-          textureErrors.length > 0 &&
-          otherTextures.every((textureReader) => defined(textureReader.texture))
-        );
-      });
-
-      expect(baseColorTexture.texture).toBeUndefined();
-      expect(textureErrors.length).toBe(1);
-      expect(textureErrors[0].name).toBe("TextureError");
-      expect(textureErrors[0].message).toBe(
-        "Failed to load glTF texture\nFailed to load texture\nFailed to load image: BoomBox_baseColor.png\n404 Not Found",
-      );
     });
 
     function resolveGltfJsonAfterDestroy(rejectPromise) {
@@ -4646,11 +4570,15 @@ describe(
       const { material } = gpuResources.components.nodes[1].primitives[0];
 
       expect(material.specular.specularFactor).toEqual(0.7);
-      expect(material.specular.specularTexture.texture.width).toBe(256);
+      expect(
+        gpuResources.getTexture(material.specular.specularTexture).width,
+      ).toBe(256);
       expect(material.specular.specularColorFactor).toEqual(
         Cartesian3.fromElements(50, 0, 0),
       );
-      expect(material.specular.specularTexture.texture.width).toBe(256);
+      expect(
+        gpuResources.getTexture(material.specular.specularTexture).width,
+      ).toBe(256);
     });
 
     it("loads model with KHR_materials_anisotropy extension", async function () {
@@ -4662,7 +4590,7 @@ describe(
 
       expect(anisotropyStrength).toBe(0.5);
       expect(anisotropyRotation).toBe(0.349065850398866);
-      expect(anisotropyTexture.texture.width).toBe(256);
+      expect(gpuResources.getTexture(anisotropyTexture).width).toBe(256);
     });
 
     it("loads model with KHR_materials_clearcoat extension", async function () {
@@ -4678,10 +4606,12 @@ describe(
       } = material.clearcoat;
 
       expect(clearcoatFactor).toBe(0.5);
-      expect(clearcoatTexture.texture.width).toBe(256);
+      expect(gpuResources.getTexture(clearcoatTexture).width).toBe(256);
       expect(clearcoatRoughnessFactor).toBe(0.2);
-      expect(clearcoatRoughnessTexture.texture.width).toBe(256);
-      expect(clearcoatNormalTexture.texture.width).toBe(256);
+      expect(gpuResources.getTexture(clearcoatRoughnessTexture).width).toBe(
+        256,
+      );
+      expect(gpuResources.getTexture(clearcoatNormalTexture).width).toBe(256);
     });
 
     it("loads model with BENTLEY_materials_planar_fill extension", async function () {
@@ -4766,7 +4696,7 @@ describe(
       const { baseColorTexture } = material.metallicRoughness;
 
       expect(baseColorTexture).toBeDefined();
-      expect(baseColorTexture.texture.width).toBe(512);
+      expect(gpuResources.getTexture(baseColorTexture).width).toBe(512);
       expect(baseColorTexture.constantLod).toBeDefined();
       expect(baseColorTexture.constantLod.repetitions).toBe(3.0);
       expect(baseColorTexture.constantLod.offset).toEqual(
@@ -4796,7 +4726,7 @@ describe(
 
       // Normal texture also has the extension and uses base color's properties
       expect(normalTexture).toBeDefined();
-      expect(normalTexture.texture.width).toBe(256);
+      expect(gpuResources.getTexture(normalTexture).width).toBe(256);
       expect(normalTexture.constantLod).toBeDefined();
       expect(normalTexture.constantLod.repetitions).toBe(3.0);
       expect(normalTexture.constantLod.offset).toEqual(

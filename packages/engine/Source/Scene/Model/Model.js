@@ -3447,7 +3447,6 @@ Model.fromGltfAsync = async function (options) {
 
   const loaderOptions = {
     releaseGltfJson: options.releaseGltfJson,
-    asynchronous: options.asynchronous,
     incrementallyLoadTextures: options.incrementallyLoadTextures,
     upAxis: options.upAxis,
     forwardAxis: options.forwardAxis,
@@ -3521,7 +3520,6 @@ Model.fromB3dm = async function (options) {
     arrayBuffer: options.arrayBuffer,
     byteOffset: options.byteOffset,
     releaseGltfJson: options.releaseGltfJson,
-    asynchronous: options.asynchronous,
     incrementallyLoadTextures: options.incrementallyLoadTextures,
     upAxis: options.upAxis,
     forwardAxis: options.forwardAxis,
@@ -3583,7 +3581,6 @@ Model.fromI3dm = async function (options) {
     arrayBuffer: options.arrayBuffer,
     byteOffset: options.byteOffset,
     releaseGltfJson: options.releaseGltfJson,
-    asynchronous: options.asynchronous,
     incrementallyLoadTextures: options.incrementallyLoadTextures,
     upAxis: options.upAxis,
     forwardAxis: options.forwardAxis,
@@ -3692,8 +3689,15 @@ Model.prototype.applyStyle = function (style) {
   }
 };
 
+/**
+ * Constructs the GPU resources of a model from its loader once the loader's
+ * <code>load()</code> resolves, and then unloads the loader, whose component
+ * tree and data loaders the GPU resources reference.
+ *
+ * @private
+ */
 function makeGpuResources(loader, options) {
-  return new ModelGpuResources({
+  const gpuResources = new ModelGpuResources({
     modelSource: loader,
     asynchronous: options.asynchronous,
     enablePick: options.enablePick,
@@ -3701,6 +3705,8 @@ function makeGpuResources(loader, options) {
     enableDebugWireframe: options.enableDebugWireframe,
     classificationType: options.classificationType,
   });
+  loader.unload();
+  return gpuResources;
 }
 
 function makeModelOptions(gpuResources, modelType, options) {

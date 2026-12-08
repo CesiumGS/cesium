@@ -4,6 +4,7 @@ import {
   Math as CesiumMath,
   Matrix4,
   RuntimeError,
+  defined,
 } from "@cesium/core";
 import {
   I3dmLoader,
@@ -14,7 +15,6 @@ import {
 } from "../../../index.js";
 import Cesium3DTilesTester from "../../../../../Specs/Cesium3DTilesTester.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/Model/I3dmLoader",
@@ -86,7 +86,6 @@ describe(
       });
       i3dmLoaders.push(loader);
       await loader.load();
-      await waitForLoaderProcess(loader, scene);
       return loader;
     }
 
@@ -102,7 +101,6 @@ describe(
       await expectAsync(
         (async () => {
           await loader.load();
-          await waitForLoaderProcess(loader, scene);
         })(),
       ).toBeRejectedWithError(RuntimeError);
     }
@@ -218,6 +216,19 @@ describe(
           25,
         );
       });
+    });
+
+    it("unload clears the values of the instance attributes", async function () {
+      const loader = await loadI3dm(instancedOrientationUrl);
+      const instances = loader.components.nodes.find((node) =>
+        defined(node.instances),
+      ).instances;
+      const attribute = instances.attributes[0];
+      expect(attribute.typedArray).toBeDefined();
+
+      loader.unload();
+
+      expect(attribute.typedArray).toBeUndefined();
     });
 
     it("loads InstancedOct32POrientationUrl", function () {

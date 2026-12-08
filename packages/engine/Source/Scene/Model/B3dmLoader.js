@@ -20,11 +20,11 @@ import ResourceLoader from "../ResourceLoader.js";
 import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 
 const B3dmLoaderState = {
-  UNLOADED: 0,
+  NOT_LOADED: 0,
   LOADING: 1,
-  PROCESSING: 2,
-  READY: 3,
-  FAILED: 4,
+  READY: 2,
+  FAILED: 3,
+  UNLOADED: 4,
 };
 
 const FeatureIdAttribute = ModelComponents.FeatureIdAttribute;
@@ -45,7 +45,6 @@ class B3dmLoader extends ResourceLoader {
    * @param {number} [options.byteOffset] The byte offset to the beginning of the b3dm contents in the array buffer.
    * @param {Resource} [options.baseResource] The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {boolean} [options.releaseGltfJson=false] When true, the glTF JSON is released once the glTF is loaded. This is especially useful for cases like 3D Tiles, where each .gltf model is unique and caching the glTF JSON is not effective.
-   * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.X] The forward-axis of the glTF model.
@@ -62,7 +61,6 @@ class B3dmLoader extends ResourceLoader {
     const arrayBuffer = options.arrayBuffer;
     const byteOffset = options.byteOffset ?? 0;
     const releaseGltfJson = options.releaseGltfJson ?? false;
-    const asynchronous = options.asynchronous ?? true;
     const incrementallyLoadTextures = options.incrementallyLoadTextures ?? true;
     const upAxis = options.upAxis ?? Axis.Y;
     const forwardAxis = options.forwardAxis ?? Axis.X;
@@ -81,7 +79,6 @@ class B3dmLoader extends ResourceLoader {
     this._arrayBuffer = arrayBuffer;
     this._byteOffset = byteOffset;
     this._releaseGltfJson = releaseGltfJson;
-    this._asynchronous = asynchronous;
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
@@ -105,15 +102,14 @@ class B3dmLoader extends ResourceLoader {
   }
 
   /**
-   * true if textures are loaded, useful when incrementallyLoadTextures is true
-   *
+   * Returns true if textures are loaded separately from the other glTF resources.
    *
    * @type {boolean}
    * @readonly
    * @private
    */
-  get texturesLoaded() {
-    return this._gltfLoader?.texturesLoaded;
+  get incrementallyLoadTextures() {
+    return this._incrementallyLoadTextures;
   }
 
   /**
@@ -222,7 +218,7 @@ class B3dmLoader extends ResourceLoader {
         // Now that we have the parsed components, we can release the array buffer
         that._arrayBuffer = undefined;
 
-        that._state = B3dmLoaderState.PROCESSING;
+        that._state = B3dmLoaderState.READY;
         return that;
       })
       .catch(function (error) {
@@ -236,26 +232,12 @@ class B3dmLoader extends ResourceLoader {
     return this._promise;
   }
 
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (this._state === B3dmLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state !== B3dmLoaderState.PROCESSING) {
-      return false;
-    }
-
-    const ready = this._gltfLoader.process(frameState);
-    if (!ready) {
-      return false;
-    }
-
-    this._state = B3dmLoaderState.READY;
-    return true;
+  /**
+   * Returns whether the resource has been unloaded.
+   * @private
+   */
+  isUnloaded() {
+    return this._state === B3dmLoaderState.UNLOADED;
   }
 
   unload() {
@@ -265,6 +247,7 @@ class B3dmLoader extends ResourceLoader {
 
     this._components = undefined;
     this._arrayBuffer = undefined;
+    this._state = B3dmLoaderState.UNLOADED;
   }
 }
 

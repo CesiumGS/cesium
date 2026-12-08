@@ -58,7 +58,6 @@ function PropertyTable(options) {
   this._jsonMetadataTable = options.jsonMetadataTable;
   this._batchTableHierarchy = options.batchTableHierarchy;
   this._gpuCompatibleProperties = options.gpuCompatibleProperties ?? [];
-  this._texture = undefined; // Property table buffer data packed into a GPU texture
 }
 
 Object.defineProperties(PropertyTable.prototype, {
@@ -199,22 +198,6 @@ Object.defineProperties(PropertyTable.prototype, {
   gpuCompatibleProperties: {
     get: function () {
       return this._gpuCompatibleProperties;
-    },
-  },
-
-  /**
-   * The texture containing the property table data, if any.
-   *
-   * @memberof PropertyTable.prototype
-   * @type {Texture | undefined}
-   * @private
-   */
-  texture: {
-    get: function () {
-      return this._texture;
-    },
-    set: function (value) {
-      this._texture = value;
     },
   },
 });
@@ -592,7 +575,6 @@ PropertyTable.prototype.getExactClassName = function (featureId) {
  * @private
  */
 PropertyTable.prototype.destroy = function () {
-  this._texture = this._texture && this._texture.destroy();
   return destroyObject(this);
 };
 
