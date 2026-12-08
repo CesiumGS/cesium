@@ -23,9 +23,7 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
    * @param {string} [options.extensionLegacy] The legacy <code>EXT_feature_metadata</code> extension for backwards compatibility.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
-   * @param {FrameState} options.frameState The frame state.
    * @param {string} [options.cacheKey] The cache key of the resource.
-   * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    */
   constructor(options) {
     super();
@@ -37,16 +35,13 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
       extensionLegacy,
       gltfResource,
       baseResource,
-      frameState,
       cacheKey,
-      asynchronous = true,
     } = options;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.object("options.gltf", gltf);
     Check.typeOf.object("options.gltfResource", gltfResource);
     Check.typeOf.object("options.baseResource", baseResource);
-    Check.typeOf.object("options.frameState", frameState);
 
     if (!defined(options.extension) && !defined(options.extensionLegacy)) {
       throw new DeveloperError(
@@ -60,13 +55,11 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     this._gltf = gltf;
     this._extension = extension;
     this._extensionLegacy = extensionLegacy;
-    this._frameState = frameState;
     this._cacheKey = cacheKey;
-    this._asynchronous = asynchronous;
     this._bufferViewLoaders = [];
     this._bufferViewIds = [];
-    this._textureLoaders = [];
-    this._textureIds = [];
+    this._textureReaders = {};
+    this._imageLoaders = [];
     this._schemaLoader = undefined;
     this._structuralMetadata = undefined;
     this._state = ResourceLoaderState.UNLOADED;
@@ -113,89 +106,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
   }
 
   /**
-   * Processes the resource until it becomes ready.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @private
-   */
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (this._state === ResourceLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state !== ResourceLoaderState.LOADED) {
-      return false;
-    }
-
-    const textureLoaders = this._textureLoaders;
-    const textureLoadersLength = textureLoaders.length;
-    let ready = true;
-    for (let i = 0; i < textureLoadersLength; ++i) {
-      const textureLoader = textureLoaders[i];
-      let textureReady;
-      try {
-        textureReady = textureLoader.process(frameState);
-      } catch (error) {
-        handleError(this, error);
-      }
-      ready = ready && textureReady;
-    }
-
-    if (!ready) {
-      return false;
-    }
-
-    const schema = this._schemaLoader.schema;
-    const bufferViews = {};
-    for (let i = 0; i < this._bufferViewIds.length; ++i) {
-      const bufferViewId = this._bufferViewIds[i];
-      const bufferViewLoader = this._bufferViewLoaders[i];
-      if (!bufferViewLoader.isDestroyed()) {
-        // Copy the typed array and let the underlying ArrayBuffer be freed
-        const bufferViewTypedArray = new Uint8Array(
-          bufferViewLoader.typedArray,
-        );
-        bufferViews[bufferViewId] = bufferViewTypedArray;
-      }
-    }
-
-    const textures = {};
-    for (let i = 0; i < this._textureIds.length; ++i) {
-      const textureId = this._textureIds[i];
-      const textureLoader = textureLoaders[i];
-      if (!textureLoader.isDestroyed()) {
-        textures[textureId] = textureLoader.texture;
-      }
-    }
-    if (defined(this._extension)) {
-      this._structuralMetadata = parseStructuralMetadata({
-        extension: this._extension,
-        schema: schema,
-        bufferViews: bufferViews,
-        textures: textures,
-        context: frameState.context,
-      });
-    } else {
-      this._structuralMetadata = parseFeatureMetadataLegacy({
-        extension: this._extensionLegacy,
-        schema: schema,
-        bufferViews: bufferViews,
-        textures: textures,
-      });
-    }
-
-    // Buffer views can be unloaded after the data has been copied
-    unloadBufferViews(this);
-
-    this._state = ResourceLoaderState.READY;
-    return true;
-  }
-
-  /**
    * Unloads the resource.
    * @private
    */
@@ -230,7 +140,12 @@ async function loadResources(loader) {
 
     loader._gltf = undefined; // No longer need to hold onto the glTF
 
-    loader._state = ResourceLoaderState.LOADED;
+    parse(loader);
+
+    // Buffer views can be unloaded after the data has been copied
+    unloadBufferViews(loader);
+
+    loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
     if (loader.isDestroyed()) {
@@ -238,6 +153,37 @@ async function loadResources(loader) {
     }
 
     handleError(loader, error);
+  }
+}
+
+function parse(structuralMetadataLoader) {
+  const schema = structuralMetadataLoader._schemaLoader.schema;
+  const bufferViews = {};
+  for (let i = 0; i < structuralMetadataLoader._bufferViewIds.length; ++i) {
+    const bufferViewId = structuralMetadataLoader._bufferViewIds[i];
+    const bufferViewLoader = structuralMetadataLoader._bufferViewLoaders[i];
+    if (!bufferViewLoader.isDestroyed()) {
+      // Copy the typed array and let the underlying ArrayBuffer be freed
+      const bufferViewTypedArray = new Uint8Array(bufferViewLoader.typedArray);
+      bufferViews[bufferViewId] = bufferViewTypedArray;
+    }
+  }
+
+  const textureReaders = structuralMetadataLoader._textureReaders;
+  if (defined(structuralMetadataLoader._extension)) {
+    structuralMetadataLoader._structuralMetadata = parseStructuralMetadata({
+      extension: structuralMetadataLoader._extension,
+      schema: schema,
+      bufferViews: bufferViews,
+      textureReaders: textureReaders,
+    });
+  } else {
+    structuralMetadataLoader._structuralMetadata = parseFeatureMetadataLegacy({
+      extension: structuralMetadataLoader._extensionLegacy,
+      schema: schema,
+      bufferViews: bufferViews,
+      textureReaders: textureReaders,
+    });
   }
 }
 
@@ -426,10 +372,7 @@ function loadTextures(structuralMetadataLoader) {
   const gltf = structuralMetadataLoader._gltf;
   const gltfResource = structuralMetadataLoader._gltfResource;
   const baseResource = structuralMetadataLoader._baseResource;
-  const frameState = structuralMetadataLoader._frameState;
-  const asynchronous = structuralMetadataLoader._asynchronous;
 
-  // Load the textures
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
       const textureInfo = textureIds[textureId];
@@ -443,22 +386,14 @@ function loadTextures(structuralMetadataLoader) {
         gltfResource: gltfResource,
         baseResource: baseResource,
       });
+      structuralMetadataLoader._imageLoaders.push(imageLoader);
+
       const textureReader = GltfLoaderUtil.createModelTextureReader({
         gltf: gltf,
         textureInfo: textureInfo,
       });
-      const textureLoader = ResourceCache.getTextureLoader({
-        imageLoader: imageLoader,
-        textureReader: textureReader,
-        frameState: frameState,
-        asynchronous: asynchronous,
-      });
-
-      // The texture loader holds its own reference to the image loader
-      ResourceCache.unload(imageLoader);
-
-      structuralMetadataLoader._textureLoaders.push(textureLoader);
-      structuralMetadataLoader._textureIds.push(textureId);
+      textureReader.imageLoader = imageLoader;
+      structuralMetadataLoader._textureReaders[textureId] = textureReader;
     }
   }
 }
@@ -500,13 +435,12 @@ function unloadBufferViews(structuralMetadataLoader) {
 }
 
 function unloadTextures(structuralMetadataLoader) {
-  const textureLoaders = structuralMetadataLoader._textureLoaders;
-  const textureLoadersLength = textureLoaders.length;
-  for (let i = 0; i < textureLoadersLength; ++i) {
-    ResourceCache.unload(textureLoaders[i]);
+  const imageLoaders = structuralMetadataLoader._imageLoaders;
+  for (let i = 0; i < imageLoaders.length; ++i) {
+    ResourceCache.unload(imageLoaders[i]);
   }
-  structuralMetadataLoader._textureLoaders.length = 0;
-  structuralMetadataLoader._textureIds.length = 0;
+  structuralMetadataLoader._imageLoaders.length = 0;
+  structuralMetadataLoader._textureReaders = {};
 }
 
 export default GltfStructuralMetadataLoader;

@@ -1,156 +1,151 @@
-import { Matrix3, PixelDatatype, PixelFormat } from "@cesium/core";
+import { Matrix3 } from "@cesium/core";
 import {
+  ModelComponents,
   PropertyTextureProperty,
   MetadataClassProperty,
-  Texture,
+  TextureMagnificationFilter,
+  TextureMinificationFilter,
+  TextureWrap,
 } from "../../index.js";
-import createContext from "../../../../Specs/createContext.js";
 
-describe(
-  "Scene/PropertyTextureProperty",
-  function () {
-    let classProperty;
-    let context;
-    let texture;
-    let extras;
-    let extensions;
-    let propertyTextureProperty;
+describe("Scene/PropertyTextureProperty", function () {
+  let classProperty;
+  let textureReader;
+  let extras;
+  let extensions;
+  let propertyTextureProperty;
 
-    beforeAll(function () {
-      classProperty = MetadataClassProperty.fromJson({
-        id: "color",
-        property: {
-          array: true,
-          type: "SCALAR",
-          componentType: "UINT8",
-          count: 3,
-        },
-      });
+  beforeAll(function () {
+    classProperty = MetadataClassProperty.fromJson({
+      id: "color",
+      property: {
+        array: true,
+        type: "SCALAR",
+        componentType: "UINT8",
+        count: 3,
+      },
+    });
 
-      context = createContext();
+    textureReader = new ModelComponents.TextureReader();
+    textureReader.imageLoader = {};
+    textureReader.wrapS = TextureWrap.CLAMP_TO_EDGE;
+    textureReader.wrapT = TextureWrap.MIRRORED_REPEAT;
+    textureReader.minFilter = TextureMinificationFilter.NEAREST;
+    textureReader.magFilter = TextureMagnificationFilter.NEAREST;
 
-      texture = new Texture({
-        context: context,
-        pixelFormat: PixelFormat.RGBA,
-        pixelDatatype: PixelDatatype.UNSIGNED_BYTE,
-        source: {
-          arrayBufferView: new Uint8Array([1, 2, 3, 4]),
-          width: 1,
-          height: 1,
-        },
-      });
+    extras = {
+      description: "Extra",
+    };
 
-      extras = {
-        description: "Extra",
-      };
+    extensions = {
+      KHR_texture_transform: {
+        offset: [0.5, 0.5],
+        scale: [0.1, 0.2],
+        texCoord: 1,
+      },
+    };
 
-      extensions = {
-        KHR_texture_transform: {
-          offset: [0.5, 0.5],
-          scale: [0.1, 0.2],
-          texCoord: 1,
-        },
-      };
+    const property = {
+      channels: [0, 1, 2],
+      index: 0,
+      texCoord: 0,
+      extensions: extensions,
+      extras: extras,
+    };
 
-      const property = {
-        channels: [0, 1, 2],
+    propertyTextureProperty = new PropertyTextureProperty({
+      property: property,
+      classProperty: classProperty,
+      textureReaders: {
+        0: textureReader,
+      },
+    });
+  });
+
+  function makeProperty(options) {
+    const classProperty = MetadataClassProperty.fromJson({
+      id: "propertyId",
+      property: options.property,
+    });
+    return new PropertyTextureProperty({
+      property: {
+        channels: options.channels,
         index: 0,
         texCoord: 0,
-        extensions: extensions,
-        extras: extras,
-      };
-
-      propertyTextureProperty = new PropertyTextureProperty({
-        property: property,
-        classProperty: classProperty,
-        textures: {
-          0: texture,
-        },
-      });
+      },
+      classProperty: classProperty,
+      textureReaders: {
+        0: textureReader,
+      },
     });
+  }
 
-    afterAll(function () {
-      texture.destroy();
-      context.destroyForSpecs();
-    });
+  it("creates property texture property", function () {
+    expect(propertyTextureProperty.extras).toBe(extras);
+    expect(propertyTextureProperty.extensions).toBe(extensions);
+    expect(propertyTextureProperty.classProperty).toBe(classProperty);
 
-    function makeProperty(options) {
-      const classProperty = MetadataClassProperty.fromJson({
-        id: "propertyId",
-        property: options.property,
-      });
-      return new PropertyTextureProperty({
-        property: {
-          channels: options.channels,
-          index: 0,
-          texCoord: 0,
-        },
-        classProperty: classProperty,
-        textures: {
-          0: texture,
-        },
-      });
-    }
-
-    it("creates property texture property", function () {
-      expect(propertyTextureProperty.extras).toBe(extras);
-      expect(propertyTextureProperty.extensions).toBe(extensions);
-      expect(propertyTextureProperty.classProperty).toBe(classProperty);
-
-      // prettier-ignore
-      const expectedTransform = new Matrix3(
+    // prettier-ignore
+    const expectedTransform = new Matrix3(
       0.1, 0.0, 0.5,
       0.0, 0.2, 0.5,
       0.0, 0.0, 1.0
     );
 
-      const modelTextureReader = propertyTextureProperty.textureReader;
-      expect(modelTextureReader.texture).toBe(texture);
-      expect(modelTextureReader.texCoord).toBe(1);
-      expect(modelTextureReader.transform).toEqual(expectedTransform);
-      expect(modelTextureReader.channels).toBe("rgb");
-    });
+    const modelTextureReader = propertyTextureProperty.textureReader;
+    expect(modelTextureReader).not.toBe(textureReader);
+    expect(modelTextureReader.imageLoader).toBe(textureReader.imageLoader);
+    expect(modelTextureReader.wrapS).toBe(TextureWrap.CLAMP_TO_EDGE);
+    expect(modelTextureReader.wrapT).toBe(TextureWrap.MIRRORED_REPEAT);
+    expect(modelTextureReader.minFilter).toBe(
+      TextureMinificationFilter.NEAREST,
+    );
+    expect(modelTextureReader.magFilter).toBe(
+      TextureMagnificationFilter.NEAREST,
+    );
+    expect(modelTextureReader.texCoord).toBe(1);
+    expect(modelTextureReader.transform).toEqual(expectedTransform);
+    expect(modelTextureReader.channels).toBe("rgb");
+  });
 
-    it("creates property texture property with default channels", function () {
-      const property = makeProperty({
-        property: {
-          type: "SCALAR",
-          componentType: "UINT8",
-          normalized: true,
-        },
+  it("creates property texture property with default channels", function () {
+    const property = makeProperty({
+      property: {
+        type: "SCALAR",
+        componentType: "UINT8",
+        normalized: true,
+      },
+    });
+    expect(property.textureReader.channels).toBe("r");
+  });
+
+  it("constructor throws without property", function () {
+    expect(function () {
+      return new PropertyTextureProperty({
+        property: undefined,
+        classProperty: classProperty,
+        textureReaders: {},
       });
-      expect(property.textureReader.channels).toBe("r");
-    });
+    }).toThrowDeveloperError();
+  });
 
-    it("constructor throws without property", function () {
-      expect(function () {
-        return new PropertyTextureProperty({
-          property: undefined,
-          classProperty: classProperty,
-          textures: {},
-        });
-      }).toThrowDeveloperError();
-    });
+  it("constructor throws without classProperty", function () {
+    expect(function () {
+      return new PropertyTextureProperty({
+        property: {},
+        classProperty: undefined,
+        textureReaders: {},
+      });
+    }).toThrowDeveloperError();
+  });
 
-    it("constructor throws without classProperty", function () {
-      expect(function () {
-        return new PropertyTextureProperty({
-          property: {},
-          classProperty: undefined,
-          textures: {},
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("constructor throws without textures", function () {
-      expect(function () {
-        return new PropertyTextureProperty({
-          property: {},
-          classProperty: classProperty,
-          textures: undefined,
-        });
-      }).toThrowDeveloperError();
-    });
-  },
-  "WebGL",
-);
+  it("constructor throws without textureReaders", function () {
+    expect(function () {
+      return new PropertyTextureProperty({
+        property: {},
+        classProperty: classProperty,
+        textureReaders: undefined,
+      });
+    }).toThrowDeveloperError();
+  });
+});
