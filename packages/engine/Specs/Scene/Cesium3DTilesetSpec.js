@@ -354,7 +354,7 @@ describe(
       const tileset = new Cesium3DTileset();
       const area = tileset.areaSelections.add(
         Cesium3DTilesetAreaSelection.fromGeometricError({
-          area: Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+          area: { rectangle: Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0) },
           geometricError: 2.0,
         }),
       );

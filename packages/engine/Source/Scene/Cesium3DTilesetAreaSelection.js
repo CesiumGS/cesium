@@ -51,32 +51,25 @@ function createCullingVolumeFromOrientedBoundingBox(obb) {
 /**
  * Creates the planes that bound an area.
  *
- * @param {Rectangle|OrientedBoundingBox|BoundingSphere} area The area.
- * @param {number} minimumHeight The minimum height, in meters, when area is a Rectangle.
- * @param {number} maximumHeight The maximum height, in meters, when area is a Rectangle.
+ * @param {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The area. A region has both heights set.
  * @returns {CullingVolume} The culling volume.
  * @private
  */
-function createCullingVolume(area, minimumHeight, maximumHeight) {
+function createCullingVolume(area) {
   if (area instanceof BoundingSphere) {
     return CullingVolume.fromBoundingSphere(area);
   }
   if (area instanceof OrientedBoundingBox) {
     return createCullingVolumeFromOrientedBoundingBox(area);
   }
-  if (area instanceof Rectangle) {
-    const obb = OrientedBoundingBox.fromRectangle(
-      area,
-      minimumHeight,
-      maximumHeight,
-      Ellipsoid.default,
-    );
-    return createCullingVolumeFromOrientedBoundingBox(obb);
-  }
 
-  throw new DeveloperError(
-    "area must be a Rectangle, OrientedBoundingBox, or BoundingSphere.",
+  const obb = OrientedBoundingBox.fromRectangle(
+    area.rectangle,
+    area.minimumHeight,
+    area.maximumHeight,
+    Ellipsoid.default,
   );
+  return createCullingVolumeFromOrientedBoundingBox(obb);
 }
 
 /**
@@ -100,10 +93,18 @@ function geometricErrorMeasure(tile) {
  */
 
 /**
+ * A region: a rectangle on the ellipsoid, between a minimum and a maximum
+ * height. The default heights cover most content on Earth.
+ *
+ * @typedef {object} Cesium3DTilesetAreaSelectionRegion
+ * @property {Rectangle} rectangle The rectangle, in radians.
+ * @property {number} [minimumHeight=-1000.0] The minimum height, in meters, above the ellipsoid.
+ * @property {number} [maximumHeight=10000.0] The maximum height, in meters, above the ellipsoid.
+ */
+
+/**
  * @typedef {object} Cesium3DTilesetAreaSelectionOptions
- * @property {Rectangle|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
- * @property {number} [minimumHeight=-1000.0] The minimum height, in meters, when area is a Rectangle.
- * @property {number} [maximumHeight=10000.0] The maximum height, in meters, when area is a Rectangle.
+ * @property {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
  * @property {Cesium3DTilesetAreaSelectionMeasureCallback} measure The function that returns how coarse a tile is.
  * @property {number} minimumMeasure The fine bound. Tiles at or below this measure are not refined.
  * @property {number} maximumMeasure The coarse bound. Tiles above this measure are always refined.
@@ -112,9 +113,7 @@ function geometricErrorMeasure(tile) {
 
 /**
  * @typedef {object} Cesium3DTilesetAreaSelectionGeometricErrorOptions
- * @property {Rectangle|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
- * @property {number} [minimumHeight=-1000.0] The minimum height, in meters, when area is a Rectangle.
- * @property {number} [maximumHeight=10000.0] The maximum height, in meters, when area is a Rectangle.
+ * @property {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
  * @property {number} [geometricError] The geometric error, in meters, to select in the area. Use instead of a range.
  * @property {number} [minimumGeometricError] The fine bound, in meters. Tiles at or below this geometric error are not refined.
  * @property {number} [maximumGeometricError] The coarse bound, in meters. Tiles above this geometric error are always refined.
@@ -124,6 +123,12 @@ function geometricErrorMeasure(tile) {
 /**
  * An area of a {@link Cesium3DTileset} in which the level of detail is kept
  * within a range, wherever the camera is.
+ * <p>
+ * The area is a volume: a region (a {@link Rectangle} between a minimum and a
+ * maximum height, like a 3D Tiles bounding region), an
+ * {@link OrientedBoundingBox}, or a {@link BoundingSphere}. A tile is in the
+ * area when its bounding volume intersects it.
+ * </p>
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
@@ -131,8 +136,8 @@ class Cesium3DTilesetAreaSelection {
   /**
    * @param {Cesium3DTilesetAreaSelectionOptions} options
    * @exception {DeveloperError} options.area is required.
-   * @exception {DeveloperError} options.area must be a Rectangle, OrientedBoundingBox, or BoundingSphere.
-   * @exception {DeveloperError} options.minimumHeight must be less than or equal to options.maximumHeight.
+   * @exception {DeveloperError} options.area must be a region, an OrientedBoundingBox, or a BoundingSphere.
+   * @exception {DeveloperError} options.area.minimumHeight must be less than or equal to options.area.maximumHeight.
    * @exception {DeveloperError} options.measure must be a function.
    * @exception {DeveloperError} options.minimumMeasure must be a number.
    * @exception {DeveloperError} options.maximumMeasure must be a number.
@@ -141,8 +146,6 @@ class Cesium3DTilesetAreaSelection {
    */
   constructor(options = Frozen.EMPTY_OBJECT) {
     const area = options.area;
-    const minimumHeight = options.minimumHeight ?? -1000.0;
-    const maximumHeight = options.maximumHeight ?? 10000.0;
     const measure = options.measure;
     const minimumMeasure = options.minimumMeasure;
     const maximumMeasure = options.maximumMeasure;
@@ -150,20 +153,30 @@ class Cesium3DTilesetAreaSelection {
     if (!defined(area)) {
       throw new DeveloperError("options.area is required.");
     }
-    if (!(
-      area instanceof Rectangle ||
-      area instanceof OrientedBoundingBox ||
-      area instanceof BoundingSphere
-    )) {
+
+    let storedArea;
+    if (area instanceof OrientedBoundingBox || area instanceof BoundingSphere) {
+      storedArea = area.clone();
+    } else if (area.rectangle instanceof Rectangle) {
+      // Store a copy of the region with both heights set
+      const minimumHeight = area.minimumHeight ?? -1000.0;
+      const maximumHeight = area.maximumHeight ?? 10000.0;
+      if (minimumHeight > maximumHeight) {
+        throw new DeveloperError(
+          "options.area.minimumHeight must be less than or equal to options.area.maximumHeight.",
+        );
+      }
+      storedArea = {
+        rectangle: area.rectangle.clone(),
+        minimumHeight: minimumHeight,
+        maximumHeight: maximumHeight,
+      };
+    } else {
       throw new DeveloperError(
-        "options.area must be a Rectangle, OrientedBoundingBox, or BoundingSphere.",
+        "options.area must be a region, an OrientedBoundingBox, or a BoundingSphere.",
       );
     }
-    if (minimumHeight > maximumHeight) {
-      throw new DeveloperError(
-        "options.minimumHeight must be less than or equal to options.maximumHeight.",
-      );
-    }
+
     if (typeof measure !== "function") {
       throw new DeveloperError("options.measure must be a function.");
     }
@@ -184,20 +197,14 @@ class Cesium3DTilesetAreaSelection {
       );
     }
 
-    this._area = area.clone();
-    this._minimumHeight = minimumHeight;
-    this._maximumHeight = maximumHeight;
+    this._area = storedArea;
     this._measure = measure;
     this._minimumMeasure = minimumMeasure;
     this._maximumMeasure = maximumMeasure;
     this._show = options.show ?? true;
     this._collection = undefined;
 
-    this._cullingVolume = createCullingVolume(
-      this._area,
-      minimumHeight,
-      maximumHeight,
-    );
+    this._cullingVolume = createCullingVolume(this._area);
   }
 
   /**
@@ -216,7 +223,11 @@ class Cesium3DTilesetAreaSelection {
    *
    * @example
    * const areaSelection = Cesium.Cesium3DTilesetAreaSelection.fromGeometricError({
-   *   area: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+   *   area: {
+   *     rectangle: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+   *     minimumHeight: 0.0,
+   *     maximumHeight: 500.0,
+   *   },
    *   minimumGeometricError: 2.0,
    *   maximumGeometricError: 16.0,
    * });
@@ -236,8 +247,6 @@ class Cesium3DTilesetAreaSelection {
 
     return new Cesium3DTilesetAreaSelection({
       area: options.area,
-      minimumHeight: options.minimumHeight,
-      maximumHeight: options.maximumHeight,
       show: options.show,
       measure: geometricErrorMeasure,
       minimumMeasure: isFixed
@@ -250,35 +259,14 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * The volume the area covers.
+   * The volume the area covers. A region has both heights set, using the
+   * defaults when they were not given.
    *
-   * @type {Rectangle|OrientedBoundingBox|BoundingSphere}
+   * @type {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere}
    * @readonly
    */
   get area() {
     return this._area;
-  }
-
-  /**
-   * The minimum height, in meters, of the area when it is a {@link Rectangle}.
-   *
-   * @type {number}
-   * @default -1000.0
-   * @readonly
-   */
-  get minimumHeight() {
-    return this._minimumHeight;
-  }
-
-  /**
-   * The maximum height, in meters, of the area when it is a {@link Rectangle}.
-   *
-   * @type {number}
-   * @default 10000.0
-   * @readonly
-   */
-  get maximumHeight() {
-    return this._maximumHeight;
   }
 
   /**

@@ -10,11 +10,11 @@ import {
 } from "../../index.js";
 
 describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
-  const rectangle = Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0);
+  const region = { rectangle: Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0) };
 
   function createArea() {
     return Cesium3DTilesetAreaSelection.fromGeometricError({
-      area: rectangle,
+      area: region,
       geometricError: 4.0,
     });
   }
@@ -264,7 +264,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
 
     function createRangeArea() {
       return Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
+        area: region,
         minimumGeometricError: 2.0,
         maximumGeometricError: 16.0,
       });
@@ -272,7 +272,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
 
     function createFixedArea() {
       return Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
+        area: region,
         geometricError: 2.0,
       });
     }
@@ -327,7 +327,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
 
     function createArea(minimumMeasure, maximumMeasure, measure) {
       return new Cesium3DTilesetAreaSelection({
-        area: rectangle,
+        area: region,
         measure: measure ?? ((tile) => tile.geometricError),
         minimumMeasure: minimumMeasure,
         maximumMeasure: maximumMeasure,
@@ -460,7 +460,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       collection.add(
         new Cesium3DTilesetAreaSelection({
-          area: rectangle,
+          area: region,
           measure: measure ?? ((tile) => tile.geometricError),
           minimumMeasure: 2.0,
           maximumMeasure: 16.0,

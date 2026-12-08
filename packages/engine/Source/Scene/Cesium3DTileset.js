@@ -1282,10 +1282,10 @@ Object.defineProperties(Cesium3DTileset.prototype, {
    * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
    *
    * @example
-   * // Show the tileset at a fixed level of detail inside a rectangle
+   * // Show the tileset at a fixed level of detail inside a region
    * tileset.areaSelections.add(
    *   Cesium.Cesium3DTilesetAreaSelection.fromGeometricError({
-   *     area: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+   *     area: { rectangle: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0) },
    *     geometricError: 2.0,
    *   }),
    * );

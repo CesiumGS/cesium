@@ -10,12 +10,13 @@ import { Cesium3DTilesetAreaSelection } from "../../index.js";
 
 describe("Scene/Cesium3DTilesetAreaSelection", () => {
   const rectangle = Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0);
+  const region = { rectangle: rectangle };
 
   const measure = (tile) => tile.geometricError;
 
   function createOptions(extra) {
     return {
-      area: rectangle,
+      area: region,
       measure: measure,
       minimumMeasure: 2.0,
       maximumMeasure: 16.0,
@@ -25,21 +26,24 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
   it("constructs with default values", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
-    expect(areaSelection.minimumHeight).toBe(-1000.0);
-    expect(areaSelection.maximumHeight).toBe(10000.0);
+    expect(areaSelection.area.minimumHeight).toBe(-1000.0);
+    expect(areaSelection.area.maximumHeight).toBe(10000.0);
     expect(areaSelection.show).toBe(true);
   });
 
   it("constructs with options", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(
       createOptions({
-        minimumHeight: 100.0,
-        maximumHeight: 200.0,
+        area: {
+          rectangle: rectangle,
+          minimumHeight: 100.0,
+          maximumHeight: 200.0,
+        },
         show: false,
       }),
     );
-    expect(areaSelection.minimumHeight).toBe(100.0);
-    expect(areaSelection.maximumHeight).toBe(200.0);
+    expect(areaSelection.area.minimumHeight).toBe(100.0);
+    expect(areaSelection.area.maximumHeight).toBe(200.0);
     expect(areaSelection.show).toBe(false);
   });
 
@@ -58,11 +62,12 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(areaSelection.show).toBe(true);
   });
 
-  it("stores a copy of the area", () => {
+  it("stores a copy of the region", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
     const area = areaSelection.area;
-    expect(area).toEqual(rectangle);
-    expect(area).not.toBe(rectangle);
+    expect(area).not.toBe(region);
+    expect(area.rectangle).toEqual(rectangle);
+    expect(area.rectangle).not.toBe(rectangle);
   });
 
   it("throws without area", () => {
@@ -74,6 +79,22 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
       () =>
         new Cesium3DTilesetAreaSelection(
           createOptions({ area: new Cartesian3() }),
+        ),
+    ).toThrowDeveloperError();
+  });
+
+  it("throws with a Rectangle that is not in a region", () => {
+    expect(
+      () =>
+        new Cesium3DTilesetAreaSelection(createOptions({ area: rectangle })),
+    ).toThrowDeveloperError();
+  });
+
+  it("throws with a region without a rectangle", () => {
+    expect(
+      () =>
+        new Cesium3DTilesetAreaSelection(
+          createOptions({ area: { minimumHeight: 0.0, maximumHeight: 100.0 } }),
         ),
     ).toThrowDeveloperError();
   });
@@ -159,8 +180,11 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
       () =>
         new Cesium3DTilesetAreaSelection(
           createOptions({
-            minimumHeight: 100.0,
-            maximumHeight: 0.0,
+            area: {
+              rectangle: rectangle,
+              minimumHeight: 100.0,
+              maximumHeight: 0.0,
+            },
           }),
         ),
     ).toThrowDeveloperError();
@@ -257,7 +281,7 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(areaSelection.maximumMeasure).toBe(8.0);
   });
 
-  it("builds a culling volume for a Rectangle", () => {
+  it("builds a culling volume for a region with the default heights", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
     const cullingVolume = areaSelection._cullingVolume;
 
@@ -284,10 +308,40 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     );
   });
 
+  it("builds a culling volume for a region with the given heights", () => {
+    const areaSelection = new Cesium3DTilesetAreaSelection(
+      createOptions({
+        area: {
+          rectangle: rectangle,
+          minimumHeight: 100.0,
+          maximumHeight: 200.0,
+        },
+      }),
+    );
+    const cullingVolume = areaSelection._cullingVolume;
+
+    const center = Rectangle.center(rectangle);
+    const probeAt = (height) =>
+      new BoundingSphere(
+        Cartesian3.fromRadians(center.longitude, center.latitude, height),
+        1.0,
+      );
+
+    expect(cullingVolume.computeVisibility(probeAt(150.0))).toBe(
+      Intersect.INSIDE,
+    );
+    expect(cullingVolume.computeVisibility(probeAt(0.0))).toBe(
+      Intersect.OUTSIDE,
+    );
+    expect(cullingVolume.computeVisibility(probeAt(300.0))).toBe(
+      Intersect.OUTSIDE,
+    );
+  });
+
   describe("fromGeometricError", () => {
     it("creates a fixed level of detail", () => {
       const areaSelection = Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
+        area: region,
         geometricError: 4.0,
       });
       expect(areaSelection.minimumMeasure).toBe(4.0);
@@ -296,7 +350,7 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
     it("creates a range", () => {
       const areaSelection = Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
+        area: region,
         minimumGeometricError: 2.0,
         maximumGeometricError: 16.0,
       });
@@ -306,21 +360,23 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
     it("passes the other options through", () => {
       const areaSelection = Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
-        minimumHeight: 100.0,
-        maximumHeight: 200.0,
+        area: {
+          rectangle: rectangle,
+          minimumHeight: 100.0,
+          maximumHeight: 200.0,
+        },
         minimumGeometricError: 2.0,
         maximumGeometricError: 16.0,
         show: false,
       });
-      expect(areaSelection.minimumHeight).toBe(100.0);
-      expect(areaSelection.maximumHeight).toBe(200.0);
+      expect(areaSelection.area.minimumHeight).toBe(100.0);
+      expect(areaSelection.area.maximumHeight).toBe(200.0);
       expect(areaSelection.show).toBe(false);
     });
 
     it("uses the tile's geometric error as the measure", () => {
       const areaSelection = Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
+        area: region,
         geometricError: 4.0,
       });
       const tile = { geometricError: 5.0 };
@@ -329,11 +385,11 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
     it("shares one measure between areas", () => {
       const first = Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
+        area: region,
         geometricError: 4.0,
       });
       const second = Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: rectangle,
+        area: region,
         minimumGeometricError: 2.0,
         maximumGeometricError: 16.0,
       });
@@ -342,14 +398,14 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
     it("throws without a geometric error", () => {
       expect(() =>
-        Cesium3DTilesetAreaSelection.fromGeometricError({ area: rectangle }),
+        Cesium3DTilesetAreaSelection.fromGeometricError({ area: region }),
       ).toThrowDeveloperError();
     });
 
     it("throws with both a geometric error and a range", () => {
       expect(() =>
         Cesium3DTilesetAreaSelection.fromGeometricError({
-          area: rectangle,
+          area: region,
           geometricError: 4.0,
           minimumGeometricError: 2.0,
           maximumGeometricError: 16.0,
@@ -360,7 +416,7 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     it("throws with only one end of the range", () => {
       expect(() =>
         Cesium3DTilesetAreaSelection.fromGeometricError({
-          area: rectangle,
+          area: region,
           minimumGeometricError: 2.0,
         }),
       ).toThrowDeveloperError();

@@ -42,8 +42,9 @@ function updateArea() {
     areaCenter.latitude + halfLatitude, // north
   );
 
+  // The area is a region: the rectangle, between the default minimum and maximum heights
   const options = {
-    area: rectangle,
+    area: { rectangle: rectangle },
     show: enableArea,
   };
   if (useRange) {
