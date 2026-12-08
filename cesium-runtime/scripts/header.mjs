@@ -6,7 +6,7 @@
 //   node cesium-runtime/scripts/header.mjs --check   # fail unless the committed header is what the sources generate
 //
 // The header is committed, so a change to the exports is a visible diff and
-// a host needs no Rust to read it; `npm run runtime:check` runs `--check`.
+// a host needs no Rust to read it; CI runs `--check`.
 // The generator builds offline (`--offline --locked`) with the pinned
 // toolchain (rust-toolchain.toml); its crates are fetched once with
 // `cargo fetch --locked --manifest-path tools/cbindgen/Cargo.toml`.
@@ -62,12 +62,12 @@ if (check) {
     committed = readFileSync(HEADER, "utf8");
   } catch {
     fail(
-      "c/cesium_runtime.h is missing; run `node cesium-runtime/scripts/header.mjs`",
+      "c/cesium_runtime.h is missing; run `node scripts/header.mjs` in cesium-runtime/",
     );
   }
   if (committed !== generated) {
     fail(
-      "c/cesium_runtime.h isn't what crates/c generates; run `node cesium-runtime/scripts/header.mjs` and commit it",
+      "c/cesium_runtime.h isn't what crates/c generates; run `node scripts/header.mjs` in cesium-runtime/ and commit it",
     );
   }
   console.log(

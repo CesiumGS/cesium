@@ -3,7 +3,7 @@
 //! (`cesium-style-tree`). Empty for now; the front end itself is a later item.
 //!
 //! It depends on the tree and on nothing above it: never on the styling runtime
-//! or the WebAssembly module (`test/runtimeLayering.test.ts`).
+//! or the WebAssembly module (`scripts/layering.mjs`).
 
 // The tree is the one crate a front end builds on; its types come with the front end.
 use cesium_style_tree as _;

@@ -2,9 +2,10 @@
 id: CS-2008
 title: cesium-runtime/ builds and passes its own checks from a copy of the folder alone, and the move list in docs/orchestration/cesium-runtime-move.md is checked against it
 kind: work
-state: planned
+state: done
 created: 2026-12-07
 project: CS-1648
+claimed_by: orch-11-CS-2008
 ---
 
 > **Planned** by the owner on 2026-12-07: "what else from the runtime work can we do? we don't need to do all of it before we move to the other machine, but if there's anything that might be useful, lets do it". Source: the owner's plan to move cesium-runtime into its own repository (CS-1779's answer: "Own repo, before outside use"). Why now: the move should be a copy of one folder plus a known list of 2.0's files to change, not a hunt. Unblocks: CS-2009 and the new repository's first commit.

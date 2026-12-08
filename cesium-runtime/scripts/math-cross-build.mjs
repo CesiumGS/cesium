@@ -17,7 +17,7 @@
 // On a machine whose own architecture is x86_64 (the Windows laptop, a Linux
 // runner) this compares the native x86_64 build with wasm32, and the checks
 // against the committed arm64 record are `cargo test -p cesium-math --test
-// seeded_record` (the native half) and `npm run runtime:math` (wasm32).
+// seeded_record` (the native half) and `node scripts/math-vectors.mjs` (wasm32).
 //
 // Rosetta 2 doesn't report AVX or FMA to a program, so a Rosetta x86_64 run
 // takes pxfm's generic arithmetic everywhere. The run-time AVX and FMA paths

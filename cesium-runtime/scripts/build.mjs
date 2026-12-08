@@ -128,11 +128,11 @@ if (check) {
   try {
     shipped = readFileSync(SHIPPED);
   } catch {
-    fail("wasm/cesium_runtime.wasm is missing; run `npm run runtime`");
+    fail("wasm/cesium_runtime.wasm is missing; run `node scripts/build.mjs` in cesium-runtime/");
   }
   if (!shipped.equals(built)) {
     fail(
-      `wasm/cesium_runtime.wasm (${shipped.length} bytes) isn't what the sources build to (${built.length} bytes); run \`npm run runtime\` and commit it`,
+      `wasm/cesium_runtime.wasm (${shipped.length} bytes) isn't what the sources build to (${built.length} bytes); run \`node scripts/build.mjs\` in cesium-runtime/ and commit it`,
     );
   }
   console.log(

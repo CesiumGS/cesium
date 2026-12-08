@@ -1,6 +1,6 @@
 # Moving cesium-runtime into its own repository: where everything is
 
-A hand-over note for the agent that builds the `cesium-runtime` repository. It says where the runtime's code, designs, decisions, tests and open work live on Cesium 2.0's main branch, `cesium-2.0-webgpu-poc`. It also says what moves, what stays in 2.0, and what 2.0 changes afterward. Written 2026-12-07 at main `e35928f96d`. CS-2008 checks the file lists below against a real copy of the folder, and corrects them.
+A hand-over note for the agent that builds the `cesium-runtime` repository. It says where the runtime's code, designs, decisions, tests and open work live on Cesium 2.0's main branch, `cesium-2.0-webgpu-poc`. It also says what moves, what stays in 2.0, and what 2.0 changes afterward. Written 2026-12-07 at main `e35928f96d`. CS-2008 checked the file lists below against a copy of the folder alone, outside any repository, on 2026-12-07, and corrected them ("What a copy of the folder alone needs" has its results).
 
 ## The decisions that set this up
 
@@ -20,7 +20,7 @@ Read these items first. Each one records the owner's answer in its own words.
 
 ## The code: `cesium-runtime/`
 
-The folder is self-contained: nothing in it reads a file outside it. Its `README.md` is the map. It covers every crate, the layering between crates, the five pinned third-party crates and tools with their licenses, the shader module's trust rule (trusted engine and host shaders only), and the C interface.
+The folder is self-contained: a copy of it alone builds and passes every check it has (CS-2008). The one file it can read outside itself is optional: the frames crate's `store_kernels` test reads NAIF's kernels from a data store when `FRAMES_DATA` is set (see the gaps below). Its `README.md` is the map. It covers every crate, the layering between crates, the five pinned third-party crates and tools with their licenses, the shader module's trust rule (trusted engine and host shaders only), and the C interface.
 
 - `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`: the workspace and its pinned toolchain.
 - `crates/`: math, frames, time-channel, decoded-tile, source, tiler, style-tree, the four front ends (three are empty), shader, styling, tiles (the 3D Tiles decoder), wasm (the module) and c (the C interface). Several crates have a README that is the text of their format: decoded-tile, time-channel, tiles, and styling's stage catalog.
@@ -28,7 +28,7 @@ The folder is self-contained: nothing in it reads a file outside it. Its `README
 - `c/`: the generated header `cesium_runtime.h` (committed) and the C test program `test/jobs.c`.
 - `reviews/`: the security reviews of third-party crates, `wgpu-31.md` and `source-readers.md`.
 - `tools/cbindgen/`: the header generator, pinned, with its own `Cargo.lock`, outside the workspace. cbindgen is MPL-2.0. That's allowed only because it is a build tool that generates a file: none of its code ships.
-- `scripts/`: `build.mjs`, `build-shader.mjs`, `header.mjs` (each with `--check`), `ctest.mjs` and `math-vectors.mjs`.
+- `scripts/`: `build.mjs`, `build-shader.mjs`, `header.mjs` (each with `--check`), `ctest.mjs`, `math-vectors.mjs`, `math-cross-build.mjs` and `layering.mjs` (the crates' layers, moved in from 2.0's `test/runtimeLayering.test.ts` by CS-2008). Each runs in the folder with plain Node and needs no package installed. The folder's `README.md` lists the commands.
 - `target/` is build output. Don't copy it.
 
 The folder has about 21 commits, all squashed replays of reviewed branches. Its history starts at `071780b4a3` (CS-1324, 2026-11-27). `git log -- cesium-runtime` lists them. Each commit's message names its work item.
@@ -84,31 +84,103 @@ In flight on 2026-12-07:
   - no wasm-opt, because it made the compressed download bigger;
   - opt-level "s";
   - `DecoderContext.wasmModule` accepted, with the name to be looked at again in the API review.
-- **CS-2008**, this note's check.
+- **CS-2008**, this note's check: done, in the change that corrected this note.
 
 ## The files outside the folder
 
-The runtime's code doesn't depend on 2.0. But 2.0's repository has files that build, test, measure or load the runtime. These lists are from a search for `cesium-runtime` outside the folder. CS-2008 confirms them.
+The runtime's code doesn't depend on 2.0. But 2.0's repository has files that build, test, measure or load the runtime. CS-2008 listed them from a search for `cesium-runtime`, `@cesium/runtime-wasm`, `cesium_runtime` and `cesium_shader` outside the folder, and read what each one does with the runtime.
 
-**Move with the runtime.** These test the runtime alone:
+**Moved into the folder (CS-2008):**
 
-- `test/runtimeLayering.test.ts`: no crate depends upward. It reads each crate's `Cargo.toml`.
-- The runtime job in `.github/workflows/ci.yml`. It installs the pinned toolchain with rustup and runs the workspace's tests and `--check` scripts. It becomes the new repository's CI.
+- The crates' layering check: its table and rule are `cesium-runtime/scripts/layering.mjs`, which also checks that it finds planted violations. `test/runtimeLayering.test.ts` runs it in 2.0's suite until the move, and goes at the switch.
 
-**Both sides.** These test the runtime through 2.0's worker pool, or check 2.0 against the runtime's vector records. 2.0 keeps them, retargeted to the pinned release (CS-2009). The new repository may want its own versions of the parts that test the runtime alone.
+**Move with the runtime.** These test the runtime alone, and the new repository needs them, or its own version of them:
 
-- `test/runtimeSourceFramework.test.ts`, `test/runtimeSourceReaders.test.ts`, `test/runtimeTimeChannel.test.ts`, `test/runtimeTimeChannelRecord.test.ts`, `test/stylingRuntime.test.ts`, `test/shaderModule.test.ts` with `test/shaderModule.ts`, `test/tileTable.test.ts`, `test/tileTableWorker.test.ts`, `test/runtimeTilesets.ts`.
-- The record checks: `test/runtimeMathRecord.test.ts`, `test/runtimeTimeRecord.test.ts`, `test/runtimeEphemerisRecord.test.ts`, `test/data/runtimeEphemeris.test.ts`, and `test/evidence/` (`record.ts`, `runtimeRecord.test.ts`, `claimChecks.ts`).
-- The Lab pages, which Dyno runs from 2.0: `bench/stylingRuntime.ts`, `bench/tilesetDecode.ts`, `bench/runtimeTree.ts`, `bench/framesCrossing.ts`, `bench/framesCrossingWasm.ts`, `bench/arrowCrossing.ts`, `bench/largeScene.ts`, `bench/largeSceneCpu.ts`, `bench/irGlsl.ts`.
+- `test/shaderModule.test.ts`: the shader module's behavior, its size record, and naga's one pin. It imports only the runtime's `wasm/cesium_shader.js` and reads only the folder's files. It is written for Vitest, so it moves with a JavaScript test runner (see the gaps below). Its helper `test/shaderModule.ts` stays in 2.0 too: 2.0's IR tests validate WGSL through it.
+- The runtime half of `test/fetchSeam.test.ts`: its `WORKER_MODULES` scan checks that `wasm/cesium_runtime_jobs.js` fetches only through the job context's `fetch`. The new repository needs its own scan; 2.0 keeps the rest of the test.
+- The runtime job in `.github/workflows/ci.yml`, as the new repository's CI. Its steps are listed below. This repository's CI doesn't change here.
+
+**Both sides.** These test the runtime through 2.0's worker pool, or check 2.0 against the runtime's vector records. 2.0 keeps them, retargeted to the pinned release (CS-2009). The new repository has no test of its JavaScript job types or the decoded tile's reader without them, so it needs its own versions of the parts that test the runtime alone (see the gaps below).
+
+- Through 2.0's `WorkerPool`: `test/runtimeSourceFramework.test.ts`, `test/runtimeSourceReaders.test.ts`, `test/runtimeTimeChannel.test.ts`, `test/stylingRuntime.test.ts`, `test/tileTableWorker.test.ts` with its fake module `test/fixtures/sources/runtimeMemoryThread.mjs`.
+- 2.0's tile table against the runtime's: `test/tileTable.test.ts` and its helper `test/runtimeTilesets.ts`.
+- The record checks, which check 2.0's TypeScript (and 1.x, through `cesium-oracle`) against the runtime's records: `test/runtimeMathRecord.test.ts`, `test/runtimeTimeRecord.test.ts`, `test/runtimeEphemerisRecord.test.ts`, `test/runtimeTimeChannelRecord.test.ts`, `test/data/runtimeEphemeris.test.ts` (it also runs the frames crate's `ephemeris_probe` example with cargo, in the folder), and `test/evidence/` (`record.ts`, `measure.ts`, `claimChecks.ts`, `runtimeRecord.test.ts`, `README.md`).
+- The style tree's readback fixture in 2.0's tests: `test/largeScene.test.ts`.
+- The Lab pages, which Dyno runs from 2.0: `bench/stylingRuntime.ts`, `bench/tilesetDecode.ts`, `bench/runtimeTree.ts` with `bench/runtimeTree.html`, `bench/framesCrossing.ts` with `bench/framesCrossing.html` and `bench/framesCrossingWasm.ts`, `bench/arrowCrossing.ts` with `bench/arrowCrossing.html`, `bench/largeScene.ts`, `bench/largeSceneCpu.ts`, `bench/irGlsl.ts`.
+
+**What 2.0 reads from the folder beyond the package.** The package (`wasm/package.json`'s `files`) holds the two modules, the job types, the tile reader and the shader module's loader. These reads are of other files in the folder, so a release that carries only the package doesn't serve them. How 2.0 gets them after the move is CS-2009's to decide:
+
+- The vector records: `crates/math/vectors/geodetic.txt`, `crates/frames/vectors/time.txt`, `crates/frames/vectors/ephemeris.txt` and `crates/time-channel/vectors/time-channel.txt`, read by the record checks and `test/evidence/record.ts`.
+- The source readers' recorded fixtures, `crates/source/fixtures/`, read by `test/runtimeSourceReaders.test.ts`.
+- The style tree's readback fixture, `crates/style-tree/readback/cases.json` and `largeScene.json`, read by `bench/runtimeTree.ts`, `bench/largeScene.ts` and `test/largeScene.test.ts`.
+- Build output: the math crate's bench examples, `target/wasm32-unknown-unknown/release/examples/crossing_wasm.wasm` and `arrow_crossing_wasm.wasm`, which `bench/framesCrossingWasm.ts` and `bench/arrowCrossing.ts` load after a cargo build in the folder.
+- Manifests: `Cargo.toml` (`test/stylingRuntime.test.ts` checks the package's version against it) and `crates/*/Cargo.toml` (`test/shaderModule.test.ts`, `test/runtimeWorkspace.test.ts`).
+- A cargo run: `test/data/runtimeEphemeris.test.ts` runs `cargo run --example ephemeris_probe` in the folder with the pinned toolchain.
 
 **Stay in 2.0 and change at the switch (CS-2009):**
 
-- 2.0's binding: `packages/core/src/io/stylingRuntime.ts`, `packages/core/src/io/tilesetDecode.ts`, `packages/core/src/streaming/tileTable.ts`, `packages/core/src/streaming/tilesetLoad.ts`, `packages/core/src/ir/nagaVertex.ts`.
-- The boundary checks: `test/runtimeWorkspace.test.ts`, and `test/importBoundary.test.ts`'s `BUNDLED_ASSETS`.
-- The workspace wiring: `package.json`'s `runtime`, `runtime:check`, `runtime:c` and `runtime:math` scripts and its `cesium-runtime/wasm` entry, plus `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `eslint.config.js`, `scripts/build/`, `scripts/checkBundle.mjs`, `test/affected.ts`, `lab/pages.ts`, `bench/suite/commands/lab.mjs` and `bench/suite/firstPixel.mjs`.
-- The registry fragments under `test/registry/` that name runtime files.
+- 2.0's binding: `packages/core/src/io/stylingRuntime.ts`, `packages/core/src/io/tilesetDecode.ts`, `packages/core/src/streaming/tileTable.ts`, `packages/core/src/streaming/tilesetLoad.ts`, `packages/core/src/ir/nagaVertex.ts`, and `packages/core/package.json`'s `@cesium/runtime-wasm` pin.
+- The workspace wiring: `package.json`'s `runtime`, `runtime:check`, `runtime:c` and `runtime:math` scripts and its `cesium-runtime/wasm` workspace entry, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `.changeset/config.json`'s `ignore` entry (and `test/release.test.ts`, which reads the package's name for it), `eslint.config.js`'s two blocks for the folder, `.prettierignore`'s two lines, `scripts/build/pack.mjs` (with `test/packedChecks.test.ts`), `scripts/checkBundle.mjs`, `test/affected.ts`'s path pattern, `lab/pages.ts`, `bench/suite/commands/lab.mjs`, and `bench/suite/firstPixel.mjs` with `firstPixel.d.mts`.
+- Tests that only name the runtime's files, with fakes: `test/dynoFirstPixel.test.ts`, `test/occtGuard.test.ts`.
+- The registry fragments under `test/registry/` that name runtime files: `affected/inputs/CS-57.ts`, `CS-597.ts`, `CS-1435.ts`, `CS-1437.ts`, `CS-1480.ts`, `CS-1795.ts`, `CS-1798.ts`, `CS-1804.ts`, `CS-1825.ts`, `CS-1927.ts` and `CS-1928.ts`, `affected/scans/CS-1480.ts`, and `evidence/claims/CS-597.ts`.
+- Prose that describes the folder: `README.md`, `AGENTS.md` (the pre-release rule), the handbook's tabs, and the designs and plans above.
 
-**Reference only.** These are earlier spikes and stay where they are: `spikes/tile-decode/`, `spikes/image-decode/`, `spikes/shader-route/`, `spikes/core-ir/naga-crate/`, `spikes/native-webgpu/`. The tile-decode spike's reader informed the source readers.
+**What 2.0 replaces at the switch (CS-2009).** These exist only because the runtime sits inside 2.0's repository:
+
+- `test/runtimeWorkspace.test.ts`. Its 2.0 half (nothing under `packages/` reaches into the folder, and the package is used only by its exports) becomes an ordinary dependency on the pinned release. Its runtime half (nothing in the folder reaches outside it) is what the new repository's CI shows by building from its own checkout, as CS-2008's copy did.
+- `test/importBoundary.test.ts`'s `BUNDLED_ASSETS` exception, for `@cesium/core`'s `?url` imports of the package's two built files.
+- The `runtime` job in `.github/workflows/ci.yml`, and the root `runtime*` scripts: the new repository runs the checks, and 2.0 takes a built release.
+
+**Reference only.** These are earlier spikes and stay where they are: `spikes/tile-decode/`, `spikes/image-decode/`, `spikes/shader-route/`, `spikes/core-ir/naga-crate/`, `spikes/native-webgpu/`, and the spike pages `spikes/tileDecode.ts` and `spikes/imageDecode.ts`. The tile-decode spike's reader informed the source readers.
+
+## What a copy of the folder alone needs
+
+CS-2008 copied `cesium-runtime/` from main at `7cd96d108a` (a plain copy, `target/` left out) into a scratch folder outside any git repository, and ran every check in it with nothing around it, on macOS (Apple silicon) with the pinned toolchain (Rust 1.100.0) and Node 24.19.0. Nothing was downloaded: cargo ran `--offline --locked` from the crates already fetched.
+
+| Check | Result |
+| ----- | ------ |
+| `cargo test --workspace --offline --locked` | passed: 282 tests in 52 test binaries |
+| `node scripts/build.mjs --check` | passed: the committed module is what the sources build to, byte for byte, from another path |
+| `node scripts/build-shader.mjs --check` | passed: the shader module and its size record match |
+| `node scripts/header.mjs --check` | passed |
+| `cargo build --release -p cesium-shader --bin cesium-shader-cli`, then `cesium-shader-cli glsl vertex vs crates/shader/tests/fixtures/sample.wgsl` | passed |
+| `node scripts/math-vectors.mjs` | passed: WebAssembly agrees with every record bit for bit |
+| `node scripts/math-cross-build.mjs` | passed: four builds agree bit for bit (native arm64, x86_64 under Rosetta with and without SSE4.1, wasm32); AVX and FMA not exercised, as on any Mac |
+| `node scripts/ctest.mjs` | failed to link on this machine, the same way on main's own folder and for a one-line C program: the default macOS SDK (27.2) is newer than Xcode's linker (`unknown architecture arm64e.x1`). With `SDKROOT` set to the 26.5 SDK it passed. An environment gap, not the runtime's |
+| `FRAMES_DATA=1 cargo test -p cesium-frames --test store_kernels` | passed, reading the kernels from 2.0's data store |
+| `node scripts/layering.mjs` | passed (added by CS-2008) |
+
+Gaps CS-2008 fixed inside the folder:
+
+- The layering check lived only in 2.0's `test/`: now `scripts/layering.mjs`.
+- The scripts' failure messages and the folder's `README.md` named 2.0's root `npm run runtime*` scripts, which a copy doesn't have. They now name the folder's own commands, and the README says which Node the scripts need.
+
+Gaps that can't be fixed inside the folder, and why:
+
+- **A JavaScript test runner.** The tests of the package's JavaScript (the job types, the decoded tile's reader, the shader module's loader) are all in 2.0's Vitest suite, and most run through 2.0's `WorkerPool`. The new repository needs its own tests of them, on a minimal worker harness of its own, and a runner: Node's own `node:test` needs no install; Vitest is a new dependency. Writing them is new work, and the runner is the new repository's choice.
+- **Lint, format and type checks for the JavaScript and Markdown.** eslint (with `globals` for Node in `scripts/` and for browsers and workers in `wasm/`), prettier and markdownlint run from 2.0's root configs and devDependencies, and the package's `.d.ts` files are type-checked only where 2.0 imports them. A config inside the folder would also be picked up by 2.0's tools, and the dependencies are new ones, so they belong to the new repository's first commit.
+- **The frames data store.** `store_kernels` and 2.0's `test/data/runtimeEphemeris.test.ts` read NAIF's `de440s.bsp` and `moon_pa_de440_200625.bpc` from the store 2.0's `npm run setup` fills (checked against pinned SHA-256). Without `FRAMES_DATA` the test skips. The new repository needs its own fetch of the two kernels, with the same pins, to run it; that is a download, so it is the new repository's call.
+- **The C linker on this Mac.** Above: the machine's SDK and linker disagree. CI's Ubuntu runner isn't affected.
+- **Node's version.** CI takes it from 2.0's workflow-level `NODE_VERSION` (24). The new repository's workflow sets its own.
+
+## The new repository's CI
+
+The `runtime` job in 2.0's `.github/workflows/ci.yml` (an owner path, not changed here) becomes the new repository's CI. In the new repository the folder is the root, so each `working-directory: cesium-runtime` goes, and each `node cesium-runtime/scripts/…` becomes `node scripts/…`. Its steps, on `ubuntu-24.04`, with a 30-minute limit, read-only `contents` and no secrets:
+
+1. Check out, with `persist-credentials: false` (`actions/checkout`, pinned to a full commit SHA).
+2. The pinned toolchain: `rustup toolchain install`, which reads `rust-toolchain.toml`; print `rustc --version` and `cargo --version`.
+3. The crates, as the two lockfiles pin them: `cargo fetch --locked` and `cargo fetch --locked --manifest-path tools/cbindgen/Cargo.toml`. Every step after this runs `--offline --locked`.
+4. The workspace's tests: `cargo test --workspace --offline --locked`.
+5. Node (`actions/setup-node`, pinned; version 24, set in the new workflow). The scripts install nothing.
+6. `node scripts/build.mjs --check`.
+7. `node scripts/build-shader.mjs --check`.
+8. naga built natively: `cargo build --release --offline --locked -p cesium-shader --bin cesium-shader-cli`, then `target/release/cesium-shader-cli glsl vertex vs crates/shader/tests/fixtures/sample.wgsl`.
+9. `node scripts/math-vectors.mjs`.
+10. The seeded cross-build check with pxfm's AVX and FMA paths required: print `lscpu`'s architecture and model, check `/proc/cpuinfo` for `avx` and `fma`, then `node scripts/math-cross-build.mjs --require-avx-fma`.
+11. `node scripts/header.mjs --check`.
+12. `node scripts/ctest.mjs`.
+
+Add `node scripts/layering.mjs`, which 2.0 runs through Vitest today. The 2.0 job's `if:` (skip on `schedule` and `workflow_dispatch`, which are 2.0's data tier) doesn't carry over.
 
 ## Rules that carry over
 

@@ -34,7 +34,7 @@ It lives in Cesium 2.0's repository for now and moves out to its own repository,
 | `c/`                          | The C interface's generated header, `cesium_runtime.h` (committed), and its C test program, `test/jobs.c`.                                                                                                                                                                                                                                                                               |
 | `reviews/`                    | Security reviews of third-party crates before the runtime takes them (CS-1792): `wgpu-31.md` (CS-1909), and `source-readers.md` (CS-1798) for the MVT and PMTiles readers' crates.                                                                                                                                                                                                       |
 | `tools/cbindgen`              | The header generator: cbindgen pinned to one exact version, with its own `Cargo.lock`, outside the workspace.                                                                                                                                                                                                                                                                            |
-| `scripts/`                    | `build.mjs` builds the module into `wasm/` (`--check` compares); `header.mjs` writes the header (`--check` compares); `ctest.mjs` runs the C test; `math-vectors.mjs` builds the math crate as WebAssembly and checks it against the same vector records as the native tests.                                                                                                            |
+| `scripts/`                    | `build.mjs` and `build-shader.mjs` build the two modules into `wasm/`, and `header.mjs` the header (each `--check` compares); `ctest.mjs` runs the C test; `math-vectors.mjs` and `math-cross-build.mjs` check the math crate's builds against its records; `layering.mjs` checks the crates' layers.                                                                                    |
 
 There are five third-party crates or tools, each pinned to one version (miniz_oxide and its dependency adler2 are two):
 
@@ -58,7 +58,7 @@ decoded-tile, source, tiles, time-channel  <-  wasm  (the module runs the source
 shader                                             (the shader module stands alone)
 ```
 
-The math crate depends on no crate here, and the crates that do math use it rather than math of their own. No crate depends upward, and no front end depends on the runtime (`styling`, `wasm` or `c`). `test/runtimeLayering.test.ts` reads each crate's `Cargo.toml` and fails, naming the crate, on a dependency that points the wrong way or a crate it doesn't know. A new crate goes in its table.
+The math crate depends on no crate here, and the crates that do math use it rather than math of their own. No crate depends upward, and no front end depends on the runtime (`styling`, `wasm` or `c`). `scripts/layering.mjs` reads each crate's `Cargo.toml` and fails, naming the crate, on a dependency that points the wrong way or a crate it doesn't know, and checks that it finds planted violations. A new crate goes in its table. 2.0's `test/runtimeLayering.test.ts` runs it until the move.
 
 ## The style tree is private
 
@@ -103,20 +103,24 @@ The runtime's style tree, the form its front ends lower styles to, is private to
 
 ## Building
 
-The toolchain is pinned in `rust-toolchain.toml` (the approved Rust toolchain, with the `wasm32-unknown-unknown` target). rustup installs it on first use.
+The toolchain is pinned in `rust-toolchain.toml` (the approved Rust toolchain, with the `wasm32-unknown-unknown` target). rustup installs it on first use. The scripts are plain Node (24 or later, the version CI uses) with no package to install. Every command below runs in this folder, and needs nothing outside it.
 
 ```sh
 cargo fetch --locked                        # once: naga and its crates, pxfm, and miniz_oxide with adler2
-cargo test --workspace --offline --locked   # in this folder
 cargo fetch --locked --manifest-path tools/cbindgen/Cargo.toml   # once: the header generator's crates
-npm run runtime                             # at 2.0's root: build, and write wasm/cesium_runtime.wasm, wasm/cesium_shader.wasm (with its size record) and c/cesium_runtime.h
-npm run runtime:check                       # the committed modules (runtime, shader) and header match the sources
-npm run runtime:c                           # build the C library and run the C test program against it
-npm run runtime:math                        # the math and frames crates as WebAssembly, against the native tests' vector records
-node cesium-runtime/scripts/math-cross-build.mjs   # the seeded cross-build check: native, x86_64 (Rosetta, on a Mac) and wasm32, line by line
+cargo test --workspace --offline --locked   # the workspace's tests
+node scripts/build.mjs                      # build, and write wasm/cesium_runtime.wasm (--check compares)
+node scripts/build-shader.mjs               # build, and write wasm/cesium_shader.wasm with its size record (--check compares)
+node scripts/header.mjs                     # generate c/cesium_runtime.h (--check compares)
+node scripts/ctest.mjs                      # build the C library and run the C test program against it
+node scripts/math-vectors.mjs               # the math and frames crates as WebAssembly, against the native tests' vector records
+node scripts/math-cross-build.mjs           # the seeded cross-build check: native, x86_64 (Rosetta, on a Mac) and wasm32, line by line
+node scripts/layering.mjs                   # no crate depends upward
 ```
 
-The built modules are committed, as 2.0's generated shaders are, so 2.0's tests and builds need no Rust. Change a crate, run `npm run runtime`, and commit the module with the change.
+In 2.0's repository, `npm run runtime` runs the three build scripts, `npm run runtime:check` runs them with `--check`, `npm run runtime:c` runs the C test and `npm run runtime:math` the vector records.
+
+The built modules are committed, as 2.0's generated shaders are, so 2.0's tests and builds need no Rust. Change a crate, run the build scripts, and commit the modules and the header with the change.
 
 ## How a viewer runs it
 
@@ -135,15 +139,15 @@ One module serves every job type, and each instance runs one: the job type is pi
 
 Native hosts (C, C++, and through C, C# and Python) call the runtime through `cesium-runtime-c` (CS-1781; CS-1457's note, `docs/design/cesium-runtime-and-cesium-native.md`, section 5). It runs the same job types on the same plain-data payloads as the WebAssembly module. One job type exists here so far, `cesium-runtime:scale`, as `cr_scale`; the source job types, the decoded tile, the tileset decode and the tile table come to it with the tile pipeline's C build item (CS-1649's section 11, item 11), and the time side channel's job with them.
 
-- **The header** is `c/cesium_runtime.h`, generated by cbindgen from `crates/c/src/lib.rs` and committed. `npm run runtime:check` fails when it isn't what the sources generate, so a change to the exports is a visible diff.
+- **The header** is `c/cesium_runtime.h`, generated by cbindgen from `crates/c/src/lib.rs` and committed. `node scripts/header.mjs --check` fails when it isn't what the sources generate, so a change to the exports is a visible diff.
 - **The library** is one static library, `libcesium_runtime.a` (`cesium_runtime.lib` with MSVC): `cargo build --profile native -p cesium-runtime-c`, in `target/native/`. rustc names the system libraries a host links with it (`--print native-static-libs`; `scripts/ctest.mjs` asks).
 - **Ownership:** inputs are borrowed for the call only; a result is the runtime's until `cr_result_release`, immutable, and any thread may read it or release it, once. A release must come after every read of the result and of its column views; nothing waits for a reader.
 - **Errors are values:** a status, and a message written into room the host provides (`cr_message`).
 - **No panic crosses the interface.** Every export runs inside a guard that catches an unwind and returns `CR_STATUS_PANIC` with the panic's message; a test reads the source and fails on an export that doesn't. Catching needs unwinding, so the library builds with the `native` profile (`panic = "unwind"`), and the crate refuses to compile with the release profile's `panic = "abort"`, which stays right for the WebAssembly module. Rust's default panic hook still prints a caught panic's message to standard error.
 - **Versions** (CS-1779): the C interface (`cr_interface_version`), each payload format (by job type), each styling language (by name) and each layout the styling stages write (`CR_VERSIONED_LAYOUT`, by name: the attribute formats, the billboard and decal records, the ramp table and the terrain sample, since interface version 0.2) carry their own `major.minor`. A minor version may add functions, constants, job types, and fields at the end of a payload struct the host passes in (an older host passes a shorter struct, so the runtime reads `version` first, and each field through the raw pointer, never through a reference to the whole struct, a later field only when the host's `version.minor` has it); it never changes an existing function's signature or the layout of `cr_version`, `cr_column` and `cr_message` (those are a major version). `cr_require` refuses another major version, a newer minor version, or an unknown name, naming it. The runtime has no styling language yet (its front ends are empty), so it refuses every language name. Until 1.0, a host also pins one exact runtime release (`cr_runtime_version`).
 - **Memory and alignment:** only the reservation for a result's column can fail softly (`CR_STATUS_NO_MEMORY`); any other allocation failure aborts the process, as Rust's allocator does, and no panic crosses. Every pointer the host builds and the runtime reads or writes through (`error`, `out`, `payload`, `values`) is checked for alignment; a name is read for at most `CR_NAME_MAX` (256) bytes, and a longer one is refused.
-- **Release builds:** `cargo build --release --workspace` is refused by design: the release profile aborts on a panic, which the C crate can't allow (it stops at compile time). Build the WebAssembly module with `npm run runtime` (`-p cesium-runtime-wasm`), the C library with `--profile native -p cesium-runtime-c`, and use `cargo test --workspace` for tests.
-- **The C test program** (`c/test/jobs.c`) links the static library and runs the scale job, then the version and error checks: `npm run runtime:c`. It has run on macOS. The MSVC path in `scripts/ctest.mjs` has been written and read, not run (it passes `/MD` for rustc's dynamic C runtime, also untested).
+- **Release builds:** `cargo build --release --workspace` is refused by design: the release profile aborts on a panic, which the C crate can't allow (it stops at compile time). Build the WebAssembly module with `node scripts/build.mjs` (`-p cesium-runtime-wasm`), the C library with `--profile native -p cesium-runtime-c`, and use `cargo test --workspace` for tests.
+- **The C test program** (`c/test/jobs.c`) links the static library and runs the scale job, then the version and error checks: `node scripts/ctest.mjs`. It has run on macOS. The MSVC path in `scripts/ctest.mjs` has been written and read, not run (it passes `/MD` for rustc's dynamic C runtime, also untested).
 
 ## Versions
 
@@ -154,6 +158,6 @@ The workspace's version (`Cargo.toml`, `[workspace.package]`) is the package's (
 naga is at one version, `=31.0.1` (since CS-1909), pinned in `crates/shader/Cargo.toml` and `Cargo.lock` (a test in 2.0 and one in the crate check that the two agree and that no other crate names naga). Two builds come from it:
 
 - **Natively,** `cargo build --release -p cesium-shader --bin cesium-shader-cli`: a program that validates a WGSL file (`validate <file>`) or writes one entry point as GLSL ES 3.00 (`glsl <vertex|fragment> <entry> <file> [reflection.json]`), for build-time translation of the engine's WebGL 2 entry points (CS-32).
-- **As WebAssembly,** `node cesium-runtime/scripts/build-shader.mjs`: `wasm/cesium_shader.wasm`, with `wasm/cesium_shader.js` to load it from bytes, a compiled module or a response, and `wasm/cesium_shader.size.json`, its size in bytes and brotli (quality 11). A browser fetches it lazily, never with the runtime's own module, which links no naga. Nothing in `@cesium/core` loads it yet; the loader is CS-58's.
+- **As WebAssembly,** `node scripts/build-shader.mjs`: `wasm/cesium_shader.wasm`, with `wasm/cesium_shader.js` to load it from bytes, a compiled module or a response, and `wasm/cesium_shader.size.json`, its size in bytes and brotli (quality 11). A browser fetches it lazily, never with the runtime's own module, which links no naga. Nothing in `@cesium/core` loads it yet; the loader is CS-58's.
 
 CI builds both from a clean checkout (the `runtime` job). `scripts/checkBundle.mjs` holds naga to the shader module's own file in every build. 2.0's tests validate emitted WGSL and write GLSL through the module (`test/shaderModule.ts`).

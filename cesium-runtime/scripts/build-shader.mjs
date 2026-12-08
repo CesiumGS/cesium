@@ -112,16 +112,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       shipped = readFileSync(SHIPPED);
       recorded = readFileSync(SIZES, "utf8");
     } catch {
-      fail("wasm/cesium_shader.wasm or its size record is missing; run `npm run runtime`");
+      fail("wasm/cesium_shader.wasm or its size record is missing; run `node scripts/build-shader.mjs` in cesium-runtime/");
     }
     if (!shipped.equals(built)) {
       fail(
-        `wasm/cesium_shader.wasm (${shipped.length} bytes) isn't what the sources build to (${built.length} bytes); run \`npm run runtime\` and commit it`,
+        `wasm/cesium_shader.wasm (${shipped.length} bytes) isn't what the sources build to (${built.length} bytes); run \`node scripts/build-shader.mjs\` in cesium-runtime/ and commit it`,
       );
     }
     if (recorded !== record) {
       fail(
-        "wasm/cesium_shader.size.json isn't the module's size; run `npm run runtime` and commit it",
+        "wasm/cesium_shader.size.json isn't the module's size; run `node scripts/build-shader.mjs` in cesium-runtime/ and commit it",
       );
     }
     console.log(
