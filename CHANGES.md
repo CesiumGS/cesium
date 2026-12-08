@@ -15,6 +15,7 @@
 - glTF models listing `KHR_blend` in `extensionsRequired` now fail to load. Its blend functions have been ignored since CesiumJS 1.97. [#14114](https://github.com/CesiumGS/cesium/pull/14114)
 - `SymbologyLayer.blendOption` now defaults to `BlendOption.OPAQUE_AND_TRANSLUCENT`, which draws each feature opaque or translucent according to its alpha. The experimental `CircleVectorPrimitive.blendOption` was removed; set `blendOption` on a `SymbologyLayer` instead. [#14177](https://github.com/CesiumGS/cesium/pull/14177)
 - WebP support is now assumed: glTF textures with `EXT_texture_webp` always use their WebP image, and `FeatureDetection.supportsWebP` is removed. [#14166](https://github.com/CesiumGS/cesium/pull/14166)
+- `Model.fromGltfAsync` now rejects, and 3D Tiles raise `Cesium3DTileset.tileFailed`, when a glTF fails to parse or its metadata, skins, animations, outlines, or similar data fail to load, instead of raising `Model.errorEvent`. [#14169](https://github.com/CesiumGS/cesium/pull/14169)
 
 #### Additions :tada:
 

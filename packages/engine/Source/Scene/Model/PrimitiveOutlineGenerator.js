@@ -1,10 +1,4 @@
-import { Check, Frozen, PixelFormat, defined } from "@cesium/core";
-import ContextLimits from "../../Renderer/ContextLimits.js";
-import Sampler from "../../Renderer/Sampler.js";
-import Texture from "../../Renderer/Texture.js";
-import TextureMagnificationFilter from "../../Renderer/TextureMagnificationFilter.js";
-import TextureMinificationFilter from "../../Renderer/TextureMinificationFilter.js";
-import TextureWrap from "../../Renderer/TextureWrap.js";
+import { Check, Frozen, defined } from "@cesium/core";
 
 // glTF does not allow an index value of 65535 because this is the primitive
 // restart value in some APIs.
@@ -539,90 +533,6 @@ PrimitiveOutlineGenerator.prototype.updateAttribute = function (
 
   return result;
 };
-
-/**
- * Create a mip-mapped lookup texture for rendering outlines. The texture is
- * constant, so it is cached on the context.
- *
- * @param {Context} context The context to use for creating the texture
- * @returns {Texture} The outline lookup texture.
- *
- * @private
- */
-PrimitiveOutlineGenerator.createTexture = function (context) {
-  let cache = context.cache.modelOutliningCache;
-  if (!defined(cache)) {
-    cache = context.cache.modelOutliningCache = {};
-  }
-
-  if (defined(cache.outlineTexture)) {
-    return cache.outlineTexture;
-  }
-
-  const maxSize = Math.min(4096, ContextLimits.maximumTextureSize);
-
-  let size = maxSize;
-  const levelZero = createMipLevel(size);
-
-  const mipLevels = [];
-
-  while (size > 1) {
-    size >>= 1;
-    mipLevels.push(createMipLevel(size));
-  }
-
-  const texture = new Texture({
-    context: context,
-    source: {
-      arrayBufferView: levelZero,
-      mipLevels: mipLevels,
-    },
-    width: maxSize,
-    height: 1,
-    pixelFormat: PixelFormat.LUMINANCE,
-    sampler: new Sampler({
-      wrapS: TextureWrap.CLAMP_TO_EDGE,
-      wrapT: TextureWrap.CLAMP_TO_EDGE,
-      minificationFilter: TextureMinificationFilter.LINEAR_MIPMAP_LINEAR,
-      magnificationFilter: TextureMagnificationFilter.LINEAR,
-    }),
-  });
-
-  cache.outlineTexture = texture;
-
-  return texture;
-};
-
-/**
- * Create an outline lookup texture for a single mip level. This is a texture of
- * mostly 0 values, except for the last value which is brighter to indicate
- * the outline.
- *
- * @param {number} size The width of the texture for this mip level
- * @returns {Uint8Array} A typed array containing the texels of the mip level
- *
- * @private
- */
-function createMipLevel(size) {
-  const texture = new Uint8Array(size);
-
-  // This lookup texture creates an outline with width 0.75 px in screen space.
-  texture[size - 1] = 192;
-
-  // As we reach the top of the mip pyramid, a single set pixel becomes a
-  // significant portion of the texture. This doesn't look great when zoomed
-  // out, so attenuate the value by 50% at each level.
-  if (size === 8) {
-    texture[size - 1] = 96;
-  } else if (size === 4) {
-    texture[size - 1] = 48;
-  } else if (size === 2) {
-    texture[size - 1] = 24;
-  } else if (size === 1) {
-    texture[size - 1] = 12;
-  }
-  return texture;
-}
 
 /**
  * A hash set that provides quick lookups of whether an edge exists between

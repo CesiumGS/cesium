@@ -70,27 +70,41 @@ describe(
             const gltfPrimitive = content.gltfPrimitive;
             expect(gltfPrimitive).toBeDefined();
             expect(gltfPrimitive.attributes.length).toBeGreaterThan(0);
-            const positions = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.POSITION,
-            ).typedArray;
+            const positions = content.getTypedArray(
+              ModelUtility.getAttributeBySemantic(
+                gltfPrimitive,
+                VertexAttributeSemantic.POSITION,
+              ),
+            );
 
-            const rotations = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.ROTATION,
-            ).typedArray;
+            const rotations = content.getTypedArray(
+              ModelUtility.getAttributeBySemantic(
+                gltfPrimitive,
+                VertexAttributeSemantic.ROTATION,
+              ),
+            );
 
-            const scales = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.SCALE,
-            ).typedArray;
+            const scales = content.getTypedArray(
+              ModelUtility.getAttributeBySemantic(
+                gltfPrimitive,
+                VertexAttributeSemantic.SCALE,
+              ),
+            );
 
-            const colors = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.COLOR,
-            ).typedArray;
+            const colors = content.getTypedArray(
+              ModelUtility.getAttributeBySemantic(
+                gltfPrimitive,
+                VertexAttributeSemantic.COLOR,
+              ),
+            );
 
             expect(positions.length).toBeGreaterThan(0);
+            expect(
+              ModelUtility.getAttributeBySemantic(
+                gltfPrimitive,
+                VertexAttributeSemantic.POSITION,
+              ).typedArray,
+            ).toBeUndefined();
             expect(rotations.length).toBeGreaterThan(0);
             expect(scales.length).toBeGreaterThan(0);
             expect(colors.length).toBeGreaterThan(0);
@@ -199,18 +213,24 @@ describe(
       );
       const content = tile.content;
 
-      const sourcePositions = ModelUtility.getAttributeBySemantic(
-        content.gltfPrimitive,
-        VertexAttributeSemantic.POSITION,
-      ).typedArray;
-      const sourceRotations = ModelUtility.getAttributeBySemantic(
-        content.gltfPrimitive,
-        VertexAttributeSemantic.ROTATION,
-      ).typedArray;
-      const sourceScales = ModelUtility.getAttributeBySemantic(
-        content.gltfPrimitive,
-        VertexAttributeSemantic.SCALE,
-      ).typedArray;
+      const sourcePositions = content.getTypedArray(
+        ModelUtility.getAttributeBySemantic(
+          content.gltfPrimitive,
+          VertexAttributeSemantic.POSITION,
+        ),
+      );
+      const sourceRotations = content.getTypedArray(
+        ModelUtility.getAttributeBySemantic(
+          content.gltfPrimitive,
+          VertexAttributeSemantic.ROTATION,
+        ),
+      );
+      const sourceScales = content.getTypedArray(
+        ModelUtility.getAttributeBySemantic(
+          content.gltfPrimitive,
+          VertexAttributeSemantic.SCALE,
+        ),
+      );
 
       expect(content.positions).not.toBe(sourcePositions);
       expect(content.rotations).not.toBe(sourceRotations);

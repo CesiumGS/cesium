@@ -23,11 +23,19 @@ import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
  * @implements Cesium3DTileContent
  */
 class GaussianSplat3DTileContent {
-  constructor(loader, tileset, tile, resource) {
+  constructor(loader, tileset, tile, resource, attributeValues) {
     this._tileset = tileset;
     this._tile = tile;
     this._resource = resource;
     this._loader = loader;
+
+    /**
+     * The tightly packed values of the glTF primitive's attributes, loaded
+     * from their data loaders.
+     * @type {Map<Attribute, TypedArray>}
+     * @private
+     */
+    this._attributeValues = attributeValues;
 
     if (!defined(this._tileset.gaussianSplatPrimitive)) {
       this._tileset.gaussianSplatPrimitive = new GaussianSplatPrimitive({
@@ -457,10 +465,6 @@ class GaussianSplat3DTileContent {
       releaseGltfJson: false,
       upAxis: Axis.Y,
       forwardAxis: Axis.Z,
-      // Ensure non-SPZ vertex attributes (e.g. _FEATURE_ID_0) are available as
-      // typed arrays for CPU-side aggregation.  SPZ-decoded attributes already
-      // produce typed arrays regardless of this flag.
-      loadAttributesAsTypedArray: true,
     };
 
     if (defined(gltf.asset)) {
@@ -477,14 +481,36 @@ class GaussianSplat3DTileContent {
 
     const loader = new GltfLoader(loaderOptions);
 
+    let attributeValues;
     try {
       await loader.load();
+      // Load all vertex attributes, including non-SPZ ones like
+      // _FEATURE_ID_0, as typed arrays for CPU-side aggregation
+      const { attributes } = loader.components.scene.nodes[0].primitives[0];
+      attributeValues = await loadAttributeValues(attributes);
     } catch (error) {
       loader.destroy();
       throw new RuntimeError(`Failed to load glTF: ${error.message}`);
     }
 
-    return new GaussianSplat3DTileContent(loader, tileset, tile, resource);
+    return new GaussianSplat3DTileContent(
+      loader,
+      tileset,
+      tile,
+      resource,
+      attributeValues,
+    );
+  }
+
+  /**
+   * Gets the tightly packed values of an attribute of the glTF primitive.
+   *
+   * @param {Attribute} attribute The attribute.
+   * @returns {TypedArray|undefined} The values, or <code>undefined</code> if the attribute has none.
+   * @private
+   */
+  getTypedArray(attribute) {
+    return this._attributeValues.get(attribute);
   }
 
   /**
@@ -507,95 +533,95 @@ class GaussianSplat3DTileContent {
       return;
     }
 
-    if (this._resourcesLoaded) {
-      this.gltfPrimitive = loader.components.scene.nodes[0].primitives[0];
-      this.worldTransform = loader.components.scene.nodes[0].matrix;
-      this._ready = true;
+    this.gltfPrimitive = loader.components.scene.nodes[0].primitives[0];
+    this.worldTransform = loader.components.scene.nodes[0].matrix;
+    this._loader = loader.destroy();
+    this._ready = true;
 
-      // SPZ decode produces Float32Array attributes for these semantics, so
-      // typedArray.slice() preserves the expected runtime type for current data.
-      // If future splat encodings use quantized integer attributes here, revisit
-      // this assumption before relying on the copied array type.
-      this._positions = ModelUtility.getAttributeBySemantic(
+    // SPZ decode produces Float32Array attributes for these semantics, so
+    // typedArray.slice() preserves the expected runtime type for current data.
+    // If future splat encodings use quantized integer attributes here, revisit
+    // this assumption before relying on the copied array type.
+    this._positions = this.getTypedArray(
+      ModelUtility.getAttributeBySemantic(
         this.gltfPrimitive,
         VertexAttributeSemantic.POSITION,
-      ).typedArray.slice();
+      ),
+    ).slice();
 
-      this._rotations = ModelUtility.getAttributeBySemantic(
+    this._rotations = this.getTypedArray(
+      ModelUtility.getAttributeBySemantic(
         this.gltfPrimitive,
         VertexAttributeSemantic.ROTATION,
-      ).typedArray.slice();
+      ),
+    ).slice();
 
-      this._scales = ModelUtility.getAttributeBySemantic(
+    this._scales = this.getTypedArray(
+      ModelUtility.getAttributeBySemantic(
         this.gltfPrimitive,
         VertexAttributeSemantic.SCALE,
-      ).typedArray.slice();
+      ),
+    ).slice();
 
-      const { l, n } = degreeAndCoefFromAttributes(
-        this.gltfPrimitive.attributes,
-      );
-      this._sphericalHarmonicsDegree = l;
-      this._sphericalHarmonicsCoefficientCount = n;
+    const { l, n } = degreeAndCoefFromAttributes(this.gltfPrimitive.attributes);
+    this._sphericalHarmonicsDegree = l;
+    this._sphericalHarmonicsCoefficientCount = n;
 
-      this._packedSphericalHarmonicsData = packSphericalHarmonicsData(this);
+    this._packedSphericalHarmonicsData = packSphericalHarmonicsData(this);
 
-      // Load ALL feature ID sets from the primitive so that custom shaders
-      // can access featureId_0, featureId_1, ... simultaneously.
-      const primitiveFeatureIds = this.gltfPrimitive.featureIds;
-      const allFeatureIds = [];
-      if (defined(primitiveFeatureIds)) {
-        // Sequential fallback IDs are identical across sets, so allocate them
-        // once (lazily) and share the array rather than one Uint32Array per set.
-        let sequentialFeatureIds;
-        for (let i = 0; i < primitiveFeatureIds.length; i++) {
-          const fid = primitiveFeatureIds[i];
-          let data;
-          if (defined(fid.setIndex)) {
-            const attr = ModelUtility.getAttributeBySemantic(
-              this.gltfPrimitive,
-              VertexAttributeSemantic.FEATURE_ID,
-              fid.setIndex,
+    // Load ALL feature ID sets from the primitive so that custom shaders
+    // can access featureId_0, featureId_1, ... simultaneously.
+    const primitiveFeatureIds = this.gltfPrimitive.featureIds;
+    const allFeatureIds = [];
+    if (defined(primitiveFeatureIds)) {
+      // Sequential fallback IDs are identical across sets, so allocate them
+      // once (lazily) and share the array rather than one Uint32Array per set.
+      let sequentialFeatureIds;
+      for (let i = 0; i < primitiveFeatureIds.length; i++) {
+        const fid = primitiveFeatureIds[i];
+        let data;
+        if (defined(fid.setIndex)) {
+          const attr = ModelUtility.getAttributeBySemantic(
+            this.gltfPrimitive,
+            VertexAttributeSemantic.FEATURE_ID,
+            fid.setIndex,
+          );
+          const values = defined(attr) ? this.getTypedArray(attr) : undefined;
+          if (defined(values)) {
+            data = new Uint32Array(values);
+          } else if (defined(attr) && defined(attr.constant)) {
+            // Per glTF 2.0, an accessor without a bufferView is zero-filled.
+            // GltfLoader represents it as a constant (non-SPZ semantics are
+            // not routed through SPZ decoding), so expand it per splat.
+            data = new Uint32Array(this.pointsLength).fill(attr.constant);
+          } else {
+            // The feature ID set references an attribute the primitive does
+            // not have. This is a data error; warn rather than hide it, then
+            // fall back to sequential IDs so the featureId_N shader slots
+            // stay aligned.
+            oneTimeWarning(
+              "GaussianSplatMissingFeatureIdAttribute",
+              `Feature ID set ${i} references attribute _FEATURE_ID_${fid.setIndex} but the primitive does not provide it. Falling back to sequential IDs (0..N-1).`,
             );
-            if (defined(attr) && defined(attr.typedArray)) {
-              data = new Uint32Array(attr.typedArray);
-            } else if (defined(attr) && defined(attr.constant)) {
-              // Per glTF 2.0, an accessor without a bufferView is zero-filled.
-              // GltfLoader represents it as a constant (non-SPZ semantics are
-              // not routed through SPZ decoding), so expand it per splat.
-              data = new Uint32Array(this.pointsLength).fill(attr.constant);
-            } else {
-              // The feature ID set references an attribute the primitive does
-              // not have. This is a data error; warn rather than hide it, then
-              // fall back to sequential IDs so the featureId_N shader slots
-              // stay aligned.
-              oneTimeWarning(
-                "GaussianSplatMissingFeatureIdAttribute",
-                `Feature ID set ${i} references attribute _FEATURE_ID_${fid.setIndex} but the primitive does not provide it. Falling back to sequential IDs (0..N-1).`,
-              );
-            }
           }
-          // Implicit feature IDs (no attribute) use the vertex index per the
-          // EXT_mesh_features spec. The same shared sequential array is reused
-          // as the fallback when a declared attribute is missing its data.
-          if (!defined(data)) {
-            if (!defined(sequentialFeatureIds)) {
-              const count = this.pointsLength;
-              sequentialFeatureIds = new Uint32Array(count);
-              for (let j = 0; j < count; j++) {
-                sequentialFeatureIds[j] = j;
-              }
-            }
-            data = sequentialFeatureIds;
-          }
-          allFeatureIds.push(data);
         }
+        // Implicit feature IDs (no attribute) use the vertex index per the
+        // EXT_mesh_features spec. The same shared sequential array is reused
+        // as the fallback when a declared attribute is missing its data.
+        if (!defined(data)) {
+          if (!defined(sequentialFeatureIds)) {
+            const count = this.pointsLength;
+            sequentialFeatureIds = new Uint32Array(count);
+            for (let j = 0; j < count; j++) {
+              sequentialFeatureIds[j] = j;
+            }
+          }
+          data = sequentialFeatureIds;
+        }
+        allFeatureIds.push(data);
       }
-      this._allFeatureIds = allFeatureIds;
-
-      return;
     }
-
-    this._resourcesLoaded = loader.process(frameState);
+    this._allFeatureIds = allFeatureIds;
   }
 
   /**
@@ -722,7 +748,6 @@ class GaussianSplat3DTileContent {
     this._ready = false;
     this._group = undefined;
     this._metadata = undefined;
-    this._resourcesLoaded = false;
     this._lastSplatTransform = undefined;
 
     if (defined(this._loader)) {
@@ -732,6 +757,34 @@ class GaussianSplat3DTileContent {
 
     return destroyObject(this);
   }
+}
+
+/**
+ * Loads the values of attributes into tightly packed typed arrays.
+ *
+ * @param {ModelComponents.Attribute[]} attributes The attributes to load
+ * @returns {Promise<Map<Attribute, TypedArray>>} The packed values of each attribute
+ * @private
+ */
+async function loadAttributeValues(attributes) {
+  const attributeValues = new Map();
+  const promises = [];
+  for (let i = 0; i < attributes.length; i++) {
+    const attribute = attributes[i];
+    const vertexDataLoader = attribute.vertexDataLoader;
+    if (defined(vertexDataLoader)) {
+      promises.push(
+        vertexDataLoader.load().then(function () {
+          attributeValues.set(
+            attribute,
+            vertexDataLoader.getPackedTypedArray(attribute),
+          );
+        }),
+      );
+    }
+  }
+  await Promise.all(promises);
+  return attributeValues;
 }
 
 function getShAttributePrefix(attribute) {
@@ -863,17 +916,16 @@ function packSphericalHarmonicsData(tileContent) {
   const packedStride = stride * (2 / 3);
   for (let i = 0; i < shAttributes.length; i++) {
     const { l, n } = extractSHDegreeAndCoef(shAttributes[i].name);
+    const values = tileContent.getTypedArray(shAttributes[i]);
     for (let j = 0; j < tileContent.pointsLength; j++) {
       //interleave the data
       const packedBase = (base[l - 1] * 2) / 3;
       const idx = j * packedStride + packedBase + n * 2;
       const src = j * 3;
       packedData[idx] =
-        float32ToFloat16(shAttributes[i].typedArray[src]) |
-        (float32ToFloat16(shAttributes[i].typedArray[src + 1]) << 16);
-      packedData[idx + 1] = float32ToFloat16(
-        shAttributes[i].typedArray[src + 2],
-      );
+        float32ToFloat16(values[src]) |
+        (float32ToFloat16(values[src + 1]) << 16);
+      packedData[idx + 1] = float32ToFloat16(values[src + 2]);
     }
   }
   return packedData;

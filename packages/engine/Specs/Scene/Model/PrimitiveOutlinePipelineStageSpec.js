@@ -8,6 +8,7 @@ import {
   Resource,
   ResourceCache,
 } from "../../../index.js";
+import createContext from "../../../../../Specs/createContext.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
 import loadModelGpuResources from "./loadModelGpuResources.js";
@@ -144,6 +145,42 @@ describe(
         expect(outlineCoordinates.offsetInBytes).toBe(0);
         expect(outlineCoordinates.strideInBytes).not.toBeDefined();
         expect(outlineCoordinates.normalize).toBe(false);
+      });
+    });
+
+    it("creates the outline texture once per context", function () {
+      return loadGltf(boxWithPrimitiveOutline).then(function (gpuResources) {
+        const [node] = gpuResources.components.nodes;
+        const [primitive] = node.primitives;
+        const context = createContext();
+        const frameState = {
+          context: context,
+        };
+
+        const renderResources = mockRenderResources(gpuResources);
+        PrimitiveOutlinePipelineStage.process(
+          renderResources,
+          primitive,
+          frameState,
+        );
+        const outlineTexture =
+          renderResources.uniformMap.model_outlineTexture();
+        expect(outlineTexture).toBeDefined();
+        expect(context.cache.modelOutliningCache.outlineTexture).toBe(
+          outlineTexture,
+        );
+
+        const otherRenderResources = mockRenderResources(gpuResources);
+        PrimitiveOutlinePipelineStage.process(
+          otherRenderResources,
+          primitive,
+          frameState,
+        );
+        expect(otherRenderResources.uniformMap.model_outlineTexture()).toBe(
+          outlineTexture,
+        );
+
+        context.destroyForSpecs();
       });
     });
   },

@@ -141,6 +141,26 @@ describe(
       });
     });
 
+    it("load() combines the transforms and creates the structural metadata", async function () {
+      const resource = Resource.createIfNeeded(withRtcCenterUrl);
+      const arrayBuffer = await Resource.fetchArrayBuffer({
+        url: withRtcCenterUrl,
+      });
+      const loader = new B3dmLoader({
+        b3dmResource: resource,
+        arrayBuffer: arrayBuffer,
+      });
+      b3dmLoaders.push(loader);
+      await loader.load();
+
+      const components = loader.components;
+      expect(components.structuralMetadata.getPropertyTable(0).count).toBe(10);
+      expect(components.transform).toEqual(
+        Matrix4.fromTranslation(new Cartesian3(0.1, 0.2, 0.3)),
+      );
+      expect(loader._arrayBuffer).not.toBeDefined();
+    });
+
     it("loads BatchTableHierarchy", function () {
       return loadB3dm(withBatchTableHierarchy).then(function (loader) {
         const components = loader.components;
