@@ -351,9 +351,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       const collection = new Cesium3DTilesetAreaSelectionCollection();
       collection.add(createArea(2.0, 2.0));
 
-      expect(collection.combine(0, createTile(2.0), false)).toBe(
-        AreaDecision.DEFER,
-      );
+      expect(collection.combine(0, createTile(2.0))).toBe(AreaDecision.DEFER);
     });
 
     it("defers when the mask holds no area of the collection", () => {
@@ -362,7 +360,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       collection.add(createArea(2.0, 2.0));
       collection.add(createArea(2.0, 2.0));
 
-      expect(collection.combine(0b1000, createTile(2.0), false)).toBe(
+      expect(collection.combine(0b1000, createTile(2.0))).toBe(
         AreaDecision.DEFER,
       );
     });
@@ -372,9 +370,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       collection.add(createArea(2.0, 2.0));
       collection.add(createArea(32.0, 32.0));
 
-      expect(collection.combine(0b11, createTile(2.0), false)).toBe(
-        AreaDecision.STOP,
-      );
+      expect(collection.combine(0b11, createTile(2.0))).toBe(AreaDecision.STOP);
     });
 
     it("refines when any area refines", () => {
@@ -382,7 +378,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       collection.add(createArea(2.0, 2.0));
       collection.add(createArea(32.0, 32.0));
 
-      expect(collection.combine(0b11, createTile(32.0), false)).toBe(
+      expect(collection.combine(0b11, createTile(32.0))).toBe(
         AreaDecision.REFINE,
       );
     });
@@ -393,7 +389,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       collection.add(createArea(2.0, 2.0));
       collection.add(createArea(32.0, 32.0, secondMeasure));
 
-      expect(collection.combine(0b11, createTile(32.0), false)).toBe(
+      expect(collection.combine(0b11, createTile(32.0))).toBe(
         AreaDecision.REFINE,
       );
       expect(secondMeasure).not.toHaveBeenCalled();
@@ -404,7 +400,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       collection.add(createArea(2.0, 16.0));
       collection.add(createArea(32.0, 32.0));
 
-      expect(collection.combine(0b11, createTile(8.0), false)).toBe(
+      expect(collection.combine(0b11, createTile(8.0))).toBe(
         AreaDecision.DEFER,
       );
     });
@@ -416,7 +412,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       collection.add(createArea(2.0, 2.0, firstMeasure));
       collection.add(createArea(2.0, 2.0, secondMeasure));
 
-      collection.combine(0b10, createTile(2.0), false);
+      collection.combine(0b10, createTile(2.0));
 
       expect(firstMeasure).not.toHaveBeenCalled();
       expect(secondMeasure).toHaveBeenCalled();
@@ -428,7 +424,7 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       collection.add(createArea(2.0, 2.0, measure));
       const tile = createTile(4.0, 3);
 
-      collection.combine(0b1, tile, false);
+      collection.combine(0b1, tile);
 
       expect(measure).toHaveBeenCalledWith(tile, 3);
     });
@@ -441,11 +437,11 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
 
       // The geometric error area stops at 1, but at depth 1 the depth
       // measure is 0.5, which is coarser than 0.25.
-      expect(collection.combine(0b11, createTile(1.0, 1), false)).toBe(
+      expect(collection.combine(0b11, createTile(1.0, 1))).toBe(
         AreaDecision.REFINE,
       );
       // At depth 2 the depth measure is 0.25, so both areas stop.
-      expect(collection.combine(0b11, createTile(1.0, 2), false)).toBe(
+      expect(collection.combine(0b11, createTile(1.0, 2))).toBe(
         AreaDecision.STOP,
       );
     });
@@ -591,6 +587,161 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
       expect(collection.applyRange(tile, false, false, 0.1, 0.5)).toBe(
         0.5 + CesiumMath.EPSILON5,
       );
+    });
+  });
+
+  describe("areas from the factories", () => {
+    const AreaDecision = Cesium3DTilesetAreaSelectionCollection.AreaDecision;
+    const threshold = 16.0;
+    const refinedError = threshold + CesiumMath.EPSILON5 * threshold;
+
+    function createTile(geometricError, depth, mask) {
+      return {
+        geometricError: geometricError,
+        parent: undefined,
+        _areaSelectionDepth: depth,
+        _areaSelectionMask: mask,
+      };
+    }
+
+    // Bounds the camera error the way Cesium3DTile.getScreenSpaceError does
+    function bound(collection, tile, cameraError) {
+      return collection.applyRange(tile, false, false, cameraError, threshold);
+    }
+
+    it("stops at depth n with a fixed depth of n", () => {
+      const collection = new Cesium3DTilesetAreaSelectionCollection();
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromDepth({ area: region, depth: 3 }),
+      );
+      const above = createTile(1.0, 2, 0b1);
+      const at = createTile(1.0, 3, 0b1);
+
+      expect(collection.combine(0b1, above)).toBe(AreaDecision.REFINE);
+      expect(bound(collection, above, 3.0)).toBe(refinedError);
+
+      expect(collection.combine(0b1, at)).toBe(AreaDecision.STOP);
+      expect(bound(collection, at, 40.0)).toBe(threshold);
+    });
+
+    it("leaves the depths inside a depth range to the camera", () => {
+      const collection = new Cesium3DTilesetAreaSelectionCollection();
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromDepth({
+          area: region,
+          minimumDepth: 1,
+          maximumDepth: 4,
+        }),
+      );
+
+      expect(collection.combine(0b1, createTile(1.0, 0, 0b1))).toBe(
+        AreaDecision.REFINE,
+      );
+      expect(collection.combine(0b1, createTile(1.0, 1, 0b1))).toBe(
+        AreaDecision.DEFER,
+      );
+      expect(collection.combine(0b1, createTile(1.0, 3, 0b1))).toBe(
+        AreaDecision.DEFER,
+      );
+      expect(collection.combine(0b1, createTile(1.0, 4, 0b1))).toBe(
+        AreaDecision.STOP,
+      );
+
+      const inside = createTile(1.0, 2, 0b1);
+      expect(bound(collection, inside, 3.0)).toBe(3.0);
+      expect(bound(collection, inside, 40.0)).toBe(40.0);
+    });
+
+    it("combines a fixed area with an overlapping range", () => {
+      const collection = new Cesium3DTilesetAreaSelectionCollection();
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          geometricError: 4.0,
+        }),
+      );
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          minimumGeometricError: 2.0,
+          maximumGeometricError: 16.0,
+        }),
+      );
+
+      // Coarser than the fixed area: the fixed area refines
+      const coarse = createTile(8.0, 0, 0b11);
+      expect(collection.combine(0b11, coarse)).toBe(AreaDecision.REFINE);
+      expect(bound(collection, coarse, 3.0)).toBe(refinedError);
+
+      // At the fixed level: the fixed area stops, but the range allows finer
+      // tiles, so the camera decides
+      const fixed = createTile(4.0, 0, 0b11);
+      expect(collection.combine(0b11, fixed)).toBe(AreaDecision.DEFER);
+      expect(bound(collection, fixed, 40.0)).toBe(40.0);
+
+      // At the fine end of the range: both stop
+      const fine = createTile(2.0, 0, 0b11);
+      expect(collection.combine(0b11, fine)).toBe(AreaDecision.STOP);
+      expect(bound(collection, fine, 40.0)).toBe(threshold);
+    });
+
+    it("reaches the fine bound of a fixed area nested in a coarser one", () => {
+      const collection = new Cesium3DTilesetAreaSelectionCollection();
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          geometricError: 8.0,
+        }),
+      );
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          geometricError: 2.0,
+        }),
+      );
+
+      // Only in the outer area: stops at the outer level
+      const outerOnly = createTile(8.0, 0, 0b01);
+      expect(collection.combine(0b01, outerOnly)).toBe(AreaDecision.STOP);
+      expect(bound(collection, outerOnly, 40.0)).toBe(threshold);
+
+      // In both areas: the inner area refines past the outer level
+      const between = createTile(4.0, 0, 0b11);
+      expect(collection.combine(0b11, between)).toBe(AreaDecision.REFINE);
+      expect(bound(collection, between, 3.0)).toBe(refinedError);
+
+      // In both areas, at the inner level: both stop
+      const inner = createTile(2.0, 0, 0b11);
+      expect(collection.combine(0b11, inner)).toBe(AreaDecision.STOP);
+      expect(bound(collection, inner, 40.0)).toBe(threshold);
+    });
+
+    it("combines a depth area and a geometric error area on the same tile", () => {
+      const collection = new Cesium3DTilesetAreaSelectionCollection();
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          geometricError: 2.0,
+        }),
+      );
+      collection.add(
+        Cesium3DTilesetAreaSelection.fromDepth({ area: region, depth: 2 }),
+      );
+
+      // Fine enough by geometric error, too shallow by depth
+      const shallow = createTile(1.0, 1, 0b11);
+      expect(collection.combine(0b11, shallow)).toBe(AreaDecision.REFINE);
+      expect(bound(collection, shallow, 3.0)).toBe(refinedError);
+
+      // Deep enough by depth, too coarse by geometric error
+      const coarse = createTile(4.0, 2, 0b11);
+      expect(collection.combine(0b11, coarse)).toBe(AreaDecision.REFINE);
+      expect(bound(collection, coarse, 3.0)).toBe(refinedError);
+
+      // Fine enough by both
+      const both = createTile(2.0, 2, 0b11);
+      expect(collection.combine(0b11, both)).toBe(AreaDecision.STOP);
+      expect(bound(collection, both, 40.0)).toBe(threshold);
     });
   });
 });
