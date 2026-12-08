@@ -206,6 +206,8 @@ class VectorStyle {
    * style are not applied.
    * <p>
    * Collections that no symbolizer applies to keep their default appearance.
+   * This is temporary while only point symbolizers exist; a compiled layer
+   * will eventually be drawn only by its style.
    * </p>
    *
    * @param {FeatureLayer} featureLayer The layer to draw.
