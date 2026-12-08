@@ -11,6 +11,9 @@
 #### Additions :tada:
 
 - Added `ControllerHost.controllers` to get the controllers registered to a scene. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+- Added `Model.nodes`, `Model.rootNodes`, `ModelNode.parent`, and `ModelNode.children` to facilitate traversal of the glTF node hierarchy in the Model class. This now includes unnamed nodes, as well. Also added `ModelNode.computeWorldMatrix` to get a node's local-to-world transform. [#13970](https://github.com/CesiumGS/cesium/pull/13970)
+- Added `ModelPrimitive` and `ModelNode.primitives` for programmatic access to a model's primitives, including a per-primitive `show` flag. [#13971](https://github.com/CesiumGS/cesium/pull/13971)
+- Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
 - Added experimental `ModelInstanceCollection` for drawing many copies of a glTF model with GPU instancing. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
 
 #### Fixes :wrench:
@@ -32,6 +35,7 @@
 - `Cesium3DTileset.fromUrl` and `Cesium3DTilesVoxelProvider.fromUrl` now load 3D Tiles 2.0 tilesets. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 - Added experimental `VectorStyle`, `VectorStyleRule`, and `CircleSymbolizer` for styling vector data with rules written in the 3D Tiles Styling language. [#14058](https://github.com/CesiumGS/cesium/pull/14058)
 - Added experimental `SymbologyLayer`, `SymbologyLayerCollection`, and `VectorPrimitiveGroup`. A `VectorStyleRule` draws its features with one or more symbology layers, ordered across the style by `SymbologyLayer.zIndex`, and `VectorStyle.createPrimitives` returns a `VectorPrimitiveGroup`. [#14120](https://github.com/CesiumGS/cesium/pull/14120)
+- Added experimental `VectorStyle.compile`, which draws a feature layer from a tileset, `MVTDataProvider`, or `GeoJsonFeatureLayerProvider` with the style. [#14122](https://github.com/CesiumGS/cesium/pull/14122)
 
 #### Deprecated :hourglass_flowing_sand:
 
