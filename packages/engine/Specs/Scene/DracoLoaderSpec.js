@@ -69,6 +69,31 @@ describe("Scene/DracoLoader", function () {
     ]);
   });
 
+  it("drops queued decodes that are cancelled before they start", async function () {
+    spyOn(TaskProcessor.prototype, "initWebAssemblyModule").and.returnValue(
+      Promise.resolve(true),
+    );
+    spyOn(TaskProcessor.prototype, "scheduleTask").and.returnValues(
+      Promise.resolve("result0"),
+      undefined, // busy: decode 2 stays queued
+      Promise.resolve("result2"),
+    );
+
+    const promise0 = DracoLoader.decodeBufferView(createDecodeOptions());
+    const promise1 = DracoLoader.decodeBufferView(
+      createDecodeOptions(),
+      () => true,
+    );
+    const promise2 = DracoLoader.decodeBufferView(createDecodeOptions());
+
+    await expectAsync(promise0).toBeResolvedTo("result0");
+    await expectAsync(promise1).toBeRejectedWithError(
+      RuntimeError,
+      "Draco decode was cancelled.",
+    );
+    await expectAsync(promise2).toBeResolvedTo("result2");
+  });
+
   it("waits for the decoder to initialize", async function () {
     spyOn(TaskProcessor.prototype, "initWebAssemblyModule").and.returnValue(
       Promise.resolve(true),

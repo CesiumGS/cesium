@@ -24,12 +24,14 @@ class DracoLoader {
    * and queued decodes start in order as decoder workers become available.
    * @private
    *
+   * @param {object} parameters The decode parameters.
+   * @param {function(): boolean} [isCancelled] Returns <code>true</code> when the result is no longer needed. A queued decode that is cancelled before it starts is dropped, and its promise rejects.
    * @returns {Promise} A promise that resolves to the decoded point cloud.
    *
    * @exception {RuntimeError} Draco decoder could not be initialized.
    */
-  static decodePointCloud(parameters) {
-    return queueDecode(parameters, [parameters.buffer.buffer]);
+  static decodePointCloud(parameters, isCancelled) {
+    return queueDecode(parameters, [parameters.buffer.buffer], isCancelled);
   }
 
   /**
@@ -41,14 +43,15 @@ class DracoLoader {
    * @param {object} options.bufferView The glTF buffer view object.
    * @param {Object<string, number>} options.compressedAttributes The compressed attributes.
    * @param {boolean} options.dequantizeInShader Whether POSITION and NORMAL attributes should be dequantized on the GPU.
+   * @param {function(): boolean} [isCancelled] Returns <code>true</code> when the result is no longer needed. A queued decode that is cancelled before it starts is dropped, and its promise rejects.
    *
    * @returns {Promise} A promise that resolves to the decoded indices and attributes.
    * @private
    *
    * @exception {RuntimeError} Draco decoder could not be initialized.
    */
-  static decodeBufferView(options) {
-    return queueDecode(options, [options.array.buffer]);
+  static decodeBufferView(options, isCancelled) {
+    return queueDecode(options, [options.array.buffer], isCancelled);
   }
 }
 
@@ -83,10 +86,11 @@ async function initializeDecoder(processor) {
  *
  * @param {object} parameters The parameters to send to the decoder worker.
  * @param {Transferable[]} transferableObjects Objects to transfer to the worker.
+ * @param {function(): boolean} [isCancelled] Returns <code>true</code> when the result is no longer needed.
  * @returns {Promise} A promise that resolves to the decoded data.
  * @private
  */
-function queueDecode(parameters, transferableObjects) {
+function queueDecode(parameters, transferableObjects, isCancelled) {
   DracoLoader._getDecoderTaskProcessor();
   if (defined(DracoLoader._error)) {
     return Promise.reject(DracoLoader._error);
@@ -96,6 +100,7 @@ function queueDecode(parameters, transferableObjects) {
     DracoLoader._decodeQueue.enqueue({
       parameters: parameters,
       transferableObjects: transferableObjects,
+      isCancelled: isCancelled,
       resolve: resolve,
       reject: reject,
     });
@@ -127,6 +132,12 @@ function startQueuedDecodes() {
   const decoderTaskProcessor = DracoLoader._decoderTaskProcessor;
   while (queue.length > 0) {
     const decode = queue.peek();
+    if (defined(decode.isCancelled) && decode.isCancelled()) {
+      queue.dequeue();
+      decode.reject(new RuntimeError("Draco decode was cancelled."));
+      continue;
+    }
+
     const promise = decoderTaskProcessor.scheduleTask(
       decode.parameters,
       decode.transferableObjects,

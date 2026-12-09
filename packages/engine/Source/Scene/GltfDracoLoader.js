@@ -130,6 +130,7 @@ async function loadResources(loader) {
 
     const results = await DracoLoader.decodeBufferView(
       getDecodeOptions(loader, bufferViewLoader.typedArray),
+      () => loader.isDestroyed(),
     );
 
     if (loader.isDestroyed()) {
