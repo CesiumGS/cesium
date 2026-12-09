@@ -8,6 +8,7 @@ import {
   DeveloperError,
   Ellipsoid,
   Frozen,
+  Math as CesiumMath,
   Matrix3,
   OrientedBoundingBox,
   Rectangle,
@@ -17,9 +18,12 @@ import {
 
 /**
  * Creates six inward-facing planes, one per face of an oriented bounding box.
+ * A box with one zero-length axis is flat: the two planes for that axis sit at
+ * the center, so the volume is a thin sheet.
  *
  * @param {OrientedBoundingBox} obb The box.
  * @returns {CullingVolume} The culling volume.
+ * @exception {DeveloperError} options.area must not be flat in more than one direction.
  * @private
  */
 function createCullingVolumeFromOrientedBoundingBox(obb) {
@@ -27,9 +31,44 @@ function createCullingVolumeFromOrientedBoundingBox(obb) {
   const center = obb.center;
   const planes = [];
 
+  const axes = [];
+  let flatIndex = -1;
   for (let i = 0; i < 3; ++i) {
     const axis = Matrix3.getColumn(halfAxes, i, new Cartesian3());
-    const normal = Cartesian3.normalize(axis, new Cartesian3());
+    if (Cartesian3.magnitude(axis) < CesiumMath.EPSILON10) {
+      if (flatIndex !== -1) {
+        throw new DeveloperError(
+          "options.area must not be flat in more than one direction.",
+        );
+      }
+      flatIndex = i;
+    }
+    axes.push(axis);
+  }
+
+  // A flat box: the normal of the flat axis is perpendicular to the other two
+  let flatNormal;
+  if (flatIndex !== -1) {
+    flatNormal = Cartesian3.cross(
+      axes[(flatIndex + 1) % 3],
+      axes[(flatIndex + 2) % 3],
+      new Cartesian3(),
+    );
+    if (Cartesian3.magnitude(flatNormal) < CesiumMath.EPSILON10) {
+      // The other two axes are parallel, so the box is a line
+      throw new DeveloperError(
+        "options.area must not be flat in more than one direction.",
+      );
+    }
+    Cartesian3.normalize(flatNormal, flatNormal);
+  }
+
+  for (let i = 0; i < 3; ++i) {
+    const axis = axes[i];
+    const normal =
+      i === flatIndex
+        ? Cartesian3.clone(flatNormal, new Cartesian3())
+        : Cartesian3.normalize(axis, new Cartesian3());
     const flipped = Cartesian3.negate(normal, new Cartesian3());
 
     const point0 = Cartesian3.subtract(center, axis, new Cartesian3());
@@ -174,6 +213,7 @@ class Cesium3DTilesetAreaSelection {
    * @exception {DeveloperError} options.area is required.
    * @exception {DeveloperError} options.area must be a region, an OrientedBoundingBox, or a BoundingSphere.
    * @exception {DeveloperError} options.area.minimumHeight must be less than or equal to options.area.maximumHeight.
+   * @exception {DeveloperError} options.area must not be flat in more than one direction.
    * @exception {DeveloperError} options.measure must be a function.
    * @exception {DeveloperError} options.minimumMeasure must be a number.
    * @exception {DeveloperError} options.maximumMeasure must be a number.
