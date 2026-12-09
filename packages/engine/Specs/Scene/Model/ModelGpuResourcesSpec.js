@@ -1,6 +1,7 @@
 import { RuntimeError, defined } from "@cesium/core";
 import {
   GltfLoader,
+  GltfVertexBufferLoader,
   GltfVertexDataLoader,
   I3dmLoader,
   InstanceAttributeSemantic,
@@ -366,6 +367,33 @@ describe(
       await expectAsync(
         waitForLoaderProcess(gpuResources, scene),
       ).toBeRejectedWithError(RuntimeError, /Failed to load vertex data/);
+    });
+
+    it("stops processing and releases its loaders once a buffer fails to load", async function () {
+      const loader = createGltfLoader(triangle);
+      await loader.load();
+      spyOn(GltfVertexDataLoader.prototype, "load").and.callFake(() =>
+        Promise.reject(new RuntimeError("Failed to load vertex data")),
+      );
+
+      const gpuResources = new ModelGpuResources({ modelSource: loader });
+      gpuResourcesToDestroy.push(gpuResources);
+      await expectAsync(
+        waitForLoaderProcess(gpuResources, scene),
+      ).toBeRejectedWithError(RuntimeError, /Failed to load vertex data/);
+
+      // Later frames don't report the error again
+      for (let i = 0; i < 3; i++) {
+        expect(gpuResources.process(scene.frameState)).toBe(false);
+      }
+
+      const remainingLoaders = Object.values(ResourceCache.cacheEntries).map(
+        (cacheEntry) => cacheEntry.resourceLoader,
+      );
+      for (const remainingLoader of remainingLoaders) {
+        expect(remainingLoader).not.toBeInstanceOf(GltfVertexBufferLoader);
+        expect(remainingLoader).not.toBeInstanceOf(GltfVertexDataLoader);
+      }
     });
 
     it("destroys its buffers, releases its loaders, and destroys the model source", async function () {
