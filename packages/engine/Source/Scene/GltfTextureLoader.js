@@ -308,6 +308,9 @@ async function transcodeKtx2(textureLoader, context) {
       return;
     }
 
+    // The KTX2 bytes can't be used, so release them
+    textureLoader._resourceCache.unload(textureLoader._imageLoader);
+    textureLoader._imageLoader = undefined;
     textureLoader._error = error;
     textureLoader._state = GpuResourceLoaderState.FAILED;
   }
