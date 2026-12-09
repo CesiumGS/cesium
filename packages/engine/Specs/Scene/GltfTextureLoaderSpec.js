@@ -4,6 +4,7 @@ import {
   GltfTextureLoader,
   GltfLoaderUtil,
   JobScheduler,
+  KTX2Transcoder,
   Resource,
   ResourceCache,
   Texture,
@@ -440,6 +441,40 @@ describe(
       ResourceCache.unload(imageLoader);
       expect(imageLoader.isDestroyed()).toBe(true);
       expect(textureLoader.texture.isDestroyed()).toBe(false);
+      textureLoader.destroy();
+    });
+
+    it("releases the image loader when KTX2 transcoding fails", async function () {
+      spyOn(KTX2Transcoder, "transcode").and.callFake(() =>
+        Promise.reject(new RuntimeError("Transcoding failed")),
+      );
+
+      const textureInfo = gltfKtx2.materials[0].emissiveTexture;
+      const imageLoader = getImageLoader(
+        gltfKtx2,
+        textureInfo,
+        gltfKtx2BaseResource,
+      );
+      const textureLoader = new GltfTextureLoader({
+        resourceCache: ResourceCache,
+        imageLoader: imageLoader,
+        textureReader: GltfLoaderUtil.createModelTextureReader({
+          gltf: gltfKtx2,
+          textureInfo: textureInfo,
+        }),
+      });
+      const cacheEntry = ResourceCache.cacheEntries[imageLoader.cacheKey];
+      expect(cacheEntry.referenceCount).toBe(2);
+
+      await expectAsync(
+        waitForLoaderProcess(textureLoader, scene),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        "Failed to load texture\nTranscoding failed",
+      );
+      expect(cacheEntry.referenceCount).toBe(1);
+
+      ResourceCache.unload(imageLoader);
       textureLoader.destroy();
     });
 
