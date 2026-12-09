@@ -1110,11 +1110,7 @@ Cesium3DTile.prototype.updateVisibility = function (frameState) {
     : CullingVolume.MASK_INDETERMINATE;
   this.updateTransform(parentTransform, frameState);
   const areaSelections = tileset._areaSelections;
-  if (
-    defined(areaSelections) &&
-    areaSelections.length > 0 &&
-    frameState.mode === SceneMode.SCENE3D
-  ) {
+  if (defined(areaSelections) && areaSelections.length > 0) {
     this._areaSelectionDepth = defined(parent)
       ? parent._areaSelectionDepth + 1
       : 0;

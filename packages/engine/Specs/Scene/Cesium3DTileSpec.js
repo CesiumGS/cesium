@@ -871,15 +871,17 @@ describe(
         expect(grandchild._areaSelectionDepth).toBe(2);
       });
 
-      it("clears the area selection mask outside 3D", function () {
-        const tileset = createTileset(createCollection());
-        const root = createTile(tileset, 500.0, 600.0);
-        root._areaSelectionMask = 1;
-        scene.frameState.mode = SceneMode.COLUMBUS_VIEW;
+      it("computes the area selection mask in 2D and Columbus view", function () {
+        for (const mode of [SceneMode.SCENE2D, SceneMode.COLUMBUS_VIEW]) {
+          const tileset = createTileset(createCollection());
+          const root = createTile(tileset, 500.0, 600.0);
+          scene.frameState.mode = mode;
 
-        root.updateVisibility(scene.frameState);
+          root.updateVisibility(scene.frameState);
 
-        expect(root._areaSelectionMask).toBe(0);
+          expect(root._areaSelectionMask).toBe(0b11);
+          expect(root._areaSelectionDepth).toBe(0);
+        }
       });
 
       it("computes the area selection mask after the transform is updated", function () {

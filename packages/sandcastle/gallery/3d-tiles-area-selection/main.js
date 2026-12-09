@@ -227,6 +227,19 @@ if (Cesium.defined(tileset)) {
   tileset.debugColorizeTiles = true;
   tileset.debugShowBoundingVolume = true;
 
+  // After switching between 3D, 2D, and Columbus view, fly back to the tileset
+  viewer.scene.morphComplete.addEventListener(function () {
+    viewer.zoomTo(tileset);
+  });
+
+  // The home button flies to the tileset instead of the whole globe
+  viewer.homeButton.viewModel.command.beforeExecute.addEventListener(
+    function (event) {
+      event.cancel = true;
+      viewer.zoomTo(tileset);
+    },
+  );
+
   // Fixed mode uses one slider. Range mode uses two that push each other,
   // so that the minimum stays at or below the maximum.
   const fixedSlider = createSlider("Geometric error", function (value) {

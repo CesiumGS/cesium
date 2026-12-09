@@ -308,9 +308,9 @@ function checkDepth(depth, name) {
  * their bounding sphere.
  * </p>
  * <p>
- * Areas apply only in 3D, and only to the tiles the camera's traversal visits.
- * Tiles in an area that the camera does not see are not loaded. In 2D and
- * Columbus view, the camera decides as usual.
+ * Areas apply in every scene mode, and only to the tiles the camera's
+ * traversal visits. Tiles in an area that the camera does not see are not
+ * loaded.
  * </p>
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
