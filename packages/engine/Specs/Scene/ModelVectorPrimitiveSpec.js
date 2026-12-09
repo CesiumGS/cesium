@@ -1,5 +1,6 @@
 import { Cartesian3, HeadingPitchRange, JulianDate } from "@cesium/core";
 import {
+  Axis,
   BufferPoint,
   BufferPointCollection,
   ModelInstanceCollection,
@@ -148,6 +149,36 @@ describe(
       });
 
       expect(primitive._renderContext.models[0].length).toBe(1);
+    });
+
+    it("uses the glTF axes of the tileset for models of tile features", function () {
+      collection.add(
+        {
+          position: positionA,
+          pickObject: {
+            content: {
+              tileset: { _modelUpAxis: Axis.Z, _modelForwardAxis: Axis.X },
+            },
+          },
+        },
+        new BufferPoint(),
+      );
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.callThrough();
+      scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl }),
+      );
+
+      scene.renderForSpecs();
+
+      expect(fromGltfAsync).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          upAxis: Axis.Z,
+          forwardAxis: Axis.X,
+        }),
+      );
     });
 
     it("resolves a relative url against the tile content of the point's feature", async function () {

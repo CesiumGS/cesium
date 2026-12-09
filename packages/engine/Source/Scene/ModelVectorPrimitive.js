@@ -14,13 +14,14 @@ import ModelInstanceCollection from "./Model/ModelInstanceCollection.js";
 import VectorPrimitive from "./VectorPrimitive.js";
 
 /** @import FrameState from "./FrameState.js"; */
+/** @import Axis from "./Axis.js"; */
 /** @import BufferPointCollection from "./BufferPointCollection.js"; */
 /** @import { BufferPrimitiveChangeTracker } from "./BufferPrimitiveCollection.js"; */
 
 /**
  * @typedef {object} ModelVectorPrimitiveOptions
  * @property {BufferPointCollection} collection The points drawn by the vector primitive.
- * @property {string|Resource|function(BufferPoint): (string|Resource|undefined)} url The url of the glTF model drawn at each point. Points without a url are not drawn. A relative url is resolved against the tile content the point's feature was loaded from, if any.
+ * @property {string|Resource|function(BufferPoint): (string|Resource|undefined)} url The url of the glTF model drawn at each point. Points without a url are not drawn. A relative url is resolved against the tile content the point's feature was loaded from, if any. Models of features loaded from tile content use the glTF up and forward axes of the tileset.
  * @property {number|function(BufferPoint): number} [scale=1.0] Uniform scale of each model. Points with a scale that is not positive are not drawn.
  * @property {number|function(BufferPoint): number} [heading=0.0] Heading of each model, in radians, as in {@link HeadingPitchRoll#heading}.
  * @property {function(BufferPoint): boolean} [filter] Whether each point is drawn. Points hidden with {@link BufferPrimitive#show} are never drawn.
@@ -36,6 +37,15 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {number} generation Incremented when the models are replaced, so stale loads are discarded.
  * @property {ModelInstanceCollection[]} models
  * @property {function(): void} destroy
+ * @ignore
+ */
+
+/**
+ * @typedef {object} ModelBatch
+ * @property {string|Resource} url
+ * @property {Axis|undefined} upAxis
+ * @property {Axis|undefined} forwardAxis
+ * @property {Array<{modelMatrix: Matrix4}>} instances
  * @ignore
  */
 
@@ -177,11 +187,11 @@ class ModelVectorPrimitive extends VectorPrimitive {
   /**
    * Returns the instances of the drawn points, grouped by model url.
    *
-   * @returns {Map<string, {url: string|Resource, instances: Array<{modelMatrix: Matrix4}>}>}
+   * @returns {Map<string, ModelBatch>}
    * @ignore
    */
   _createInstances() {
-    /** @type {Map<string, {url: string|Resource, instances: Array<{modelMatrix: Matrix4}>}>} */
+    /** @type {Map<string, ModelBatch>} */
     const batches = new Map();
     const collection = this.collection;
     const filter = this.filter;
@@ -201,7 +211,14 @@ class ModelVectorPrimitive extends VectorPrimitive {
         url instanceof Resource ? url.getUrlComponent(true, true) : url;
       let batch = batches.get(key);
       if (!defined(batch)) {
-        batch = { url: resolveUrl(url, point), instances: [] };
+        const content = /** @type {*} */ (point.pickObject)?.content;
+        const tileset = content?.tileset;
+        batch = {
+          url: resolveUrl(url, content?._resource),
+          upAxis: tileset?._modelUpAxis,
+          forwardAxis: tileset?._modelForwardAxis,
+          instances: [],
+        };
         batches.set(key, batch);
       }
 
@@ -242,15 +259,14 @@ function createRenderContext(collection) {
 }
 
 /**
- * Resolves a relative url against the tile content the feature of a point was loaded from.
+ * Resolves a relative url against the resource of the tile content a feature was loaded from.
  *
  * @param {string|Resource} url
- * @param {BufferPoint} point
+ * @param {Resource|undefined} base
  * @returns {string|Resource}
  * @ignore
  */
-function resolveUrl(url, point) {
-  const base = /** @type {*} */ (point.pickObject)?.content?._resource;
+function resolveUrl(url, base) {
   return url instanceof Resource || !(base instanceof Resource)
     ? url
     : base.getDerivedResource({ url });
@@ -267,8 +283,16 @@ function loadModels(primitive, renderContext) {
   destroyModels(renderContext);
   const generation = renderContext.generation;
 
-  for (const [key, { url, instances }] of primitive._createInstances()) {
-    ModelInstanceCollection.fromGltfAsync({ url, instances })
+  for (const [
+    key,
+    { url, upAxis, forwardAxis, instances },
+  ] of primitive._createInstances()) {
+    ModelInstanceCollection.fromGltfAsync({
+      url,
+      instances,
+      upAxis,
+      forwardAxis,
+    })
       .then((model) => {
         if (renderContext.generation !== generation) {
           model.destroy();
