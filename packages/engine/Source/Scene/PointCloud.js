@@ -1165,13 +1165,13 @@ function createShaders(pointCloud, frameState, style) {
   }
 }
 
-function decodeDraco(pointCloud, context) {
+function decodeDraco(pointCloud) {
   if (pointCloud._decodingState === DecodingState.READY) {
     return false;
   }
   if (pointCloud._decodingState === DecodingState.NEEDS_DECODE) {
     pointCloud._decodingState = DecodingState.DECODING;
-    decodeDracoAttributes(pointCloud, context);
+    decodeDracoAttributes(pointCloud);
   }
   return true;
 }
@@ -1181,14 +1181,15 @@ function decodeDraco(pointCloud, context) {
  * in the parsed content.
  *
  * @param {PointCloud} pointCloud The point cloud.
- * @param {Context} context The context.
  * @private
  */
-async function decodeDracoAttributes(pointCloud, context) {
+async function decodeDracoAttributes(pointCloud) {
   const parsedContent = pointCloud._parsedContent;
   const draco = parsedContent.draco;
   try {
-    const result = await DracoLoader.decodePointCloud(draco, context);
+    const result = await DracoLoader.decodePointCloud(draco, () =>
+      pointCloud.isDestroyed(),
+    );
     pointCloud._decodingState = DecodingState.READY;
     const decodedPositions = defined(result.POSITION)
       ? result.POSITION.array
@@ -1277,15 +1278,13 @@ const scratchComputedTranslation = new Cartesian4();
 const scratchScale = new Cartesian3();
 
 PointCloud.prototype.update = function (frameState) {
-  const context = frameState.context;
-
   if (defined(this._error)) {
     const error = this._error;
     this._error = undefined;
     throw error;
   }
 
-  const decoding = decodeDraco(this, context);
+  const decoding = decodeDraco(this);
   if (decoding) {
     return;
   }

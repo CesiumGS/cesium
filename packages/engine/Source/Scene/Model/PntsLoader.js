@@ -173,7 +173,9 @@ async function decodeDraco(loader, context) {
   try {
     let decodeDracoResult;
     if (defined(draco)) {
-      decodeDracoResult = await DracoLoader.decodePointCloud(draco, context);
+      decodeDracoResult = await DracoLoader.decodePointCloud(draco, () =>
+        loader.isDestroyed(),
+      );
     }
 
     if (loader.isDestroyed()) {
@@ -187,6 +189,10 @@ async function decodeDraco(loader, context) {
     loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
+    if (loader.isDestroyed()) {
+      return;
+    }
+
     loader.unload();
     loader._state = ResourceLoaderState.FAILED;
     const errorMessage = "Failed to load Draco pnts";
