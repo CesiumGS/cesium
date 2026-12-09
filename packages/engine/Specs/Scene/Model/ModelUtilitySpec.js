@@ -255,6 +255,37 @@ describe("Scene/Model/ModelUtility", function () {
     );
   });
 
+  it("getPositionMinMax pads world-space instances after the node transform", function () {
+    const attributes = [
+      {
+        semantic: "POSITION",
+        max: new Cartesian3(0.5, 0.5, 0.5),
+        min: new Cartesian3(-0.5, -0.5, -0.5),
+      },
+    ];
+    const mockPrimitive = {
+      attributes: attributes,
+    };
+
+    const minMax = ModelUtility.getPositionMinMax(
+      mockPrimitive,
+      new Cartesian3(0, 0, 0),
+      new Cartesian3(0, 0, 0),
+      1.0,
+      Matrix4.fromTranslation(new Cartesian3(5, 0, 0)),
+    );
+
+    const radius = Math.sqrt(5.5 * 5.5 + 0.5);
+    expect(minMax.min).toEqualEpsilon(
+      new Cartesian3(-radius - 5, -radius, -radius),
+      CesiumMath.EPSILON14,
+    );
+    expect(minMax.max).toEqualEpsilon(
+      new Cartesian3(radius - 5, radius, radius),
+      CesiumMath.EPSILON14,
+    );
+  });
+
   it("getAxisCorrectionMatrix works", function () {
     const expectedYToZMatrix = Axis.Y_UP_TO_Z_UP;
     const expectedXToZMatrix = Axis.X_UP_TO_Z_UP;

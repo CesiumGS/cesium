@@ -23,6 +23,9 @@ const scratchRotationScale = new Matrix3();
  * </div>
  * Draws many copies of one glTF model with GPU instancing. The model's
  * geometry and textures are loaded once and shared by every instance.
+ * <p>
+ * Only {@link SceneMode.SCENE3D} is supported. In 2D and Columbus view, instances are not positioned accurately.
+ * </p>
  *
  * @internalConstructor
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.

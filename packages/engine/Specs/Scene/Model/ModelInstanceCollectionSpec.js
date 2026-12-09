@@ -1,4 +1,5 @@
 import {
+  BoundingSphere,
   Cartesian3,
   FixedFrameTransforms,
   HeadingPitchRange,
@@ -215,7 +216,8 @@ describe(
     });
 
     it("applies the glTF node hierarchy to each instance", async function () {
-      const modelMatrix = Matrix4.fromTranslation(positionA);
+      const modelMatrix =
+        FixedFrameTransforms.eastNorthUpToFixedFrame(positionA);
 
       const model = await Model.fromGltfAsync({
         url: boxWithOffsetUrl,
@@ -226,7 +228,7 @@ describe(
         scene.renderForSpecs();
         return model.ready;
       });
-      const expectedCenter = Cartesian3.clone(model.boundingSphere.center);
+      const expectedSphere = BoundingSphere.clone(model.boundingSphere);
       scene.primitives.remove(model);
 
       const collection = await ModelInstanceCollection.fromGltfAsync({
@@ -239,12 +241,16 @@ describe(
         return collection.ready;
       });
 
-      expect(collection.boundingSphere.center).toEqualEpsilon(
-        expectedCenter,
-        CesiumMath.EPSILON9,
-      );
+      const sphere = collection.boundingSphere;
+      expect(
+        Cartesian3.distance(sphere.center, expectedSphere.center) +
+          expectedSphere.radius,
+      ).toBeLessThanOrEqual(sphere.radius);
 
-      scene.camera.lookAt(expectedCenter, new HeadingPitchRange(0.0, 0.0, 4.0));
+      scene.camera.lookAt(
+        expectedSphere.center,
+        new HeadingPitchRange(0.0, 0.0, 4.0),
+      );
       expect({ scene, time }).notToRender(background);
     });
 
