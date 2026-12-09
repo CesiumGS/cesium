@@ -8,6 +8,7 @@ import {
   Resource,
   ResourceCache,
 } from "../../index.js";
+import RequestScheduler from "../../Source/Core/RequestScheduler.js";
 import createScene from "../../../../Specs/createScene.js";
 import pollToPromise from "../../../../Specs/pollToPromise.js";
 
@@ -27,6 +28,8 @@ describe(
 
     let scene;
     let collection;
+    let throttleRequests;
+    let maximumRequestsPerServer;
 
     beforeAll(function () {
       scene = createScene();
@@ -38,12 +41,16 @@ describe(
 
     beforeEach(function () {
       collection = new BufferPointCollection();
+      throttleRequests = RequestScheduler.throttleRequests;
+      maximumRequestsPerServer = RequestScheduler.maximumRequestsPerServer;
     });
 
     afterEach(function () {
       scene.primitives.removeAll();
       collection.destroy();
       ResourceCache.clearForSpecs();
+      RequestScheduler.throttleRequests = throttleRequests;
+      RequestScheduler.maximumRequestsPerServer = maximumRequestsPerServer;
     });
 
     it("throws without a collection", function () {
@@ -117,6 +124,142 @@ describe(
         true,
       );
       expect(models.map((m) => m.length).sort()).toEqual([1, 2]);
+    });
+
+    it("queues model loads when server request slots are unavailable", function () {
+      collection.add(
+        { position: positionA, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionB, pickObject: { url: boxWithOffsetUrl } },
+        new BufferPoint(),
+      );
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.callThrough();
+      RequestScheduler.throttleRequests = true;
+      RequestScheduler.maximumRequestsPerServer = 0;
+
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+      scene.renderForSpecs();
+
+      expect(fromGltfAsync).not.toHaveBeenCalled();
+      expect(primitive._renderContext.queue.length).toBe(2);
+
+      const renderContext = primitive._renderContext;
+      scene.primitives.remove(primitive);
+      expect(renderContext.queue.length).toBe(0);
+    });
+
+    it("starts the nearest queued model first and respects available slots", function () {
+      const cameraPosition = Cartesian3.clone(scene.camera.positionWC);
+      const farPosition = Cartesian3.add(
+        cameraPosition,
+        new Cartesian3(1000.0, 0.0, 0.0),
+        new Cartesian3(),
+      );
+      collection.add(
+        {
+          position: farPosition,
+          pickObject: { url: "https://example.com/far.gltf" },
+        },
+        new BufferPoint(),
+      );
+      collection.add(
+        {
+          position: cameraPosition,
+          pickObject: { url: "https://example.com/near.gltf" },
+        },
+        new BufferPoint(),
+      );
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.returnValue(new Promise(() => {}));
+      spyOn(RequestScheduler, "serverHasOpenSlots").and.returnValues(
+        true,
+        false,
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+
+      scene.renderForSpecs();
+
+      expect(fromGltfAsync.calls.count()).toBe(1);
+      expect(fromGltfAsync.calls.mostRecent().args[0].url).toBe(
+        "https://example.com/near.gltf",
+      );
+      expect(primitive._renderContext.queue.length).toBe(1);
+    });
+
+    it("starts every model load immediately when throttling is disabled", function () {
+      collection.add(
+        { position: positionA, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionB, pickObject: { url: boxWithOffsetUrl } },
+        new BufferPoint(),
+      );
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.callThrough();
+      RequestScheduler.throttleRequests = false;
+
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+      scene.renderForSpecs();
+
+      expect(fromGltfAsync.calls.count()).toBe(2);
+      expect(primitive._renderContext.queue.length).toBe(0);
+    });
+
+    it("starts previously queued model loads when throttling is disabled", function () {
+      collection.add(
+        { position: positionA, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionB, pickObject: { url: boxWithOffsetUrl } },
+        new BufferPoint(),
+      );
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.returnValue(new Promise(() => {}));
+      RequestScheduler.maximumRequestsPerServer = 0;
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+
+      scene.renderForSpecs();
+      expect(fromGltfAsync).not.toHaveBeenCalled();
+      expect(primitive._renderContext.queue.length).toBe(2);
+
+      RequestScheduler.throttleRequests = false;
+      scene.renderForSpecs();
+
+      expect(fromGltfAsync.calls.count()).toBe(2);
+      expect(primitive._renderContext.queue.length).toBe(0);
     });
 
     it("does not draw points without a url, hidden points, or filtered points", async function () {

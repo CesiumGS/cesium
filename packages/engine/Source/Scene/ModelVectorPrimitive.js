@@ -9,6 +9,7 @@ import {
   oneTimeWarning,
 } from "@cesium/core";
 import Resource from "../Core/Resource.js";
+import RequestScheduler from "../Core/RequestScheduler.js";
 import BufferPoint from "./BufferPoint.js";
 import ModelInstanceCollection from "./Model/ModelInstanceCollection.js";
 import VectorPrimitive from "./VectorPrimitive.js";
@@ -36,6 +37,7 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {number} styleVersion
  * @property {number} generation Incremented when the models are replaced, so stale loads are discarded.
  * @property {ModelInstanceCollection[]} models
+ * @property {ModelQueueEntry[]} queue
  * @property {function(): void} destroy
  * @ignore
  */
@@ -49,10 +51,22 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @ignore
  */
 
+/**
+ * @typedef {object} ModelQueueEntry
+ * @property {string} key
+ * @property {string|Resource} url
+ * @property {string} serverKey
+ * @property {Axis|undefined} upAxis
+ * @property {Axis|undefined} forwardAxis
+ * @property {Array<{modelMatrix: Matrix4}>} instances
+ * @ignore
+ */
+
 // Scratch variables.
 const point = new BufferPoint();
 const position = new Cartesian3();
 const headingPitchRoll = new HeadingPitchRoll();
+const queuePosition = new Cartesian3();
 
 /**
  * Draws a glTF model at each point of a {@link BufferPointCollection}. Points
@@ -178,6 +192,8 @@ class ModelVectorPrimitive extends VectorPrimitive {
       collection._makeClean(tracker);
     }
 
+    processLoadQueue(renderContext, frameState.camera.positionWC);
+
     for (const model of renderContext.models) {
       model.update(frameState);
     }
@@ -254,6 +270,7 @@ function createRenderContext(collection) {
     styleVersion: -1,
     generation: 0,
     models: [],
+    queue: [],
     destroy: destroyRenderContext,
   };
 }
@@ -287,26 +304,111 @@ function loadModels(primitive, renderContext) {
     key,
     { url, upAxis, forwardAxis, instances },
   ] of primitive._createInstances()) {
-    ModelInstanceCollection.fromGltfAsync({
+    const urlComponent =
+      url instanceof Resource ? url.getUrlComponent(true, true) : url;
+    renderContext.queue.push({
+      key,
       url,
-      instances,
+      serverKey: RequestScheduler.getServerKey(urlComponent),
       upAxis,
       forwardAxis,
-    })
-      .then((model) => {
-        if (renderContext.generation !== generation) {
-          model.destroy();
-          return;
-        }
-        renderContext.models.push(model);
-      })
-      .catch((error) => {
-        oneTimeWarning(
-          `model-vector-primitive-${key}`,
-          `Failed to load model "${key}": ${error}`,
-        );
-      });
+      instances,
+    });
   }
+
+  if (!RequestScheduler.throttleRequests) {
+    const queue = renderContext.queue;
+    renderContext.queue = [];
+    for (const entry of queue) {
+      startModelLoad(entry, renderContext, generation);
+    }
+  }
+}
+
+/**
+ * Starts queued model loads while server request slots are available.
+ *
+ * @param {ModelRenderContext} renderContext
+ * @param {Cartesian3} cameraPosition
+ * @ignore
+ */
+function processLoadQueue(renderContext, cameraPosition) {
+  if (renderContext.queue.length === 0) {
+    return;
+  }
+
+  const generation = renderContext.generation;
+  if (!RequestScheduler.throttleRequests) {
+    const queue = renderContext.queue;
+    renderContext.queue = [];
+    for (const entry of queue) {
+      startModelLoad(entry, renderContext, generation);
+    }
+    return;
+  }
+
+  renderContext.queue.sort(
+    (a, b) =>
+      distanceSquaredToModel(a, cameraPosition) -
+      distanceSquaredToModel(b, cameraPosition),
+  );
+
+  const remaining = [];
+  for (const entry of renderContext.queue) {
+    if (RequestScheduler.serverHasOpenSlots(entry.serverKey)) {
+      startModelLoad(entry, renderContext, generation);
+    } else {
+      remaining.push(entry);
+    }
+  }
+  renderContext.queue = remaining;
+}
+
+/**
+ * @param {ModelQueueEntry} entry
+ * @param {ModelRenderContext} renderContext
+ * @param {number} generation
+ * @ignore
+ */
+function startModelLoad(entry, renderContext, generation) {
+  ModelInstanceCollection.fromGltfAsync({
+    url: entry.url,
+    instances: entry.instances,
+    upAxis: entry.upAxis,
+    forwardAxis: entry.forwardAxis,
+  })
+    .then((model) => {
+      if (renderContext.generation !== generation) {
+        model.destroy();
+        return;
+      }
+      renderContext.models.push(model);
+    })
+    .catch((error) => {
+      oneTimeWarning(
+        `model-vector-primitive-${entry.key}`,
+        `Failed to load model "${entry.key}": ${error}`,
+      );
+    });
+}
+
+/**
+ * @param {ModelQueueEntry} entry
+ * @param {Cartesian3} cameraPosition
+ * @returns {number}
+ * @ignore
+ */
+function distanceSquaredToModel(entry, cameraPosition) {
+  let distanceSquared = Number.POSITIVE_INFINITY;
+  for (const instance of entry.instances) {
+    Matrix4.getTranslation(instance.modelMatrix, queuePosition);
+    const instanceDistanceSquared = Cartesian3.distanceSquared(
+      queuePosition,
+      cameraPosition,
+    );
+    distanceSquared = Math.min(distanceSquared, instanceDistanceSquared);
+  }
+  return distanceSquared;
 }
 
 /**
@@ -317,6 +419,7 @@ function loadModels(primitive, renderContext) {
  */
 function destroyModels(renderContext) {
   renderContext.generation++;
+  renderContext.queue.length = 0;
   for (const model of renderContext.models) {
     model.destroy();
   }
