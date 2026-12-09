@@ -3,7 +3,6 @@ import {
   BufferLoader,
   GltfBufferViewLoader,
   GltfImageLoader,
-  FeatureDetection,
   Resource,
   ResourceCache,
 } from "../../index.js";
@@ -234,13 +233,7 @@ describe(
       return loadsFromBufferView(jpgBuffer);
     });
 
-    it("loads WebP from buffer view", async function () {
-      await FeatureDetection.supportsWebP.initialize();
-
-      if (!FeatureDetection.supportsWebP()) {
-        return;
-      }
-
+    it("loads WebP from buffer view", function () {
       return loadsFromBufferView(webpBuffer);
     });
 
