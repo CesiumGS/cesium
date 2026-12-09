@@ -5,6 +5,7 @@ import {
   BufferPointCollection,
   ModelInstanceCollection,
   ModelVectorPrimitive,
+  RequestScheduler,
   Resource,
   ResourceCache,
 } from "../../index.js";
@@ -25,6 +26,8 @@ describe(
     const positionB = Cartesian3.fromDegrees(-75.59677, 40.03883, 0.0);
     const positionBetween = Cartesian3.fromDegrees(-75.59727, 40.03883, 0.0);
 
+    const maximumRequestsPerServer = RequestScheduler.maximumRequestsPerServer;
+
     let scene;
     let collection;
 
@@ -44,7 +47,24 @@ describe(
       scene.primitives.removeAll();
       collection.destroy();
       ResourceCache.clearForSpecs();
+      RequestScheduler.maximumRequestsPerServer = maximumRequestsPerServer;
+      RequestScheduler.throttleRequests = true;
     });
+
+    function addPointsWithDistinctUrls(positions) {
+      positions.forEach(function (position, i) {
+        collection.add(
+          { position, pickObject: { url: `${boxUrl}?id=${i}` } },
+          new BufferPoint(),
+        );
+      });
+      return scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+    }
 
     it("throws without a collection", function () {
       expect(() => new ModelVectorPrimitive({})).toThrowDeveloperError();
@@ -243,6 +263,70 @@ describe(
       expect({ scene, time }).notToRender(background);
       scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
       expect({ scene, time }).toRender(background);
+    });
+
+    it("loads no more models at a time than the server has request slots", async function () {
+      RequestScheduler.maximumRequestsPerServer = 2;
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.callThrough();
+      const primitive = addPointsWithDistinctUrls([
+        positionA,
+        positionA,
+        positionA,
+        positionA,
+        positionA,
+      ]);
+
+      scene.renderForSpecs();
+      expect(fromGltfAsync).toHaveBeenCalledTimes(2);
+
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return primitive._renderContext.models.length === 5;
+      });
+      expect(fromGltfAsync).toHaveBeenCalledTimes(5);
+    });
+
+    it("loads every model at once when requests are not throttled", async function () {
+      RequestScheduler.maximumRequestsPerServer = 2;
+      RequestScheduler.throttleRequests = false;
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.callThrough();
+      const primitive = addPointsWithDistinctUrls([
+        positionA,
+        positionA,
+        positionA,
+      ]);
+
+      scene.renderForSpecs();
+      expect(fromGltfAsync).toHaveBeenCalledTimes(3);
+
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return primitive._renderContext.models.length === 3;
+      });
+    });
+
+    it("loads the model nearest to the camera first", async function () {
+      RequestScheduler.maximumRequestsPerServer = 1;
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.callThrough();
+      addPointsWithDistinctUrls([positionA, positionBetween, positionB]);
+      scene.camera.lookAt(positionB, new HeadingPitchRange(0.0, 0.0, 4.0));
+
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return fromGltfAsync.calls.count() > 0;
+      });
+
+      expect(fromGltfAsync).toHaveBeenCalledTimes(1);
+      expect(fromGltfAsync.calls.argsFor(0)[0].url).toBe(`${boxUrl}?id=2`);
     });
 
     it("applies the scale of each point", async function () {
