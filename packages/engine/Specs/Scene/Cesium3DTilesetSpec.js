@@ -366,6 +366,178 @@ describe(
       expect(() => collection.add(area)).not.toThrowDeveloperError();
     });
 
+    describe("area selections", function () {
+      // The tileset's root has a geometric error of 70 and four children,
+      // one per quadrant, with a geometric error of 0. The root refines with
+      // ADD, so a refined root selects 5 tiles.
+      const tilesetRegion = {
+        rectangle: new Rectangle(
+          -1.3197209591796106,
+          0.6988424218,
+          -1.3196390408203893,
+          0.6989055782,
+        ),
+      };
+
+      // Inside the lower left quadrant only
+      const lowerLeftRegion = {
+        rectangle: new Rectangle(-1.31971, 0.69885, -1.3197, 0.69886),
+        minimumHeight: 0.0,
+        maximumHeight: 100.0,
+      };
+
+      // Far from the tileset
+      const distantRegion = {
+        rectangle: Rectangle.fromDegrees(10.0, 10.0, 11.0, 11.0),
+      };
+
+      function addArea(tileset, area, geometricError) {
+        return tileset.areaSelections.add(
+          Cesium3DTilesetAreaSelection.fromGeometricError({
+            area: area,
+            geometricError: geometricError,
+          }),
+        );
+      }
+
+      it("refines past the camera's level of detail when the camera is far", async function () {
+        viewRootOnly();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+        expect(tileset._selectedTiles.length).toBe(1);
+
+        addArea(tileset, tilesetRegion, 0.0);
+        await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+
+        expect(tileset._selectedTiles.length).toBe(5);
+      });
+
+      it("stops at the area's level of detail when the camera is close", async function () {
+        viewAllTiles();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+        expect(tileset._selectedTiles.length).toBe(5);
+
+        addArea(tileset, tilesetRegion, 70.0);
+        scene.renderForSpecs();
+
+        expect(tileset._selectedTiles.length).toBe(1);
+        expect(isSelected(tileset, tileset.root)).toBe(true);
+      });
+
+      it("selects the root when the camera is too far to select any tile", async function () {
+        viewNothing();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+        expect(tileset._selectedTiles.length).toBe(0);
+
+        addArea(tileset, tilesetRegion, 70.0);
+        await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+
+        expect(tileset._selectedTiles.length).toBe(1);
+        expect(isSelected(tileset, tileset.root)).toBe(true);
+      });
+
+      it("leaves the selection unchanged when the area misses the tileset", async function () {
+        viewAllTiles();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+
+        addArea(tileset, distantRegion, 70.0);
+        scene.renderForSpecs();
+
+        expect(tileset._selectedTiles.length).toBe(5);
+        expect(tileset.root._areaSelectionMask).toBe(0);
+      });
+
+      it("refines only inside a finer area nested in a coarser one", async function () {
+        viewRootOnly();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+        const lowerLeft = tileset.root.children.find((child) =>
+          child._contentResource.url.includes("ll.b3dm"),
+        );
+        addArea(tileset, tilesetRegion, 70.0);
+        scene.renderForSpecs();
+        expect(tileset._selectedTiles.length).toBe(1);
+
+        // The root refines for the inner area. The root refines with ADD, so
+        // each child is only added when the areas covering it need more
+        // detail than the root has: only the lower left child is in the
+        // inner area.
+        const inner = addArea(tileset, lowerLeftRegion, 0.0);
+        await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+        expect(tileset._selectedTiles.length).toBe(2);
+        expect(isSelected(tileset, tileset.root)).toBe(true);
+        expect(isSelected(tileset, lowerLeft)).toBe(true);
+
+        tileset.areaSelections.remove(inner);
+        scene.renderForSpecs();
+        expect(tileset._selectedTiles.length).toBe(1);
+      });
+
+      it("selects the finer level where areas with different fixed levels overlap", async function () {
+        viewAllTiles();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+
+        addArea(tileset, tilesetRegion, 70.0);
+        addArea(tileset, tilesetRegion, 0.0);
+
+        expect(() => scene.renderForSpecs()).not.toThrow();
+        expect(tileset._selectedTiles.length).toBe(5);
+      });
+
+      it("refines to a fixed depth when the camera is far", async function () {
+        viewRootOnly();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+
+        tileset.areaSelections.add(
+          Cesium3DTilesetAreaSelection.fromDepth({
+            area: tilesetRegion,
+            depth: 1,
+          }),
+        );
+        await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+
+        expect(tileset._selectedTiles.length).toBe(5);
+      });
+
+      it("stops at a fixed depth when the camera is close", async function () {
+        viewAllTiles();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+
+        tileset.areaSelections.add(
+          Cesium3DTilesetAreaSelection.fromDepth({
+            area: tilesetRegion,
+            depth: 0,
+          }),
+        );
+        scene.renderForSpecs();
+
+        expect(tileset._selectedTiles.length).toBe(1);
+        expect(isSelected(tileset, tileset.root)).toBe(true);
+      });
+    });
+
     it("fromUrl throws with unsupported version", async function () {
       const tilesetJson = {
         asset: {
