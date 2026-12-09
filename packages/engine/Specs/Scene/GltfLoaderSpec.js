@@ -3588,6 +3588,49 @@ describe(
       expect(gltfLoader.components).toBeDefined();
     });
 
+    it("process throws a TextureError for each texture that fails to load with incrementallyLoadTextures", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
+        const error = new Error("404 Not Found");
+        return Promise.reject(error);
+      });
+
+      const gltfLoader = new GltfLoader(
+        getOptions("./Data/Models/glTF-2.0/BoomBox/glTF/BoomBox.gltf", {
+          incrementallyLoadTextures: true,
+        }),
+      );
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      // The metallic roughness and occlusion textures are the same texture,
+      // so four textures fail
+      const failedImages = [];
+      await pollToPromise(function () {
+        try {
+          loaderProcess(gltfLoader, scene);
+        } catch (error) {
+          expect(error.name).toBe("TextureError");
+          failedImages.push(
+            error.message.match(/Failed to load image: (.*)/)[1],
+          );
+        }
+        return failedImages.length === 4;
+      });
+
+      // Extra frames report no more errors
+      for (let i = 0; i < 3; i++) {
+        loaderProcess(gltfLoader, scene);
+      }
+
+      expect(failedImages.sort()).toEqual([
+        "BoomBox_baseColor.png",
+        "BoomBox_emissive.png",
+        "BoomBox_normal.png",
+        "BoomBox_occlusionRoughnessMetallic.png",
+      ]);
+      expect(gltfLoader.texturesLoaded).toBe(false);
+    });
+
     function resolveGltfJsonAfterDestroy(rejectPromise) {
       const gltf = {
         asset: {

@@ -268,6 +268,7 @@ class GltfLoader extends ResourceLoader {
     this._loaderPromises = [];
     this._textureLoaders = [];
     this._textureCallbacks = [];
+    this._failedTextureLoaders = new Set();
     this._bufferViewLoaders = [];
     this._dataLoaders = [];
     this._geometryLoaders = [];
@@ -416,10 +417,16 @@ class GltfLoader extends ResourceLoader {
 
     let ready = true;
     const textureLoaders = this._textureLoaders;
+    const failedTextureLoaders = this._failedTextureLoaders;
     for (let i = 0; i < textureLoaders.length; ++i) {
+      const textureLoader = textureLoaders[i];
+      if (failedTextureLoaders.has(textureLoader)) {
+        continue;
+      }
+
       let textureReady;
       try {
-        textureReady = textureLoaders[i].process(frameState);
+        textureReady = textureLoader.process(frameState);
       } catch (error) {
         if (!this._incrementallyLoadTextures) {
           throw error;
@@ -427,9 +434,9 @@ class GltfLoader extends ResourceLoader {
 
         // Save the error so it can be thrown on the next process call, which
         // continues loading the rest of the model
-        this._textureState = GltfLoaderState.FAILED;
+        failedTextureLoaders.add(textureLoader);
         this._textureErrors.push(error);
-        return false;
+        continue;
       }
 
       if (textureReady && defined(this._textureCallbacks[i])) {
@@ -441,6 +448,11 @@ class GltfLoader extends ResourceLoader {
     }
 
     if (!ready) {
+      return false;
+    }
+
+    if (failedTextureLoaders.size > 0) {
+      this._textureState = GltfLoaderState.FAILED;
       return false;
     }
 
@@ -3273,6 +3285,7 @@ function unloadTextures(loader) {
       ResourceCache.unload(textureLoaders[i]);
   }
   loader._textureLoaders.length = 0;
+  loader._failedTextureLoaders.clear();
 }
 
 function unloadBufferViewLoaders(loader) {
