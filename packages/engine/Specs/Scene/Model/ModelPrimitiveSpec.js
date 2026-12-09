@@ -631,6 +631,25 @@ describe(
       }
     });
 
+    it("replaces the CPU copy when writing, since it may be shared with other models", async function () {
+      if (webglStub) {
+        return;
+      }
+      const { primitive, attribute, gpuResources } =
+        await loadPrimitiveWithCpuPositions(
+          `${unitSquareUrl}/unitSquare11x11_plain.glb`,
+        );
+      const cpuCopy = gpuResources.getTypedArray(attribute);
+      const positions = Array.from(cpuCopy);
+
+      const reversed = reverseVertices(readValues(primitive, position), 3);
+      writeValues(primitive, position, reversed);
+
+      expect(gpuResources.getTypedArray(attribute)).not.toBe(cpuCopy);
+      expect(Array.from(cpuCopy)).toEqual(positions);
+      expect(readValues(primitive, position)).toEqual(reversed);
+    });
+
     it("writes attributes with a CPU copy together with others in the same buffer", async function () {
       if (webglStub) {
         return;

@@ -101,6 +101,19 @@ class ModelGpuResources {
   }
 
   /**
+   * Replaces the values retained in memory for an attribute. The retained
+   * values may be shared with other models, so they're replaced rather than
+   * modified.
+   *
+   * @param {Attribute} attribute The attribute.
+   * @param {Uint8Array|Int8Array|Uint16Array|Int16Array|Uint32Array|Int32Array|Float32Array} typedArray The new values.
+   * @ignore
+   */
+  setTypedArray(attribute, typedArray) {
+    attribute.typedArray = typedArray;
+  }
+
+  /**
    * Releases the values retained in memory for an attribute or indices, once
    * they're no longer needed.
    *
