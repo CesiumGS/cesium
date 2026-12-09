@@ -141,6 +141,7 @@ class ModelGpuResources {
     this._typedArrayPromises = [];
     this._typedArraysLoaded = false;
     this._error = undefined;
+    this._failed = false;
 
     this._geometryRequested = false;
     this._geometryReady = false;
@@ -198,12 +199,17 @@ class ModelGpuResources {
       return true;
     }
 
+    if (this._failed) {
+      return false;
+    }
+
     // Ensures frames continue to render in requestRender mode while resources are processing
     frameState.afterRender.push(() => true);
 
     if (defined(this._error)) {
       const error = this._error;
       this._error = undefined;
+      fail(this);
       throw error;
     }
 
@@ -213,7 +219,12 @@ class ModelGpuResources {
     }
 
     if (!this._geometryReady) {
-      this._geometryReady = processGeometry(this, frameState);
+      try {
+        this._geometryReady = processGeometry(this, frameState);
+      } catch (error) {
+        fail(this);
+        throw error;
+      }
     }
 
     const sourceReady = this._modelSource.process(frameState);
@@ -359,26 +370,46 @@ class ModelGpuResources {
    * @ignore
    */
   destroy() {
-    for (const bufferLoader of this._bufferLoaders) {
-      if (!bufferLoader.isDestroyed()) {
-        ResourceCache.unload(bufferLoader);
-      }
-    }
-    this._bufferLoaders.length = 0;
-
-    for (const dataLoader of this._dataLoaders.keys()) {
-      if (!dataLoader.isDestroyed()) {
-        ResourceCache.unload(dataLoader);
-      }
-    }
-    this._dataLoaders.clear();
-
-    destroyBuffers(this._createdBuffers);
+    releaseResources(this);
 
     this._modelSource.destroy();
 
     return destroyObject(this);
   }
+}
+
+/**
+ * Stops processing after a failure, and releases the loaders and buffers.
+ *
+ * @param {ModelGpuResources} gpuResources
+ * @private
+ */
+function fail(gpuResources) {
+  gpuResources._failed = true;
+  releaseResources(gpuResources);
+}
+
+/**
+ * @param {ModelGpuResources} gpuResources
+ * @private
+ */
+function releaseResources(gpuResources) {
+  for (const bufferLoader of gpuResources._bufferLoaders) {
+    if (!bufferLoader.isDestroyed()) {
+      ResourceCache.unload(bufferLoader);
+    }
+  }
+  gpuResources._bufferLoaders.length = 0;
+  gpuResources._bufferCallbacks.length = 0;
+
+  for (const dataLoader of gpuResources._dataLoaders.keys()) {
+    if (!dataLoader.isDestroyed()) {
+      ResourceCache.unload(dataLoader);
+    }
+  }
+  gpuResources._dataLoaders.clear();
+
+  destroyBuffers(gpuResources._createdBuffers);
 }
 
 /**
@@ -860,6 +891,11 @@ function startDataLoaderUse(gpuResources, dataLoader) {
  */
 function finishDataLoaderUse(gpuResources, dataLoader) {
   const dataLoaders = gpuResources._dataLoaders;
+  if (!dataLoaders.has(dataLoader)) {
+    // Already released after a failure
+    return;
+  }
+
   const pendingUses = dataLoaders.get(dataLoader) - 1;
   if (pendingUses > 0) {
     dataLoaders.set(dataLoader, pendingUses);
