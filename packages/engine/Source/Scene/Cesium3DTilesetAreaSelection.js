@@ -302,10 +302,10 @@ function checkDepth(depth, name) {
  * maximum height, like a 3D Tiles bounding region), an
  * {@link OrientedBoundingBox}, or a {@link BoundingSphere}. A tile is in the
  * area when its bounding volume intersects it. A region is tested as the
- * oriented box around it, on the WGS84 ellipsoid. A box with one zero-length
- * axis is a flat sheet through its center. Tiles with a box or a sphere are
- * tested by that volume. Other tile volumes, such as S2 cells, are tested by
- * their bounding sphere.
+ * oriented box around it, on {@link Ellipsoid.default}. A box with one
+ * zero-length axis is a flat sheet through its center. Tiles with a box or a
+ * sphere are tested by that volume. Other tile volumes, such as S2 cells, are
+ * tested by their bounding sphere.
  * </p>
  * <p>
  * Areas apply in every scene mode, and only to the tiles the camera's
