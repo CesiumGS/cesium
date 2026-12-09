@@ -10,10 +10,14 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
 // The current state. Each control changes one value and calls updateArea().
 let areaCenter; // Cartographic, in radians
 let halfSizeMeters = 50.0;
-let useRange = false; // A fixed geometric error, or a range
-let geometricError; // Used when useRange is false
-let minimumGeometricError; // Used when useRange is true
-let maximumGeometricError; // Used when useRange is true
+let useDepth = false; // Levels by geometric error, or by depth in the tree
+let useRange = false; // A fixed level, or a range
+let geometricError; // Used for a fixed geometric error
+let minimumGeometricError; // Used for a geometric error range
+let maximumGeometricError; // Used for a geometric error range
+let depth; // Used for a fixed depth
+let minimumDepth; // Used for a depth range
+let maximumDepth; // Used for a depth range
 let enableArea = true; // Whether the area affects the tiles
 let showOutline = true; // Whether the yellow outline is drawn
 
@@ -47,13 +51,23 @@ function updateArea() {
     area: { rectangle: rectangle },
     show: enableArea,
   };
-  if (useRange) {
-    options.minimumGeometricError = minimumGeometricError;
-    options.maximumGeometricError = maximumGeometricError;
+  if (useDepth) {
+    if (useRange) {
+      options.minimumDepth = minimumDepth;
+      options.maximumDepth = maximumDepth;
+    } else {
+      options.depth = depth;
+    }
+    area = Cesium.Cesium3DTilesetAreaSelection.fromDepth(options);
   } else {
-    options.geometricError = geometricError;
+    if (useRange) {
+      options.minimumGeometricError = minimumGeometricError;
+      options.maximumGeometricError = maximumGeometricError;
+    } else {
+      options.geometricError = geometricError;
+    }
+    area = Cesium.Cesium3DTilesetAreaSelection.fromGeometricError(options);
   }
-  area = Cesium.Cesium3DTilesetAreaSelection.fromGeometricError(options);
   tileset.areaSelections.add(area);
 
   const positions = Cesium.Cartesian3.fromRadiansArray([
@@ -85,14 +99,22 @@ function updateArea() {
   }
 }
 
-// --- Geometric error sliders ---
+// --- Sliders ---
 
-// Geometric errors usually halve at each level, so the sliders move over
-// log2(geometricError) to space the levels evenly.
-function createSlider(text, onChange) {
+// Geometric errors usually halve at each level, so geometric error sliders
+// move over log2(geometricError) to space the levels evenly. Depth sliders
+// move one whole level at a time.
+function createSlider(text, onChange, isDepth) {
   const input = document.createElement("input");
   input.type = "range";
-  input.step = "0.01";
+  input.step = isDepth ? "1" : "0.01";
+
+  function toPosition(value) {
+    return isDepth ? value : Math.log2(value);
+  }
+  function fromPosition(position) {
+    return isDepth ? position : Math.pow(2.0, position);
+  }
 
   const label = document.createElement("span");
 
@@ -102,22 +124,23 @@ function createSlider(text, onChange) {
   document.getElementById("toolbar").appendChild(row);
 
   function updateLabel() {
-    label.textContent = `${text} ${slider.value.toPrecision(3)}`;
+    const value = isDepth ? String(slider.value) : slider.value.toPrecision(3);
+    label.textContent = `${text} ${value}`;
   }
 
   const slider = {
     row: row,
     get value() {
-      return Math.pow(2.0, Number(input.value));
+      return fromPosition(Number(input.value));
     },
     // The browser clamps the value to the slider's range
     set value(value) {
-      input.value = String(Math.log2(value));
+      input.value = String(toPosition(value));
       updateLabel();
     },
     setRange: function (minimum, maximum) {
-      input.min = String(Math.log2(minimum));
-      input.max = String(Math.log2(maximum));
+      input.min = String(toPosition(minimum));
+      input.max = String(toPosition(maximum));
       updateLabel();
     },
   };
@@ -130,10 +153,17 @@ function createSlider(text, onChange) {
   return slider;
 }
 
-function showSliders(fixedSlider, maximumSlider, minimumSlider) {
-  fixedSlider.row.style.display = useRange ? "none" : "block";
-  maximumSlider.row.style.display = useRange ? "block" : "none";
-  minimumSlider.row.style.display = useRange ? "block" : "none";
+// Shows only the sliders of the current mode
+function showSliders(sliders) {
+  function show(slider, visible) {
+    slider.row.style.display = visible ? "block" : "none";
+  }
+  show(sliders.geometricError, !useDepth && !useRange);
+  show(sliders.maximumGeometricError, !useDepth && useRange);
+  show(sliders.minimumGeometricError, !useDepth && useRange);
+  show(sliders.depth, useDepth && !useRange);
+  show(sliders.minimumDepth, useDepth && useRange);
+  show(sliders.maximumDepth, useDepth && useRange);
 }
 
 // Computes the ends of the sliders from the tileset.
@@ -158,6 +188,29 @@ function computeSliderRange() {
 
   const maximum = top.geometricError * 1.1;
   const minimum = Math.min(finest / 1.5, maximum / 2.0);
+  return { minimum: minimum, maximum: maximum };
+}
+
+// Computes the ends of the depth sliders, with the root at depth 0 as in fromDepth.
+// The top end skips the wrapper tiles. They draw nothing, so an area that stops
+// on one would hide the whole model. The bottom end is the deepest tile.
+function computeDepthRange() {
+  let top = tileset.root;
+  let minimum = 0;
+  while (top.children.length === 1) {
+    top = top.children[0];
+    ++minimum;
+  }
+
+  let maximum = minimum;
+  const stack = [{ tile: top, depth: minimum }];
+  while (stack.length > 0) {
+    const entry = stack.pop();
+    maximum = Math.max(maximum, entry.depth);
+    for (const child of entry.tile.children) {
+      stack.push({ tile: child, depth: entry.depth + 1 });
+    }
+  }
   return { minimum: minimum, maximum: maximum };
 }
 
@@ -219,7 +272,66 @@ if (Cesium.defined(tileset)) {
   minimumSlider.value = geometricError / 4.0;
   minimumGeometricError = minimumSlider.value;
 
-  showSliders(fixedSlider, maximumSlider, minimumSlider);
+  // The same for depth. Depth grows toward finer tiles, so the coarse end
+  // of a depth range is its minimum, and its slider comes first.
+  const depthSlider = createSlider(
+    "Depth",
+    function (value) {
+      depth = value;
+      updateArea();
+    },
+    true,
+  );
+
+  const minimumDepthSlider = createSlider(
+    "Minimum depth",
+    function (value) {
+      minimumDepth = value;
+      if (maximumDepth < value) {
+        maximumDepth = value;
+        maximumDepthSlider.value = value;
+      }
+      updateArea();
+    },
+    true,
+  );
+
+  const maximumDepthSlider = createSlider(
+    "Maximum depth",
+    function (value) {
+      maximumDepth = value;
+      if (minimumDepth > value) {
+        minimumDepth = value;
+        minimumDepthSlider.value = value;
+      }
+      updateArea();
+    },
+    true,
+  );
+
+  const depthRange = computeDepthRange();
+  depthSlider.setRange(depthRange.minimum, depthRange.maximum);
+  minimumDepthSlider.setRange(depthRange.minimum, depthRange.maximum);
+  maximumDepthSlider.setRange(depthRange.minimum, depthRange.maximum);
+
+  // Start at the middle depth, and the range two levels on each side of it.
+  // Read back the clamped values.
+  depthSlider.value = Math.round((depthRange.minimum + depthRange.maximum) / 2);
+  depth = depthSlider.value;
+  minimumDepthSlider.value = depth - 2;
+  minimumDepth = minimumDepthSlider.value;
+  maximumDepthSlider.value = depth + 2;
+  maximumDepth = maximumDepthSlider.value;
+
+  const sliders = {
+    geometricError: fixedSlider,
+    maximumGeometricError: maximumSlider,
+    minimumGeometricError: minimumSlider,
+    depth: depthSlider,
+    minimumDepth: minimumDepthSlider,
+    maximumDepth: maximumDepthSlider,
+  };
+  showSliders(sliders);
 
   // Start with the area at the center of the tileset
   areaCenter = Cesium.Cartographic.fromCartesian(tileset.boundingSphere.center);
@@ -237,24 +349,25 @@ if (Cesium.defined(tileset)) {
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
   // The first option is the default and must match the initial state above
-  Sandcastle.addToolbarMenu([
-    {
-      text: "Fixed geometric error",
-      onselect: function () {
-        useRange = false;
-        showSliders(fixedSlider, maximumSlider, minimumSlider);
-        updateArea();
-      },
-    },
-    {
-      text: "Geometric error range",
-      onselect: function () {
-        useRange = true;
-        showSliders(fixedSlider, maximumSlider, minimumSlider);
-        updateArea();
-      },
-    },
-  ]);
+  const modes = [
+    { text: "Fixed geometric error", useDepth: false, useRange: false },
+    { text: "Geometric error range", useDepth: false, useRange: true },
+    { text: "Fixed depth", useDepth: true, useRange: false },
+    { text: "Depth range", useDepth: true, useRange: true },
+  ];
+  Sandcastle.addToolbarMenu(
+    modes.map(function (mode) {
+      return {
+        text: mode.text,
+        onselect: function () {
+          useDepth = mode.useDepth;
+          useRange = mode.useRange;
+          showSliders(sliders);
+          updateArea();
+        },
+      };
+    }),
+  );
 
   // Half the width of the area, in meters. The first option is the default.
   const sizes = [
