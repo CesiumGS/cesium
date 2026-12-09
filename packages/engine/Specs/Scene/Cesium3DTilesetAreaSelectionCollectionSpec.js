@@ -220,11 +220,11 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
     it("only tests areas in the parent mask", () => {
       const collection = createCollection();
       const tile = createTile(0.0, 1.0);
-      const cullingVolume = collection.get(0)._cullingVolume;
-      spyOn(cullingVolume, "computeVisibility").and.callThrough();
+      const area = collection.get(0);
+      spyOn(area, "_intersects").and.callThrough();
 
       expect(collection.computeMask(tile, 0b110)).toBe(0);
-      expect(cullingVolume.computeVisibility).not.toHaveBeenCalled();
+      expect(area._intersects).not.toHaveBeenCalled();
     });
   });
 

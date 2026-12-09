@@ -3,8 +3,6 @@
 import {
   BoundingSphere,
   Cartesian3,
-  Cartesian4,
-  CullingVolume,
   DeveloperError,
   Ellipsoid,
   Frozen,
@@ -17,98 +15,180 @@ import {
 /** @import Cesium3DTile from "./Cesium3DTile.js"; */
 
 /**
- * Creates six inward-facing planes, one per face of an oriented bounding box.
- * A box with one zero-length axis is flat: the two planes for that axis sit at
- * the center, so the volume is a thin sheet.
+ * Creates an empty box for {@link computeBox}.
  *
- * @param {OrientedBoundingBox} obb The box.
- * @returns {CullingVolume} The culling volume.
- * @exception {DeveloperError} options.area must not be flat in more than one direction.
+ * @returns {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} The box.
  * @private
  */
-function createCullingVolumeFromOrientedBoundingBox(obb) {
-  const halfAxes = obb.halfAxes;
-  const center = obb.center;
-  const planes = [];
-
-  const axes = [];
-  let flatIndex = -1;
-  for (let i = 0; i < 3; ++i) {
-    const axis = Matrix3.getColumn(halfAxes, i, new Cartesian3());
-    if (Cartesian3.magnitude(axis) < CesiumMath.EPSILON10) {
-      if (flatIndex !== -1) {
-        throw new DeveloperError(
-          "options.area must not be flat in more than one direction.",
-        );
-      }
-      flatIndex = i;
-    }
-    axes.push(axis);
-  }
-
-  // A flat box: the normal of the flat axis is perpendicular to the other two
-  let flatNormal;
-  if (flatIndex !== -1) {
-    flatNormal = Cartesian3.cross(
-      axes[(flatIndex + 1) % 3],
-      axes[(flatIndex + 2) % 3],
-      new Cartesian3(),
-    );
-    if (Cartesian3.magnitude(flatNormal) < CesiumMath.EPSILON10) {
-      // The other two axes are parallel, so the box is a line
-      throw new DeveloperError(
-        "options.area must not be flat in more than one direction.",
-      );
-    }
-    Cartesian3.normalize(flatNormal, flatNormal);
-  }
-
-  for (let i = 0; i < 3; ++i) {
-    const axis = axes[i];
-    const normal =
-      i === flatIndex
-        ? Cartesian3.clone(flatNormal, new Cartesian3())
-        : Cartesian3.normalize(axis, new Cartesian3());
-    const flipped = Cartesian3.negate(normal, new Cartesian3());
-
-    const point0 = Cartesian3.subtract(center, axis, new Cartesian3());
-    const point1 = Cartesian3.add(center, axis, new Cartesian3());
-
-    const w0 = -Cartesian3.dot(normal, point0);
-    const w1 = -Cartesian3.dot(flipped, point1);
-
-    const plane0 = new Cartesian4(normal.x, normal.y, normal.z, w0);
-    const plane1 = new Cartesian4(flipped.x, flipped.y, flipped.z, w1);
-
-    planes.push(plane0);
-    planes.push(plane1);
-  }
-
-  return new CullingVolume(planes);
+function createBox() {
+  return {
+    center: new Cartesian3(),
+    axes: [new Cartesian3(), new Cartesian3(), new Cartesian3()],
+    halfLengths: [0.0, 0.0, 0.0],
+  };
 }
 
 /**
- * Creates the planes that bound an area.
+ * Splits an oriented bounding box into its center, three unit axes, and the
+ * half length along each axis. A box with one zero-length axis is flat: that
+ * axis becomes the normal of the other two, with a half length of 0. A box
+ * that is flat in more than one direction is a line or a point. An area
+ * throws for it. A tile keeps zero axes, which the tests never separate on,
+ * so the test stays conservative.
  *
- * @param {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The area. A region has both heights set.
- * @returns {CullingVolume} The culling volume.
+ * @param {OrientedBoundingBox} obb The box.
+ * @param {boolean} isArea Whether the box is an area. An area throws when it is flat in more than one direction.
+ * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} result The box to store the result in.
+ * @returns {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} The box.
+ * @exception {DeveloperError} options.area must not be flat in more than one direction.
  * @private
  */
-function createCullingVolume(area) {
-  if (area instanceof BoundingSphere) {
-    return CullingVolume.fromBoundingSphere(area);
-  }
-  if (area instanceof OrientedBoundingBox) {
-    return createCullingVolumeFromOrientedBoundingBox(area);
+function computeBox(obb, isArea, result) {
+  Cartesian3.clone(obb.center, result.center);
+
+  let flatIndex = -1;
+  let flatCount = 0;
+  for (let i = 0; i < 3; ++i) {
+    const axis = Matrix3.getColumn(obb.halfAxes, i, result.axes[i]);
+    const length = Cartesian3.magnitude(axis);
+    if (length < CesiumMath.EPSILON10) {
+      Cartesian3.clone(Cartesian3.ZERO, axis);
+      result.halfLengths[i] = 0.0;
+      flatIndex = i;
+      ++flatCount;
+    } else {
+      Cartesian3.divideByScalar(axis, length, axis);
+      result.halfLengths[i] = length;
+    }
   }
 
-  const obb = OrientedBoundingBox.fromRectangle(
-    area.rectangle,
-    area.minimumHeight,
-    area.maximumHeight,
-    Ellipsoid.default,
-  );
-  return createCullingVolumeFromOrientedBoundingBox(obb);
+  if (flatCount === 1) {
+    // A flat box: the flat axis is perpendicular to the other two
+    const normal = Cartesian3.cross(
+      result.axes[(flatIndex + 1) % 3],
+      result.axes[(flatIndex + 2) % 3],
+      result.axes[flatIndex],
+    );
+    const length = Cartesian3.magnitude(normal);
+    if (length < CesiumMath.EPSILON10) {
+      // The other two axes are parallel, so the box is a line
+      Cartesian3.clone(Cartesian3.ZERO, normal);
+      flatCount = 2;
+    } else {
+      Cartesian3.divideByScalar(normal, length, normal);
+    }
+  }
+
+  if (isArea && flatCount > 1) {
+    throw new DeveloperError(
+      "options.area must not be flat in more than one direction.",
+    );
+  }
+  return result;
+}
+
+const scratchOffset = new Cartesian3();
+const scratchAxis = new Cartesian3();
+const scratchTileBox = createBox();
+
+/**
+ * Computes the squared distance from a point to a box. It is 0 when the point
+ * is inside.
+ *
+ * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} box The box.
+ * @param {Cartesian3} point The point.
+ * @returns {number} The squared distance.
+ * @private
+ */
+function boxDistanceSquaredTo(box, point) {
+  const offset = Cartesian3.subtract(point, box.center, scratchOffset);
+  let distanceSquared = 0.0;
+  for (let i = 0; i < 3; ++i) {
+    const excess =
+      Math.abs(Cartesian3.dot(offset, box.axes[i])) - box.halfLengths[i];
+    if (excess > 0.0) {
+      distanceSquared += excess * excess;
+    }
+  }
+  return distanceSquared;
+}
+
+/**
+ * Whether an axis separates two boxes: their projections onto it do not
+ * overlap. The axis does not need to be a unit vector. An axis of about zero
+ * length, from parallel edges or a zero axis, never separates.
+ *
+ * @param {Cartesian3} axis The axis.
+ * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} a The first box.
+ * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} b The second box.
+ * @param {Cartesian3} offset The center of b minus the center of a.
+ * @returns {boolean} Whether the axis separates the boxes.
+ * @private
+ */
+function separates(axis, a, b, offset) {
+  if (Cartesian3.magnitudeSquared(axis) < CesiumMath.EPSILON12) {
+    return false;
+  }
+  let radius = 0.0;
+  for (let i = 0; i < 3; ++i) {
+    radius += a.halfLengths[i] * Math.abs(Cartesian3.dot(a.axes[i], axis));
+    radius += b.halfLengths[i] * Math.abs(Cartesian3.dot(b.axes[i], axis));
+  }
+  return Math.abs(Cartesian3.dot(offset, axis)) > radius;
+}
+
+/**
+ * Whether two boxes intersect, by the separating axis test: the boxes are
+ * apart exactly when one of the 3 face normals of either box, or one of the 9
+ * cross products of an axis of each, separates them.
+ *
+ * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} a The first box.
+ * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} b The second box.
+ * @returns {boolean} Whether the boxes intersect.
+ * @private
+ */
+function boxesIntersect(a, b) {
+  const offset = Cartesian3.subtract(b.center, a.center, scratchOffset);
+  for (let i = 0; i < 3; ++i) {
+    if (
+      separates(a.axes[i], a, b, offset) ||
+      separates(b.axes[i], a, b, offset)
+    ) {
+      return false;
+    }
+  }
+  for (let i = 0; i < 3; ++i) {
+    for (let j = 0; j < 3; ++j) {
+      const axis = Cartesian3.cross(a.axes[i], b.axes[j], scratchAxis);
+      if (separates(axis, a, b, offset)) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Gets the volume to test from a tile's bounding volume: an oriented box or a
+ * sphere. Other tile volumes, like S2 cells, are tested by their bounding
+ * sphere.
+ *
+ * @param {*} volume A tile bounding volume, an OrientedBoundingBox, or a BoundingSphere.
+ * @returns {OrientedBoundingBox|BoundingSphere} The volume to test.
+ * @private
+ */
+function getTestVolume(volume) {
+  if (
+    volume instanceof OrientedBoundingBox ||
+    volume instanceof BoundingSphere
+  ) {
+    return volume;
+  }
+  const inner = volume.boundingVolume;
+  if (inner instanceof OrientedBoundingBox || inner instanceof BoundingSphere) {
+    return inner;
+  }
+  return volume.boundingSphere;
 }
 
 /**
@@ -221,14 +301,12 @@ function checkDepth(depth, name) {
  * The area is a volume: a region (a {@link Rectangle} between a minimum and a
  * maximum height, like a 3D Tiles bounding region), an
  * {@link OrientedBoundingBox}, or a {@link BoundingSphere}. A tile is in the
- * area when its bounding volume intersects the area's bounding planes, so the
- * test is conservative:
+ * area when its bounding volume intersects it. A region is tested as the
+ * oriented box around it, on the WGS84 ellipsoid. A box with one zero-length
+ * axis is a flat sheet through its center. Tiles with a box or a sphere are
+ * tested by that volume. Other tile volumes, such as S2 cells, are tested by
+ * their bounding sphere.
  * </p>
- * <ul>
- * <li>A sphere is tested as the box around it.</li>
- * <li>A region is tested as an oriented box around it, on the WGS84 ellipsoid.</li>
- * <li>A box with one zero-length axis is tested as a flat sheet through its center.</li>
- * </ul>
  * <p>
  * Areas apply only in 3D, and only to the tiles the camera's traversal visits.
  * Tiles in an area that the camera does not see are not loaded. In 2D and
@@ -310,7 +388,31 @@ class Cesium3DTilesetAreaSelection {
     this._show = options.show ?? true;
     this._collection = undefined;
 
-    this._cullingVolume = createCullingVolume(this._area);
+    // The area as a sphere or a box, for the intersection test
+    /**
+     * @type {BoundingSphere|undefined}
+     * @private
+     */
+    this._sphere = undefined;
+    /**
+     * @type {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}|undefined}
+     * @private
+     */
+    this._box = undefined;
+    if (storedArea instanceof BoundingSphere) {
+      this._sphere = storedArea;
+    } else {
+      const obb =
+        storedArea instanceof OrientedBoundingBox
+          ? storedArea
+          : OrientedBoundingBox.fromRectangle(
+              storedArea.rectangle,
+              storedArea.minimumHeight,
+              storedArea.maximumHeight,
+              Ellipsoid.default,
+            );
+      this._box = computeBox(obb, true, createBox());
+    }
   }
 
   /**
@@ -453,11 +555,44 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
+   * Whether a tile's bounding volume intersects the area. The tests match
+   * cesium-native: a sphere intersects a volume when the distance from its
+   * center to the volume is less than its radius, and two boxes intersect
+   * unless an axis separates them.
+   *
+   * @param {*} volume A tile bounding volume, an OrientedBoundingBox, or a BoundingSphere.
+   * @returns {boolean} Whether the volume intersects the area.
+   * @ignore
+   */
+  _intersects(volume) {
+    const testVolume = getTestVolume(volume);
+
+    const sphere = this._sphere;
+    if (defined(sphere)) {
+      const distanceSquared =
+        testVolume instanceof BoundingSphere
+          ? BoundingSphere.distanceSquaredTo(testVolume, sphere.center)
+          : boxDistanceSquaredTo(
+              computeBox(testVolume, false, scratchTileBox),
+              sphere.center,
+            );
+      return distanceSquared < sphere.radius * sphere.radius;
+    }
+
+    const box = this._box;
+    if (testVolume instanceof BoundingSphere) {
+      const radius = testVolume.radius;
+      return boxDistanceSquaredTo(box, testVolume.center) < radius * radius;
+    }
+    return boxesIntersect(box, computeBox(testVolume, false, scratchTileBox));
+  }
+
+  /**
    * The volume the area covers. A region has both heights set, using the
    * defaults when they were not given.
    * <p>
-   * Do not modify the returned value: the area's planes are built once, when
-   * the area is created. To change the area, remove it from the collection
+   * Do not modify the returned value: the volume used for the intersection
+   * test is built once, when the area is created. To change the area, remove it from the collection
    * and add a new one.
    * </p>
    *

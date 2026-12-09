@@ -1,11 +1,6 @@
 // @ts-check
 
-import {
-  DeveloperError,
-  Intersect,
-  Math as CesiumMath,
-  defined,
-} from "@cesium/core";
+import { DeveloperError, Math as CesiumMath, defined } from "@cesium/core";
 import Cesium3DTilesetAreaSelection from "./Cesium3DTilesetAreaSelection.js";
 /** @import Cesium3DTile from "./Cesium3DTile.js"; */
 
@@ -153,13 +148,11 @@ class Cesium3DTilesetAreaSelectionCollection {
     let mask = parentMask;
     for (let i = 0; i < this._areas.length; ++i) {
       const bit = 1 << i;
-      if ((mask & bit) !== 0) {
-        const visibility = this._areas[i]._cullingVolume.computeVisibility(
-          tile._boundingVolume,
-        );
-        if (visibility === Intersect.OUTSIDE) {
-          mask &= ~bit;
-        }
+      if (
+        (mask & bit) !== 0 &&
+        !this._areas[i]._intersects(tile._boundingVolume)
+      ) {
+        mask &= ~bit;
       }
     }
     return mask;

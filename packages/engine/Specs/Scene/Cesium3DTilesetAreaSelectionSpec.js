@@ -1,7 +1,6 @@
 import {
   BoundingSphere,
   Cartesian3,
-  Intersect,
   Math as CesiumMath,
   Matrix3,
   OrientedBoundingBox,
@@ -131,158 +130,224 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(areaSelection.area).not.toBe(sphere);
   });
 
-  it("builds a culling volume for a BoundingSphere", () => {
-    const sphere = new BoundingSphere(Cartesian3.ZERO, 10.0);
-    const areaSelection = new Cesium3DTilesetAreaSelection(
-      createOptions({ area: sphere }),
-    );
-    const cullingVolume = areaSelection._cullingVolume;
+  describe("intersects", () => {
+    // An axis-aligned box with the given half lengths
+    function createBox(center, halfLengths) {
+      return new OrientedBoundingBox(center, Matrix3.fromScale(halfLengths));
+    }
 
-    expect(cullingVolume.planes.length).toBe(6);
+    // A box rotated 45 degrees around z, so its corners point along x and y
+    function createRotatedBox(center, halfLength) {
+      const halfAxes = Matrix3.multiplyByScalar(
+        Matrix3.fromRotationZ(CesiumMath.PI_OVER_FOUR),
+        halfLength,
+        new Matrix3(),
+      );
+      return new OrientedBoundingBox(center, halfAxes);
+    }
 
-    const inside = new BoundingSphere(new Cartesian3(0.0, 0.0, 0.0), 1.0);
-    const outside = new BoundingSphere(new Cartesian3(50.0, 0.0, 0.0), 1.0);
-    const intersecting = new BoundingSphere(
-      new Cartesian3(10.0, 0.0, 0.0),
-      1.0,
-    );
-    expect(cullingVolume.computeVisibility(inside)).toBe(Intersect.INSIDE);
-    expect(cullingVolume.computeVisibility(outside)).toBe(Intersect.OUTSIDE);
-    expect(cullingVolume.computeVisibility(intersecting)).toBe(
-      Intersect.INTERSECTING,
-    );
-  });
+    function createAreaSelection(area) {
+      return new Cesium3DTilesetAreaSelection(createOptions({ area: area }));
+    }
 
-  it("builds a culling volume for an OrientedBoundingBox", () => {
-    const obb = new OrientedBoundingBox(
-      Cartesian3.ZERO,
-      Matrix3.fromScale(new Cartesian3(10.0, 20.0, 30.0)),
-    );
-    const areaSelection = new Cesium3DTilesetAreaSelection(
-      createOptions({ area: obb }),
-    );
-    const cullingVolume = areaSelection._cullingVolume;
+    it("tests a sphere tile against a sphere area by distance", () => {
+      const areaSelection = createAreaSelection(
+        new BoundingSphere(Cartesian3.ZERO, 10.0),
+      );
 
-    expect(cullingVolume.planes.length).toBe(6);
+      const inside = new BoundingSphere(Cartesian3.ZERO, 1.0);
+      const crossing = new BoundingSphere(new Cartesian3(10.0, 0.0, 0.0), 1.0);
+      const outside = new BoundingSphere(new Cartesian3(50.0, 0.0, 0.0), 1.0);
+      // Inside the box around the sphere, but outside the sphere
+      const inCorner = new BoundingSphere(new Cartesian3(9.0, 9.0, 9.0), 1.0);
 
-    const inside = new BoundingSphere(new Cartesian3(0.0, 0.0, 0.0), 1.0);
-    const outside = new BoundingSphere(new Cartesian3(25.0, 0.0, 0.0), 1.0);
-    const outsideNegative = new BoundingSphere(
-      new Cartesian3(-25.0, 0.0, 0.0),
-      1.0,
-    );
-    const intersecting = new BoundingSphere(
-      new Cartesian3(0.0, 20.0, 0.0),
-      1.0,
-    );
+      expect(areaSelection._intersects(inside)).toBe(true);
+      expect(areaSelection._intersects(crossing)).toBe(true);
+      expect(areaSelection._intersects(outside)).toBe(false);
+      expect(areaSelection._intersects(inCorner)).toBe(false);
+    });
 
-    expect(cullingVolume.computeVisibility(inside)).toBe(Intersect.INSIDE);
-    expect(cullingVolume.computeVisibility(outside)).toBe(Intersect.OUTSIDE);
-    expect(cullingVolume.computeVisibility(outsideNegative)).toBe(
-      Intersect.OUTSIDE,
-    );
-    expect(cullingVolume.computeVisibility(intersecting)).toBe(
-      Intersect.INTERSECTING,
-    );
-  });
+    it("tests a box tile against a sphere area by distance", () => {
+      const areaSelection = createAreaSelection(
+        new BoundingSphere(Cartesian3.ZERO, 10.0),
+      );
+      const halfLengths = new Cartesian3(0.5, 0.5, 0.5);
 
-  it("builds a culling volume for an OrientedBoundingBox with one zero-length axis", () => {
-    const obb = new OrientedBoundingBox(
-      Cartesian3.ZERO,
-      Matrix3.fromScale(new Cartesian3(10.0, 20.0, 0.0)),
-    );
-    const areaSelection = new Cesium3DTilesetAreaSelection(
-      createOptions({ area: obb }),
-    );
-    const cullingVolume = areaSelection._cullingVolume;
+      // The closest points are about 7.8 and 10.6 from the center
+      const near = createBox(new Cartesian3(6.0, 6.0, 0.0), halfLengths);
+      const inCorner = createBox(new Cartesian3(8.0, 8.0, 0.0), halfLengths);
 
-    expect(cullingVolume.planes.length).toBe(6);
-    for (const plane of cullingVolume.planes) {
-      const normal = new Cartesian3(plane.x, plane.y, plane.z);
-      expect(Cartesian3.magnitude(normal)).toEqualEpsilon(
+      expect(areaSelection._intersects(near)).toBe(true);
+      expect(areaSelection._intersects(inCorner)).toBe(false);
+    });
+
+    it("tests a sphere tile against a box area by distance", () => {
+      const areaSelection = createAreaSelection(
+        createBox(Cartesian3.ZERO, new Cartesian3(10.0, 20.0, 30.0)),
+      );
+
+      const inside = new BoundingSphere(Cartesian3.ZERO, 1.0);
+      const crossing = new BoundingSphere(new Cartesian3(0.0, 20.0, 0.0), 1.0);
+      const outside = new BoundingSphere(new Cartesian3(25.0, 0.0, 0.0), 1.0);
+      const outsideNegative = new BoundingSphere(
+        new Cartesian3(-25.0, 0.0, 0.0),
         1.0,
-        CesiumMath.EPSILON14,
       );
-    }
+      // Crosses the planes of two faces, but is outside the edge between them
+      const pastEdge = new BoundingSphere(new Cartesian3(11.6, 21.6, 0.0), 2.0);
 
-    const onSheet = new BoundingSphere(new Cartesian3(5.0, 5.0, 0.0), 1.0);
-    const above = new BoundingSphere(new Cartesian3(5.0, 5.0, 5.0), 1.0);
-    const below = new BoundingSphere(new Cartesian3(5.0, 5.0, -5.0), 1.0);
-    const beside = new BoundingSphere(new Cartesian3(25.0, 5.0, 0.0), 1.0);
+      expect(areaSelection._intersects(inside)).toBe(true);
+      expect(areaSelection._intersects(crossing)).toBe(true);
+      expect(areaSelection._intersects(outside)).toBe(false);
+      expect(areaSelection._intersects(outsideNegative)).toBe(false);
+      expect(areaSelection._intersects(pastEdge)).toBe(false);
+    });
 
-    expect(cullingVolume.computeVisibility(onSheet)).toBe(
-      Intersect.INTERSECTING,
-    );
-    expect(cullingVolume.computeVisibility(above)).toBe(Intersect.OUTSIDE);
-    expect(cullingVolume.computeVisibility(below)).toBe(Intersect.OUTSIDE);
-    expect(cullingVolume.computeVisibility(beside)).toBe(Intersect.OUTSIDE);
-  });
-
-  it("builds a culling volume for an OrientedBoundingBox with a zero-length x or y axis", () => {
-    const cases = [
-      {
-        scale: new Cartesian3(0.0, 10.0, 20.0),
-        onSheet: new Cartesian3(0.0, 5.0, 5.0),
-        offSheet: new Cartesian3(5.0, 5.0, 5.0),
-      },
-      {
-        scale: new Cartesian3(10.0, 0.0, 20.0),
-        onSheet: new Cartesian3(5.0, 0.0, 5.0),
-        offSheet: new Cartesian3(5.0, 5.0, 5.0),
-      },
-    ];
-    for (const testCase of cases) {
-      const obb = new OrientedBoundingBox(
-        Cartesian3.ZERO,
-        Matrix3.fromScale(testCase.scale),
+    it("tests a box tile against a box area by separating axes", () => {
+      const areaSelection = createAreaSelection(
+        createBox(Cartesian3.ZERO, new Cartesian3(10.0, 10.0, 10.0)),
       );
-      const cullingVolume = new Cesium3DTilesetAreaSelection(
-        createOptions({ area: obb }),
-      )._cullingVolume;
+      const halfLengths = new Cartesian3(1.0, 1.0, 1.0);
 
-      const onSheet = new BoundingSphere(testCase.onSheet, 1.0);
-      const offSheet = new BoundingSphere(testCase.offSheet, 1.0);
-      expect(cullingVolume.computeVisibility(onSheet)).toBe(
-        Intersect.INTERSECTING,
+      const inside = createBox(Cartesian3.ZERO, halfLengths);
+      const crossing = createBox(new Cartesian3(10.5, 0.0, 0.0), halfLengths);
+      const outside = createBox(new Cartesian3(12.0, 0.0, 0.0), halfLengths);
+      // A corner reaches x = 9.6, past the face at 10
+      const rotatedCrossing = createRotatedBox(
+        new Cartesian3(11.0, 0.0, 0.0),
+        1.0,
       );
-      expect(cullingVolume.computeVisibility(offSheet)).toBe(Intersect.OUTSIDE);
-    }
-  });
+      // Crosses the planes of two faces, but stays outside the edge between
+      // them: its face toward the origin separates them
+      const pastEdge = createRotatedBox(new Cartesian3(12.2, 12.2, 0.0), 2.0);
 
-  it("builds a culling volume for a rotated, moved OrientedBoundingBox with one zero-length axis", () => {
-    const center = new Cartesian3(100.0, 200.0, 300.0);
-    const rotation = Matrix3.fromRotationX(CesiumMath.PI_OVER_FOUR);
-    const halfAxes = Matrix3.multiply(
-      rotation,
-      Matrix3.fromScale(new Cartesian3(10.0, 20.0, 0.0)),
-      new Matrix3(),
-    );
-    const obb = new OrientedBoundingBox(center, halfAxes);
-    const cullingVolume = new Cesium3DTilesetAreaSelection(
-      createOptions({ area: obb }),
-    )._cullingVolume;
+      expect(areaSelection._intersects(inside)).toBe(true);
+      expect(areaSelection._intersects(crossing)).toBe(true);
+      expect(areaSelection._intersects(outside)).toBe(false);
+      expect(areaSelection._intersects(rotatedCrossing)).toBe(true);
+      expect(areaSelection._intersects(pastEdge)).toBe(false);
+    });
 
-    // Turns a point in the box's own frame into a world point
-    function toWorld(x, y, z) {
-      const rotated = Matrix3.multiplyByVector(
+    it("tests a flat box tile against a box area", () => {
+      const areaSelection = createAreaSelection(
+        createBox(Cartesian3.ZERO, new Cartesian3(10.0, 10.0, 10.0)),
+      );
+      const halfLengths = new Cartesian3(2.0, 2.0, 0.0);
+
+      const inside = createBox(new Cartesian3(0.0, 0.0, 5.0), halfLengths);
+      const above = createBox(new Cartesian3(0.0, 0.0, 15.0), halfLengths);
+
+      expect(areaSelection._intersects(inside)).toBe(true);
+      expect(areaSelection._intersects(above)).toBe(false);
+    });
+
+    it("tests the bounding sphere of other tile volumes", () => {
+      const areaSelection = createAreaSelection(
+        new BoundingSphere(Cartesian3.ZERO, 10.0),
+      );
+      // Like an S2 cell, whose boundingVolume is neither a box nor a sphere
+      const near = {
+        boundingVolume: {},
+        boundingSphere: new BoundingSphere(new Cartesian3(10.0, 0.0, 0.0), 1.0),
+      };
+      const far = {
+        boundingVolume: {},
+        boundingSphere: new BoundingSphere(new Cartesian3(50.0, 0.0, 0.0), 1.0),
+      };
+
+      expect(areaSelection._intersects(near)).toBe(true);
+      expect(areaSelection._intersects(far)).toBe(false);
+    });
+
+    it("tests the volume inside a tile bounding volume", () => {
+      const areaSelection = createAreaSelection(
+        new BoundingSphere(Cartesian3.ZERO, 10.0),
+      );
+      const near = {
+        boundingVolume: new BoundingSphere(new Cartesian3(10.0, 0.0, 0.0), 1.0),
+      };
+      const far = {
+        boundingVolume: createBox(
+          new Cartesian3(50.0, 0.0, 0.0),
+          new Cartesian3(1.0, 1.0, 1.0),
+        ),
+      };
+
+      expect(areaSelection._intersects(near)).toBe(true);
+      expect(areaSelection._intersects(far)).toBe(false);
+    });
+
+    it("treats a box area with one zero-length axis as a sheet", () => {
+      const cases = [
+        {
+          scale: new Cartesian3(10.0, 20.0, 0.0),
+          onSheet: new Cartesian3(5.0, 5.0, 0.0),
+          offSheet: new Cartesian3(5.0, 5.0, 5.0),
+        },
+        {
+          scale: new Cartesian3(0.0, 10.0, 20.0),
+          onSheet: new Cartesian3(0.0, 5.0, 5.0),
+          offSheet: new Cartesian3(5.0, 5.0, 5.0),
+        },
+        {
+          scale: new Cartesian3(10.0, 0.0, 20.0),
+          onSheet: new Cartesian3(5.0, 0.0, 5.0),
+          offSheet: new Cartesian3(5.0, 5.0, 5.0),
+        },
+      ];
+      for (const testCase of cases) {
+        const areaSelection = createAreaSelection(
+          createBox(Cartesian3.ZERO, testCase.scale),
+        );
+        const halfLengths = new Cartesian3(1.0, 1.0, 1.0);
+
+        expect(
+          areaSelection._intersects(new BoundingSphere(testCase.onSheet, 1.0)),
+        ).toBe(true);
+        expect(
+          areaSelection._intersects(new BoundingSphere(testCase.offSheet, 1.0)),
+        ).toBe(false);
+        expect(
+          areaSelection._intersects(createBox(testCase.onSheet, halfLengths)),
+        ).toBe(true);
+        expect(
+          areaSelection._intersects(createBox(testCase.offSheet, halfLengths)),
+        ).toBe(false);
+      }
+    });
+
+    it("treats a rotated, moved box area with one zero-length axis as a sheet", () => {
+      const center = new Cartesian3(100.0, 200.0, 300.0);
+      const rotation = Matrix3.fromRotationX(CesiumMath.PI_OVER_FOUR);
+      const halfAxes = Matrix3.multiply(
         rotation,
-        new Cartesian3(x, y, z),
-        new Cartesian3(),
+        Matrix3.fromScale(new Cartesian3(10.0, 20.0, 0.0)),
+        new Matrix3(),
       );
-      return Cartesian3.add(center, rotated, new Cartesian3());
-    }
+      const areaSelection = createAreaSelection(
+        new OrientedBoundingBox(center, halfAxes),
+      );
 
-    const onSheet = new BoundingSphere(toWorld(5.0, 5.0, 0.0), 1.0);
-    const above = new BoundingSphere(toWorld(5.0, 5.0, 5.0), 1.0);
-    const below = new BoundingSphere(toWorld(5.0, 5.0, -5.0), 1.0);
-    const beside = new BoundingSphere(toWorld(25.0, 5.0, 0.0), 1.0);
+      // Turns a point in the box's own frame into a world point
+      function toWorld(x, y, z) {
+        const rotated = Matrix3.multiplyByVector(
+          rotation,
+          new Cartesian3(x, y, z),
+          new Cartesian3(),
+        );
+        return Cartesian3.add(center, rotated, new Cartesian3());
+      }
 
-    expect(cullingVolume.computeVisibility(onSheet)).toBe(
-      Intersect.INTERSECTING,
-    );
-    expect(cullingVolume.computeVisibility(above)).toBe(Intersect.OUTSIDE);
-    expect(cullingVolume.computeVisibility(below)).toBe(Intersect.OUTSIDE);
-    expect(cullingVolume.computeVisibility(beside)).toBe(Intersect.OUTSIDE);
+      const onSheet = new BoundingSphere(toWorld(5.0, 5.0, 0.0), 1.0);
+      const above = new BoundingSphere(toWorld(5.0, 5.0, 5.0), 1.0);
+      const below = new BoundingSphere(toWorld(5.0, 5.0, -5.0), 1.0);
+      const beside = new BoundingSphere(toWorld(25.0, 5.0, 0.0), 1.0);
+
+      expect(areaSelection._intersects(onSheet)).toBe(true);
+      expect(areaSelection._intersects(above)).toBe(false);
+      expect(areaSelection._intersects(below)).toBe(false);
+      expect(areaSelection._intersects(beside)).toBe(false);
+    });
   });
 
   it("throws with an OrientedBoundingBox with more than one zero-length axis", () => {
@@ -410,11 +475,8 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(areaSelection.maximumMeasure).toBe(8.0);
   });
 
-  it("builds a culling volume for a region with the default heights", () => {
+  it("intersects a region with the default heights", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
-    const cullingVolume = areaSelection._cullingVolume;
-
-    expect(cullingVolume.planes.length).toBe(6);
 
     const center = Rectangle.center(rectangle);
     const probeAt = (height) =>
@@ -423,21 +485,13 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
         1.0,
       );
 
-    expect(cullingVolume.computeVisibility(probeAt(0.0))).toBe(
-      Intersect.INSIDE,
-    );
-    expect(cullingVolume.computeVisibility(probeAt(9000.0))).toBe(
-      Intersect.INSIDE,
-    );
-    expect(cullingVolume.computeVisibility(probeAt(11000.0))).toBe(
-      Intersect.OUTSIDE,
-    );
-    expect(cullingVolume.computeVisibility(probeAt(-2000.0))).toBe(
-      Intersect.OUTSIDE,
-    );
+    expect(areaSelection._intersects(probeAt(0.0))).toBe(true);
+    expect(areaSelection._intersects(probeAt(9000.0))).toBe(true);
+    expect(areaSelection._intersects(probeAt(11000.0))).toBe(false);
+    expect(areaSelection._intersects(probeAt(-2000.0))).toBe(false);
   });
 
-  it("builds a culling volume for a region with the given heights", () => {
+  it("intersects a region with the given heights", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(
       createOptions({
         area: {
@@ -447,7 +501,6 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
         },
       }),
     );
-    const cullingVolume = areaSelection._cullingVolume;
 
     const center = Rectangle.center(rectangle);
     const probeAt = (height) =>
@@ -456,15 +509,9 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
         1.0,
       );
 
-    expect(cullingVolume.computeVisibility(probeAt(150.0))).toBe(
-      Intersect.INSIDE,
-    );
-    expect(cullingVolume.computeVisibility(probeAt(0.0))).toBe(
-      Intersect.OUTSIDE,
-    );
-    expect(cullingVolume.computeVisibility(probeAt(300.0))).toBe(
-      Intersect.OUTSIDE,
-    );
+    expect(areaSelection._intersects(probeAt(150.0))).toBe(true);
+    expect(areaSelection._intersects(probeAt(0.0))).toBe(false);
+    expect(areaSelection._intersects(probeAt(300.0))).toBe(false);
   });
 
   describe("fromGeometricError", () => {
