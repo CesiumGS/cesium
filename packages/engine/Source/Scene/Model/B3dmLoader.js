@@ -137,6 +137,17 @@ class B3dmLoader extends ResourceLoader {
   }
 
   /**
+   * The loader of the glTF JSON, until the loader unloads.
+   *
+   * @type {GltfJsonLoader|undefined}
+   * @readonly
+   * @private
+   */
+  get gltfJsonLoader() {
+    return this._gltfLoader?.gltfJsonLoader;
+  }
+
+  /**
    * Loads the resource.
    * @returns {Promise<B3dmLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private

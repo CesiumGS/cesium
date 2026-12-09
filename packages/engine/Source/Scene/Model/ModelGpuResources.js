@@ -24,6 +24,7 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 /** @import Texture from "../../Renderer/Texture.js"; */
 /** @import { Attribute, Components, Indices, Instances, Material, Primitive, Quantization, TextureReader } from "../ModelComponents.js"; */
 /** @import GltfImageLoader from "../GltfImageLoader.js"; */
+/** @import GltfJsonLoader from "../GltfJsonLoader.js"; */
 /** @import PropertyTable from "../PropertyTable.js"; */
 
 /**
@@ -32,6 +33,7 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
  * @typedef {object} ModelSource
  * @property {Components} components The component tree.
  * @property {boolean} [incrementallyLoadTextures] Whether textures may load after the model is ready.
+ * @property {GltfJsonLoader} [gltfJsonLoader] The loader of the glTF JSON, when its cache entry is kept for later loads of the same glTF.
  * @private
  */
 
@@ -123,6 +125,14 @@ class ModelGpuResources {
      */
     this._dataLoaders = new Map();
     acquireDataLoaders(this);
+
+    // Keeps the glTF JSON cached for later loads of the same glTF, since the
+    // model source releases it when it unloads
+    const gltfJsonLoader = modelSource.gltfJsonLoader;
+    if (defined(gltfJsonLoader)) {
+      ResourceCache.get(gltfJsonLoader.cacheKey);
+    }
+    this._gltfJsonLoader = gltfJsonLoader;
 
     // The values the tree holds in memory, which this object keeps until it
     // creates their buffers and retains them, since the model source may be
@@ -477,6 +487,12 @@ function releaseResources(gpuResources) {
     texture.destroy();
   }
   gpuResources._propertyTableTextures.clear();
+
+  const gltfJsonLoader = gpuResources._gltfJsonLoader;
+  if (defined(gltfJsonLoader) && !gltfJsonLoader.isDestroyed()) {
+    ResourceCache.unload(gltfJsonLoader);
+  }
+  gpuResources._gltfJsonLoader = undefined;
 }
 
 /**
