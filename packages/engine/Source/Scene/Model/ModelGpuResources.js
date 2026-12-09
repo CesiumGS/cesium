@@ -175,6 +175,8 @@ class ModelGpuResources {
     this._propertyTableTextures = new Map();
     /** @type {Error[]} */
     this._textureErrors = [];
+    /** @type {Set<any>} */
+    this._failedTextureLoaders = new Set();
     this._texturesFailed = false;
     this._texturesLoaded = false;
 
@@ -270,11 +272,7 @@ class ModelGpuResources {
       }
     }
 
-    const requiredTexturesReady = processTextures(
-      this,
-      this._requiredTextures,
-      frameState,
-    );
+    const requiredTexturesReady = processRequiredTextures(this, frameState);
     const ready = this._geometryReady && requiredTexturesReady;
 
     if (this._incrementallyLoadTextures) {
@@ -425,15 +423,6 @@ class ModelGpuResources {
   destroy() {
     releaseResources(this);
 
-    releaseTextureLoaders(this._requiredTextures);
-    releaseTextureLoaders(this._incrementalTextures);
-    releaseImageLoaders(this);
-
-    for (const texture of this._propertyTableTextures.values()) {
-      texture.destroy();
-    }
-    this._propertyTableTextures.clear();
-
     return destroyObject(this);
   }
 }
@@ -470,6 +459,16 @@ function releaseResources(gpuResources) {
   gpuResources._dataLoaders.clear();
 
   destroyBuffers(gpuResources._createdBuffers);
+
+  releaseTextureLoaders(gpuResources._requiredTextures);
+  releaseTextureLoaders(gpuResources._incrementalTextures);
+  gpuResources._failedTextureLoaders.clear();
+  releaseImageLoaders(gpuResources);
+
+  for (const texture of gpuResources._propertyTableTextures.values()) {
+    texture.destroy();
+  }
+  gpuResources._propertyTableTextures.clear();
 }
 
 /**
@@ -1152,34 +1151,53 @@ function requestTextures(gpuResources, frameState) {
 }
 
 /**
+ * Processes the textures needed for the model to be ready. A failure stops
+ * processing, and is thrown once.
+ *
  * @param {ModelGpuResources} gpuResources
- * @param {TextureEntry[]} textureEntries
  * @param {FrameState} frameState
  * @returns {boolean} Whether the textures are ready.
  * @private
  */
-function processTextures(gpuResources, textureEntries, frameState) {
+function processRequiredTextures(gpuResources, frameState) {
   let ready = true;
-  for (const textureEntry of textureEntries) {
-    const textureReader = textureEntry.textureReader;
-    if (gpuResources._textures.has(textureReader)) {
-      continue;
+  try {
+    for (const textureEntry of gpuResources._requiredTextures) {
+      ready = processTexture(gpuResources, textureEntry, frameState) && ready;
     }
-
-    const textureLoader = textureEntry.textureLoader;
-    if (textureLoader.process(frameState)) {
-      gpuResources._textures.set(textureReader, textureLoader.texture);
-    } else {
-      ready = false;
-    }
+  } catch (error) {
+    fail(gpuResources);
+    throw error;
   }
   return ready;
 }
 
 /**
- * Processes the textures that may load after the model is ready. A failure
- * is thrown as an error named <code>TextureError</code> on the next
- * <code>process</code> call, and the rest of the model continues loading.
+ * @param {ModelGpuResources} gpuResources
+ * @param {TextureEntry} textureEntry
+ * @param {FrameState} frameState
+ * @returns {boolean} Whether the texture is ready.
+ * @private
+ */
+function processTexture(gpuResources, textureEntry, frameState) {
+  const textureReader = textureEntry.textureReader;
+  if (gpuResources._textures.has(textureReader)) {
+    return true;
+  }
+
+  const textureLoader = textureEntry.textureLoader;
+  if (!textureLoader.process(frameState)) {
+    return false;
+  }
+
+  gpuResources._textures.set(textureReader, textureLoader.texture);
+  return true;
+}
+
+/**
+ * Processes the textures that may load after the model is ready. Each failure
+ * is thrown as an error named <code>TextureError</code> on a later
+ * <code>process</code> call, and the other textures continue loading.
  *
  * @param {ModelGpuResources} gpuResources
  * @param {FrameState} frameState
@@ -1187,18 +1205,27 @@ function processTextures(gpuResources, textureEntries, frameState) {
  * @private
  */
 function processIncrementalTextures(gpuResources, frameState) {
-  try {
-    return processTextures(
-      gpuResources,
-      gpuResources._incrementalTextures,
-      frameState,
-    );
-  } catch (error) {
-    error.name = "TextureError";
-    gpuResources._textureErrors.push(error);
+  let ready = true;
+  const failedTextureLoaders = gpuResources._failedTextureLoaders;
+  for (const textureEntry of gpuResources._incrementalTextures) {
+    if (failedTextureLoaders.has(textureEntry.textureLoader)) {
+      continue;
+    }
+
+    try {
+      ready = processTexture(gpuResources, textureEntry, frameState) && ready;
+    } catch (error) {
+      error.name = "TextureError";
+      gpuResources._textureErrors.push(error);
+      failedTextureLoaders.add(textureEntry.textureLoader);
+    }
+  }
+
+  if (ready && failedTextureLoaders.size > 0) {
     gpuResources._texturesFailed = true;
     return false;
   }
+  return ready;
 }
 
 /**

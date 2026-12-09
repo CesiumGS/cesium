@@ -1,6 +1,7 @@
 import { RuntimeError, defined } from "@cesium/core";
 import {
   GltfLoader,
+  GltfTextureLoader,
   GltfVertexBufferLoader,
   GltfVertexDataLoader,
   I3dmLoader,
@@ -396,6 +397,7 @@ describe(
       );
 
       const gpuResources = new ModelGpuResources({ modelSource: loader });
+      loader.unload();
       gpuResourcesToDestroy.push(gpuResources);
       await expectAsync(
         waitForLoaderProcess(gpuResources, scene),
@@ -490,6 +492,44 @@ describe(
       expect(gpuResources.texturesLoaded).toBe(false);
     });
 
+    it("throws a TextureError for each texture that fails to load incrementally", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
+        return Promise.reject(new Error("404 Not Found"));
+      });
+
+      const gpuResources = await createIncrementalGpuResources(
+        "./Data/Models/glTF-2.0/BoomBox/glTF/BoomBox.gltf",
+      );
+
+      // The metallic roughness and occlusion textures are the same texture,
+      // so four textures fail
+      const failedImages = [];
+      await pollToPromise(function () {
+        try {
+          gpuResources.process(scene.frameState);
+        } catch (error) {
+          expect(error.name).toBe("TextureError");
+          failedImages.push(
+            error.message.match(/Failed to load image: (.*)/)[1],
+          );
+        }
+        return failedImages.length === 4;
+      });
+
+      // Extra frames report no more errors
+      for (let i = 0; i < 3; i++) {
+        gpuResources.process(scene.frameState);
+      }
+
+      expect(failedImages.sort()).toEqual([
+        "BoomBox_baseColor.png",
+        "BoomBox_emissive.png",
+        "BoomBox_normal.png",
+        "BoomBox_occlusionRoughnessMetallic.png",
+      ]);
+      expect(gpuResources.texturesLoaded).toBe(false);
+    });
+
     it("throws if a needed texture fails to load", async function () {
       spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
         return Promise.reject(new Error("404 Not Found"));
@@ -507,6 +547,19 @@ describe(
         RuntimeError,
         "Failed to load texture\nFailed to load image: CesiumLogoFlat.png\n404 Not Found",
       );
+
+      // Later frames don't report the error again
+      for (let i = 0; i < 3; i++) {
+        expect(gpuResources.process(scene.frameState)).toBe(false);
+      }
+
+      const remainingLoaders = Object.values(ResourceCache.cacheEntries).map(
+        (cacheEntry) => cacheEntry.resourceLoader,
+      );
+      for (const remainingLoader of remainingLoaders) {
+        expect(remainingLoader).not.toBeInstanceOf(GltfTextureLoader);
+        expect(remainingLoader).not.toBeInstanceOf(GltfVertexBufferLoader);
+      }
     });
 
     it("creates metadata textures before it's ready, even when textures load incrementally", async function () {
