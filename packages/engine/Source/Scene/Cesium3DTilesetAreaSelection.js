@@ -135,6 +135,25 @@ function depthMeasure(tile, depth) {
 }
 
 /**
+ * Throws unless a geometric error is a number greater than or equal to 0.
+ *
+ * @param {*} geometricError The geometric error.
+ * @param {string} name The option name, for the error message.
+ * @private
+ */
+function checkGeometricError(geometricError, name) {
+  if (
+    typeof geometricError !== "number" ||
+    Number.isNaN(geometricError) ||
+    geometricError < 0.0
+  ) {
+    throw new DeveloperError(
+      `options.${name} must be a number greater than or equal to 0.`,
+    );
+  }
+}
+
+/**
  * Throws unless a depth is an integer greater than or equal to 0.
  *
  * @param {number} depth The depth.
@@ -202,7 +221,18 @@ function checkDepth(depth, name) {
  * The area is a volume: a region (a {@link Rectangle} between a minimum and a
  * maximum height, like a 3D Tiles bounding region), an
  * {@link OrientedBoundingBox}, or a {@link BoundingSphere}. A tile is in the
- * area when its bounding volume intersects it.
+ * area when its bounding volume intersects the area's bounding planes, so the
+ * test is conservative:
+ * </p>
+ * <ul>
+ * <li>A sphere is tested as the box around it.</li>
+ * <li>A region is tested as an oriented box around it, on the WGS84 ellipsoid.</li>
+ * <li>A box with one zero-length axis is tested as a flat sheet through its center.</li>
+ * </ul>
+ * <p>
+ * Areas apply only in 3D, and only to the tiles the camera's traversal visits.
+ * Tiles in an area that the camera does not see are not loaded. In 2D and
+ * Columbus view, the camera decides as usual.
  * </p>
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
@@ -296,6 +326,8 @@ class Cesium3DTilesetAreaSelection {
    * @param {Cesium3DTilesetAreaSelectionGeometricErrorOptions} options
    * @returns {Cesium3DTilesetAreaSelection} The new area.
    * @exception {DeveloperError} Either options.geometricError or both options.minimumGeometricError and options.maximumGeometricError are required.
+   * @exception {DeveloperError} Each geometric error must be a number greater than or equal to 0.
+   * @exception {DeveloperError} options.minimumGeometricError must be less than or equal to options.maximumGeometricError.
    *
    * @example
    * const areaSelection = Cesium.Cesium3DTilesetAreaSelection.fromGeometricError({
@@ -320,6 +352,23 @@ class Cesium3DTilesetAreaSelection {
         "Either options.geometricError or both options.minimumGeometricError and options.maximumGeometricError are required.",
       );
     }
+    if (isFixed) {
+      checkGeometricError(options.geometricError, "geometricError");
+    } else {
+      checkGeometricError(
+        options.minimumGeometricError,
+        "minimumGeometricError",
+      );
+      checkGeometricError(
+        options.maximumGeometricError,
+        "maximumGeometricError",
+      );
+      if (options.minimumGeometricError > options.maximumGeometricError) {
+        throw new DeveloperError(
+          "options.minimumGeometricError must be less than or equal to options.maximumGeometricError.",
+        );
+      }
+    }
 
     return new Cesium3DTilesetAreaSelection({
       area: options.area,
@@ -340,7 +389,8 @@ class Cesium3DTilesetAreaSelection {
    * <code>minimumDepth</code> and <code>maximumDepth</code> for a range.
    * <p>
    * The tileset root is at depth 0, and each level of children adds 1. Depth
-   * does not restart inside an external tileset. Note that
+   * does not restart inside an external tileset. If the root has no content,
+   * as in many tilesets, an area that stops at depth 0 draws nothing. Note that
    * <code>minimumDepth</code> is the coarse end of the range and
    * <code>maximumDepth</code> the fine end, the reverse of
    * {@link Cesium3DTilesetAreaSelection.fromGeometricError}.
@@ -405,6 +455,11 @@ class Cesium3DTilesetAreaSelection {
   /**
    * The volume the area covers. A region has both heights set, using the
    * defaults when they were not given.
+   * <p>
+   * Do not modify the returned value: the area's planes are built once, when
+   * the area is created. To change the area, remove it from the collection
+   * and add a new one.
+   * </p>
    *
    * @type {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere}
    * @readonly

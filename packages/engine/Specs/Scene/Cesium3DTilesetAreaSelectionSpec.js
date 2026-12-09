@@ -71,6 +71,16 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(area.rectangle).not.toBe(rectangle);
   });
 
+  it("keeps a minimum height of 0", () => {
+    const areaSelection = new Cesium3DTilesetAreaSelection(
+      createOptions({
+        area: { rectangle: rectangle, minimumHeight: 0.0, maximumHeight: 0.0 },
+      }),
+    );
+    expect(areaSelection.area.minimumHeight).toBe(0.0);
+    expect(areaSelection.area.maximumHeight).toBe(0.0);
+  });
+
   it("throws without area", () => {
     expect(() => new Cesium3DTilesetAreaSelection()).toThrowDeveloperError();
   });
@@ -528,6 +538,51 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
           geometricError: 4.0,
           minimumGeometricError: 2.0,
           maximumGeometricError: 16.0,
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws when the geometric error is not a number", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          geometricError: "2",
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws when the geometric error is negative", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          geometricError: -1.0,
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws when an end of the range is NaN", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          minimumGeometricError: NaN,
+          maximumGeometricError: 16.0,
+        }),
+      ).toThrowDeveloperError();
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          minimumGeometricError: 2.0,
+          maximumGeometricError: NaN,
+        }),
+      ).toThrowDeveloperError();
+    });
+
+    it("throws when the minimum geometric error is greater than the maximum", () => {
+      expect(() =>
+        Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: region,
+          minimumGeometricError: 16.0,
+          maximumGeometricError: 2.0,
         }),
       ).toThrowDeveloperError();
     });

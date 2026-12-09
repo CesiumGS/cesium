@@ -6,7 +6,7 @@ import {
   Math as CesiumMath,
   defined,
 } from "@cesium/core";
-/** @import Cesium3DTilesetAreaSelection from "./Cesium3DTilesetAreaSelection.js"; */
+import Cesium3DTilesetAreaSelection from "./Cesium3DTilesetAreaSelection.js";
 /** @import Cesium3DTile from "./Cesium3DTile.js"; */
 
 /**
@@ -42,7 +42,10 @@ class Cesium3DTilesetAreaSelectionCollection {
   static AreaDecision = AreaDecision;
 
   constructor() {
-    /** @type {Cesium3DTilesetAreaSelection[]} */
+    /**
+     * @type {Cesium3DTilesetAreaSelection[]}
+     * @private
+     */
     this._areas = [];
     this._activeMask = 0;
   }
@@ -83,12 +86,16 @@ class Cesium3DTilesetAreaSelectionCollection {
    * @param {Cesium3DTilesetAreaSelection} area The area to add.
    * @returns {Cesium3DTilesetAreaSelection} The added area.
    * @exception {DeveloperError} area is required.
+   * @exception {DeveloperError} area must be a Cesium3DTilesetAreaSelection.
    * @exception {DeveloperError} area is already in a collection.
    * @exception {DeveloperError} A collection can hold at most 31 areas.
    */
   add(area) {
     if (!defined(area)) {
       throw new DeveloperError("area is required.");
+    }
+    if (!(area instanceof Cesium3DTilesetAreaSelection)) {
+      throw new DeveloperError("area must be a Cesium3DTilesetAreaSelection.");
     }
     if (defined(area._collection)) {
       throw new DeveloperError("area is already in a collection.");

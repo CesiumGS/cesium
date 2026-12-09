@@ -86,6 +86,12 @@ describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
     expect(() => collection.add(undefined)).toThrowDeveloperError();
   });
 
+  it("throws when adding an object that is not an area", () => {
+    const collection = new Cesium3DTilesetAreaSelectionCollection();
+    expect(() => collection.add({ show: true })).toThrowDeveloperError();
+    expect(collection.length).toBe(0);
+  });
+
   it("throws when adding an area twice", () => {
     const collection = new Cesium3DTilesetAreaSelectionCollection();
     const area = collection.add(createArea());
