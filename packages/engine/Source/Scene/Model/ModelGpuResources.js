@@ -431,15 +431,6 @@ class ModelGpuResources {
   destroy() {
     releaseResources(this);
 
-    releaseTextureLoaders(this._requiredTextures);
-    releaseTextureLoaders(this._incrementalTextures);
-    releaseImageLoaders(this);
-
-    for (const texture of this._propertyTableTextures.values()) {
-      texture.destroy();
-    }
-    this._propertyTableTextures.clear();
-
     return destroyObject(this);
   }
 }
@@ -476,6 +467,16 @@ function releaseResources(gpuResources) {
   gpuResources._dataLoaders.clear();
 
   destroyBuffers(gpuResources._createdBuffers);
+
+  releaseTextureLoaders(gpuResources._requiredTextures);
+  releaseTextureLoaders(gpuResources._incrementalTextures);
+  gpuResources._failedTextureLoaders.clear();
+  releaseImageLoaders(gpuResources);
+
+  for (const texture of gpuResources._propertyTableTextures.values()) {
+    texture.destroy();
+  }
+  gpuResources._propertyTableTextures.clear();
 }
 
 /**
@@ -1160,7 +1161,8 @@ function requestTextures(gpuResources, frameState) {
 }
 
 /**
- * Processes the textures needed for the model to be ready.
+ * Processes the textures needed for the model to be ready. A failure stops
+ * processing, and is thrown once.
  *
  * @param {ModelGpuResources} gpuResources
  * @param {FrameState} frameState
@@ -1169,8 +1171,13 @@ function requestTextures(gpuResources, frameState) {
  */
 function processRequiredTextures(gpuResources, frameState) {
   let ready = true;
-  for (const textureEntry of gpuResources._requiredTextures) {
-    ready = processTexture(gpuResources, textureEntry, frameState) && ready;
+  try {
+    for (const textureEntry of gpuResources._requiredTextures) {
+      ready = processTexture(gpuResources, textureEntry, frameState) && ready;
+    }
+  } catch (error) {
+    fail(gpuResources);
+    throw error;
   }
   return ready;
 }

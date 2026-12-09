@@ -1,6 +1,7 @@
 import { RuntimeError, defined } from "@cesium/core";
 import {
   GltfLoader,
+  GltfTextureLoader,
   GltfVertexBufferLoader,
   GltfVertexDataLoader,
   I3dmLoader,
@@ -588,6 +589,19 @@ describe(
         RuntimeError,
         "Failed to load texture\nFailed to load image: CesiumLogoFlat.png\n404 Not Found",
       );
+
+      // Later frames don't report the error again
+      for (let i = 0; i < 3; i++) {
+        expect(gpuResources.process(scene.frameState)).toBe(false);
+      }
+
+      const remainingLoaders = Object.values(ResourceCache.cacheEntries).map(
+        (cacheEntry) => cacheEntry.resourceLoader,
+      );
+      for (const remainingLoader of remainingLoaders) {
+        expect(remainingLoader).not.toBeInstanceOf(GltfTextureLoader);
+        expect(remainingLoader).not.toBeInstanceOf(GltfVertexBufferLoader);
+      }
     });
 
     it("creates metadata textures before it's ready, even when textures load incrementally", async function () {
