@@ -1,6 +1,7 @@
 import { RuntimeError, defined } from "@cesium/core";
 import {
   GltfLoader,
+  GltfJsonLoader,
   GltfTextureLoader,
   GltfVertexBufferLoader,
   GltfVertexDataLoader,
@@ -603,6 +604,39 @@ describe(
       expect(gpuResources.isDestroyed()).toBe(true);
       expect(outlineBuffer.isDestroyed()).toBe(true);
       expect(Object.keys(ResourceCache.cacheEntries).length).toBe(0);
+    });
+
+    function hasCachedGltfJson() {
+      return Object.values(ResourceCache.cacheEntries).some(
+        (cacheEntry) => cacheEntry.resourceLoader instanceof GltfJsonLoader,
+      );
+    }
+
+    async function createGpuResourcesWithReleaseGltfJson(releaseGltfJson) {
+      const loader = new GltfLoader({
+        gltfResource: new Resource({
+          url: triangle,
+        }),
+        releaseGltfJson: releaseGltfJson,
+      });
+      await loader.load();
+      const gpuResources = new ModelGpuResources({ modelSource: loader });
+      loader.unload();
+      gpuResourcesToDestroy.push(gpuResources);
+      return gpuResources;
+    }
+
+    it("keeps the glTF JSON cached until it's destroyed", async function () {
+      const gpuResources = await createGpuResourcesWithReleaseGltfJson(false);
+      expect(hasCachedGltfJson()).toBe(true);
+
+      gpuResources.destroy();
+      expect(hasCachedGltfJson()).toBe(false);
+    });
+
+    it("doesn't keep the glTF JSON cached when releaseGltfJson is true", async function () {
+      await createGpuResourcesWithReleaseGltfJson(true);
+      expect(hasCachedGltfJson()).toBe(false);
     });
   },
   "WebGL",

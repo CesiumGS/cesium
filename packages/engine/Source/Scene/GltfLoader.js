@@ -248,6 +248,18 @@ class GltfLoader extends ResourceLoader {
   }
 
   /**
+   * The loader of the glTF JSON, until the loader unloads. It's released once
+   * the glTF is loaded if <code>releaseGltfJson</code> is true.
+   *
+   * @type {GltfJsonLoader|undefined}
+   * @readonly
+   * @private
+   */
+  get gltfJsonLoader() {
+    return this._gltfJsonLoader;
+  }
+
+  /**
    * Returns true if textures are loaded separately from the other glTF resources.
    *
    *
