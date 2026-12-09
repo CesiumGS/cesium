@@ -44,7 +44,6 @@ class Cesium3DTilesetAreaSelectionCollection {
   constructor() {
     /** @type {Cesium3DTilesetAreaSelection[]} */
     this._areas = [];
-    this._version = 0;
     this._activeMask = 0;
   }
 
@@ -276,14 +275,12 @@ class Cesium3DTilesetAreaSelectionCollection {
   }
 
   /**
-   * Increments the version and recomputes the mask of shown areas. Called
-   * whenever an area is added, removed, or changes.
+   * Recomputes the mask of shown areas. Called whenever an area is added,
+   * removed, or changes.
    *
    * @private
    */
   _markDirty() {
-    this._version++;
-
     let mask = 0;
     for (let i = 0; i < this._areas.length; ++i) {
       if (this._areas[i].show) {
