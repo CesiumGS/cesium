@@ -72,10 +72,10 @@ function countGeometry(statistics, primitive) {
       statistics.addBuffer(attribute.buffer, hasCpuCopy);
 
       // The buffer may also hold other attributes of the same buffer view,
-      // so a CPU copy is counted by its own size.
+      // so a CPU copy is counted separately.
       const typedArray = attribute.typedArray;
       if (defined(typedArray)) {
-        statistics.geometryByteLength += typedArray.byteLength;
+        statistics.addTypedArray(typedArray);
       }
     }
   }
@@ -114,11 +114,11 @@ function count2DPositions(statistics, runtimePrimitive) {
   // 1. The scene was in 3D mode so positions were never generated from
   //    positionAttribute.typedArray. In this case, countGeometry() will
   //    detect the typed array and count it. No memory is counted here.
-  // 2. The scene was in 2D mode so positions were generated as a buffer.
-  //    Even though the typed array was unlinked from the attribute, it still
-  //    exists in the loader so we count it here.
+  // 2. The scene was in 2D mode so positions were generated as a buffer, and
+  //    the typed array was unlinked from the attribute. The loader doesn't
+  //    retain it, so only the buffer is counted here.
   if (defined(buffer2D)) {
-    const hasCpuCopy = true;
+    const hasCpuCopy = false;
     statistics.addBuffer(buffer2D, hasCpuCopy);
   }
 }
