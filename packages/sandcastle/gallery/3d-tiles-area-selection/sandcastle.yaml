@@ -2,5 +2,4 @@ title: 3D Tiles Area Selection
 description: Hold a fixed level of detail, or a range of levels, inside an area of a 3D Tiles tileset.
 labels:
   - 3D Tiles
-# TODO: Uncomment this once an image has been created
-#thumbnail: thumbnail.jpg
+thumbnail: thumbnail.jpg
