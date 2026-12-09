@@ -1,4 +1,9 @@
-import { Cartesian3, Math as CesiumMath, Matrix4 } from "../../index.js";
+import {
+  Cartesian3,
+  Math as CesiumMath,
+  Matrix4,
+  Cesium3DTileStyle,
+} from "../../index.js";
 import Cesium3DTilesTester from "../../../../Specs/Cesium3DTilesTester.js";
 import createScene from "../../../../Specs/createScene.js";
 import pollToPromise from "../../../../Specs/pollToPromise.js";
@@ -414,6 +419,73 @@ describe(
         scene,
         conditionalContentTilesetUrl,
       );
+    });
+
+    it("applies the style when unloading and reloading a content", async function () {
+      const tileset = await Cesium3DTilesTester.loadTileset(
+        scene,
+        conditionalContentTilesetUrl,
+      );
+
+      // Assign the conditional content URI condition. The properties
+      // of this object will be changed, and the spec will check that
+      // the corresponding content URIs become "active"
+      const conditionalContentProperties = {};
+      const conditionalContentsUriCondition = (keys) => {
+        if (
+          keys.exampleTimeStamp !==
+          conditionalContentProperties.exampleTimeStamp
+        ) {
+          return false;
+        }
+        if (
+          keys.exampleRevision !== conditionalContentProperties.exampleRevision
+        ) {
+          return false;
+        }
+        return true;
+      };
+      tileset.conditionalContentUriCondition = conditionalContentsUriCondition;
+
+      // Fit the camera to the tileset, wait for the tiles to be
+      // loaded, and obtain the conditional content from the root
+      fitCameraForSpec(scene.camera);
+      await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+      const content = tileset.root.content;
+
+      // Apply an example style to the content
+      const specStyle = new Cesium3DTileStyle({
+        color: 'color("red")',
+      });
+      content.applyStyle(specStyle);
+
+      // Activate one specific content and wait for it to be ready
+      conditionalContentProperties.exampleTimeStamp = "2025-09-25";
+      conditionalContentProperties.exampleRevision = "revision0";
+      await waitForActiveLoadedContentsReady(scene, content, 1);
+
+      // The specStyle should now be assigned to the model of the content
+      expect(content._activeLoadedContents[0]._model._style).toBe(specStyle);
+
+      // Activate another content and wait for it to be ready
+      conditionalContentProperties.exampleTimeStamp = "2025-09-26";
+      conditionalContentProperties.exampleRevision = "revision1";
+      await waitForActiveLoadedContentsReady(scene, content, 1);
+
+      // The specStyle should now be assigned to the model of the NEW content
+      expect(content._activeLoadedContents[0]._model._style).toBe(specStyle);
+
+      // For spec: Force unloading the first content
+      content._loadedContentHandles.trimToSize(1);
+
+      // Activate the first content again, and wait for it to be ready
+      conditionalContentProperties.exampleTimeStamp = "2025-09-25";
+      conditionalContentProperties.exampleRevision = "revision0";
+      await waitForActiveLoadedContentsReady(scene, content, 1);
+
+      // The specStyle should now be assigned again, to the model of
+      // the content, even though it was unloaded and reloaded
+      expect(content._activeLoadedContents[0]._model._style).toBe(specStyle);
     });
   },
   "WebGL",

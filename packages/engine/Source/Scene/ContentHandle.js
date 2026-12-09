@@ -534,6 +534,7 @@ class ContentHandle {
       this._content.destroy();
     }
     this._content = undefined;
+    this._lastStyle = undefined;
     this._failed = false;
     this._deferred = defer();
   }
