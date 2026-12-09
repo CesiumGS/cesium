@@ -314,12 +314,12 @@ class ModelPrimitiveAccessSession {
       const cpuCopy = gpuResources.getTypedArray(attribute);
 
       // When defined, bufferBytes indicates that the attribute has been read back from the GPU.
-      // So this check is for attributes that have _not_ been read-back, but rather written to directly via the existing CPU typed arrays.
-      // We must update the GPU buffer with the CPU values, and copy them into the attribute's typed array.
+      // So this check is for attributes that have _not_ been read-back, but rather written to directly via a copy of the CPU typed array.
+      // We must update the GPU buffer with the CPU values, and replace the attribute's typed array with them.
       if (!defined(bufferBytes)) {
         const cpuValues = /** @type {any} */ (values);
         buffer?.copyFromArrayView(cpuValues, attribute.byteOffset);
-        /** @type {TypedArray} */ (cpuCopy).set(cpuValues);
+        gpuResources.setTypedArray(attribute, cpuValues);
         continue;
       }
 
