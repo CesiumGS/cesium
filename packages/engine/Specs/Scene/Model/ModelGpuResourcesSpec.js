@@ -1,6 +1,7 @@
 import { RuntimeError, defined } from "@cesium/core";
 import {
   GltfLoader,
+  GltfImageLoader,
   GltfJsonLoader,
   GltfTextureLoader,
   GltfVertexBufferLoader,
@@ -578,6 +579,19 @@ describe(
         .getPropertyTexture(0)
         .getProperty("vegetationDensity").textureReader;
       expect(gpuResources.getTexture(vegetationReader)).toBeInstanceOf(Texture);
+    });
+
+    it("releases the image loaders of metadata textures once the textures are created", async function () {
+      const gpuResources = await loadGltf(microcosm);
+      const vegetationReader = gpuResources.components.structuralMetadata
+        .getPropertyTexture(0)
+        .getProperty("vegetationDensity").textureReader;
+      expect(gpuResources.getTexture(vegetationReader)).toBeInstanceOf(Texture);
+
+      const imageLoaders = Object.values(ResourceCache.cacheEntries).filter(
+        (cacheEntry) => cacheEntry.resourceLoader instanceof GltfImageLoader,
+      );
+      expect(imageLoaders.length).toBe(0);
     });
 
     it("destroys its textures", async function () {
