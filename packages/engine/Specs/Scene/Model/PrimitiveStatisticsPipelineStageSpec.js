@@ -284,7 +284,7 @@ describe(
 
     it("_countGeometry counts shared geometry once", async function () {
       const gpuResources = await loadGltf(boxTextured, {
-        loadAttributesFor2D: true,
+        projectTo2D: true,
       });
       const statistics = new ModelStatistics();
       const primitive = gpuResources.components.nodes[1].primitives[0];
