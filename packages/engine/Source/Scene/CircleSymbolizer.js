@@ -1,12 +1,11 @@
 // @ts-check
 
-import { Color, oneTimeWarning } from "@cesium/core";
+import { Color } from "@cesium/core";
 import BufferPointCollection from "./BufferPointCollection.js";
 import CircleVectorPrimitive from "./CircleVectorPrimitive.js";
-import Expression from "./Expression.js";
+import Symbolizer from "./Symbolizer.js";
 
 /** @import BlendOption from "./BlendOption.js"; */
-/** @import BufferPoint from "./BufferPoint.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
 
@@ -34,16 +33,19 @@ import Expression from "./Expression.js";
  *   outlineWidth: 1,
  * });
  *
+ * @extends Symbolizer
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  *
  * @see VectorStyleRule
  * @see CircleVectorPrimitive
  */
-class CircleSymbolizer {
+class CircleSymbolizer extends Symbolizer {
   /**
    * @param {CircleSymbolizerOptions} [options]
    */
   constructor(options = {}) {
+    super();
+
     /**
      * @type {number|string}
      * @private
@@ -68,15 +70,14 @@ class CircleSymbolizer {
      */
     this._outlineWidth = options.outlineWidth ?? 0.0;
 
-    /**
-     * Shared by every primitive the symbolizer creates, so expressions are parsed once.
-     * @private
-     */
     this._primitiveOptions = {
-      radius: createNumberStyle(this._radius, 5.0),
-      color: createColorStyle(this._color, Color.WHITE),
-      outlineColor: createColorStyle(this._outlineColor, Color.BLACK),
-      outlineWidth: createNumberStyle(this._outlineWidth, 0.0),
+      radius: Symbolizer._createNumberStyle(this._radius, 5.0),
+      color: Symbolizer._createColorStyle(this._color, Color.WHITE),
+      outlineColor: Symbolizer._createColorStyle(
+        this._outlineColor,
+        Color.BLACK,
+      ),
+      outlineWidth: Symbolizer._createNumberStyle(this._outlineWidth, 0.0),
     };
   }
 
@@ -117,17 +118,13 @@ class CircleSymbolizer {
   }
 
   /**
-   * Creates one vector primitive that draws the collection for several rules
-   * whose symbolizers are of this type, or returns undefined if the collection
-   * does not hold points. Each point is drawn with the symbolizer of the rule
-   * its feature matches.
-   *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
-   * @param {Map<number, CircleSymbolizer>} symbolizersByRule The symbolizer of each rule index.
-   * @param {function(*): number} matchRule Returns the index of the rule a feature matches, or -1.
-   * @param {boolean} drawsAll Whether every feature matches one of the rules.
+   * @param {Map<number, Symbolizer>} symbolizersByRule
+   * @param {function(*): number} matchRule
+   * @param {boolean} drawsAll
    * @param {BlendOption} blendOption
    * @returns {CircleVectorPrimitive|undefined}
+   * @override
    * @ignore
    */
   _createPrimitive(
@@ -141,54 +138,16 @@ class CircleSymbolizer {
       return undefined;
     }
 
-    // Every feature matches rule 0 when it draws all, so only its symbolizer is used.
-    const symbolizers = drawsAll
-      ? [/** @type {CircleSymbolizer} */ (symbolizersByRule.get(0))]
-      : [...symbolizersByRule.values()];
-    const fallback = symbolizers[0];
-    const filter = (/** @type {BufferPrimitive} */ point) =>
-      symbolizersByRule.has(matchRule(point.pickObject));
-    const getSymbolizer = (/** @type {BufferPrimitive} */ point) =>
-      symbolizersByRule.get(matchRule(point.pickObject)) ?? fallback;
-
-    /**
-     * @param {"radius"|"color"|"outlineColor"|"outlineWidth"} name
-     * @returns {*}
-     */
-    const createStyle = (name) => {
-      const value = fallback._primitiveOptions[name];
-      const shared = symbolizers.every((symbolizer) =>
-        stylesEqual(symbolizer._primitiveOptions[name], value),
-      );
-      if (shared) {
-        return value;
-      }
-      return (/** @type {BufferPoint} */ point) => {
-        const style = getSymbolizer(point)._primitiveOptions[name];
-        return typeof style === "function" ? style(point) : style;
-      };
-    };
-
     return new CircleVectorPrimitive({
       collection,
-      radius: createStyle("radius"),
-      color: createStyle("color"),
-      outlineColor: createStyle("outlineColor"),
-      outlineWidth: createStyle("outlineWidth"),
+      ...Symbolizer._createPrimitiveOptions(
+        symbolizersByRule,
+        matchRule,
+        drawsAll,
+      ),
       blendOption,
-      filter: drawsAll ? undefined : filter,
     });
   }
-}
-
-/**
- * @param {*} a
- * @param {*} b
- * @returns {boolean}
- * @ignore
- */
-function stylesEqual(a, b) {
-  return a instanceof Color ? Color.equals(a, b) : a === b;
 }
 
 /**
@@ -198,56 +157,6 @@ function stylesEqual(a, b) {
  */
 function cloneColor(value) {
   return value instanceof Color ? Color.clone(value) : value;
-}
-
-/**
- * @param {number|string} value
- * @param {number} defaultValue Used for features the expression does not evaluate to a number for.
- * @returns {number|function(BufferPoint): number}
- * @ignore
- */
-function createNumberStyle(value, defaultValue) {
-  if (typeof value !== "string") {
-    return value;
-  }
-
-  const expression = new Expression(value);
-  return (point) => {
-    const result = expression.evaluate(point.pickObject);
-    if (Number.isFinite(result)) {
-      return /** @type {number} */ (result);
-    }
-    oneTimeWarning(
-      `vector-style-number-${value}`,
-      `Expression "${value}" did not evaluate to a number for a feature; using ${defaultValue}.`,
-    );
-    return defaultValue;
-  };
-}
-
-/**
- * @param {Color|string} value
- * @param {Color} defaultValue Used for features the expression does not evaluate to a color for.
- * @returns {Color|function(BufferPoint): Color}
- * @ignore
- */
-function createColorStyle(value, defaultValue) {
-  if (typeof value !== "string") {
-    return value;
-  }
-
-  const expression = new Expression(value);
-  const result = new Color();
-  return (point) => {
-    if (expression.evaluate(point.pickObject, result) instanceof Color) {
-      return result;
-    }
-    oneTimeWarning(
-      `vector-style-color-${value}`,
-      `Expression "${value}" did not evaluate to a color for a feature; using ${defaultValue.toCssColorString()}.`,
-    );
-    return defaultValue;
-  };
 }
 
 export default CircleSymbolizer;

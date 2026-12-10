@@ -1,0 +1,282 @@
+import { Cartesian3, HeadingPitchRange, JulianDate } from "@cesium/core";
+import {
+  Axis,
+  BufferPoint,
+  BufferPointCollection,
+  ModelInstanceCollection,
+  ModelVectorPrimitive,
+  Resource,
+  ResourceCache,
+} from "../../index.js";
+import createScene from "../../../../Specs/createScene.js";
+import pollToPromise from "../../../../Specs/pollToPromise.js";
+
+describe(
+  "Scene/ModelVectorPrimitive",
+  function () {
+    const boxUrl = "./Data/Models/glTF-2.0/Box/glTF/Box.gltf";
+    const boxWithOffsetUrl =
+      "./Data/Models/glTF-2.0/BoxWithOffset/glTF/BoxWithOffset.gltf";
+
+    const time = JulianDate.fromDate(new Date("January 1, 2014 12:00:00 UTC"));
+    const background = [0, 0, 0, 255];
+
+    const positionA = Cartesian3.fromDegrees(-75.59777, 40.03883, 0.0);
+    const positionB = Cartesian3.fromDegrees(-75.59677, 40.03883, 0.0);
+    const positionBetween = Cartesian3.fromDegrees(-75.59727, 40.03883, 0.0);
+
+    let scene;
+    let collection;
+
+    beforeAll(function () {
+      scene = createScene();
+    });
+
+    afterAll(function () {
+      scene.destroyForSpecs();
+    });
+
+    beforeEach(function () {
+      collection = new BufferPointCollection();
+    });
+
+    afterEach(function () {
+      scene.primitives.removeAll();
+      collection.destroy();
+      ResourceCache.clearForSpecs();
+    });
+
+    it("throws without a collection", function () {
+      expect(() => new ModelVectorPrimitive({})).toThrowDeveloperError();
+    });
+
+    it("has default values", function () {
+      const primitive = new ModelVectorPrimitive({ collection, url: boxUrl });
+
+      expect(primitive.collection).toBe(collection);
+      expect(primitive.url).toBe(boxUrl);
+      expect(primitive.scale).toBe(1.0);
+      expect(primitive.heading).toBe(0.0);
+      expect(primitive.filter).toBeUndefined();
+      expect(primitive.show).toBe(true);
+
+      primitive.destroy();
+    });
+
+    it("draws a model at each point", async function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      collection.add({ position: positionB }, new BufferPoint());
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
+
+      scene.camera.lookAt(positionB, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
+
+      scene.camera.lookAt(
+        positionBetween,
+        new HeadingPitchRange(0.0, 0.0, 4.0),
+      );
+      expect({ scene, time }).toRender(background);
+    });
+
+    it("draws the points of each url with one model instance collection", async function () {
+      collection.add(
+        { position: positionA, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionB, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionBetween, pickObject: { url: boxWithOffsetUrl } },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return primitive._renderContext?.models.length === 2;
+      });
+
+      const models = primitive._renderContext.models;
+      expect(models.every((m) => m instanceof ModelInstanceCollection)).toBe(
+        true,
+      );
+      expect(models.map((m) => m.length).sort()).toEqual([1, 2]);
+    });
+
+    it("does not draw points without a url, hidden points, or filtered points", async function () {
+      collection.add(
+        { position: positionA, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionB, pickObject: { url: undefined } },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionB, pickObject: { url: boxUrl }, show: false },
+        new BufferPoint(),
+      );
+      collection.add(
+        { position: positionB, pickObject: { url: boxUrl, skip: true } },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+          filter: (point) => !point.pickObject.skip,
+        }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return primitive._renderContext?.models.length === 1;
+      });
+
+      expect(primitive._renderContext.models[0].length).toBe(1);
+    });
+
+    it("uses the glTF axes of the tileset for models of tile features", function () {
+      collection.add(
+        {
+          position: positionA,
+          pickObject: {
+            content: {
+              tileset: { _modelUpAxis: Axis.Z, _modelForwardAxis: Axis.X },
+            },
+          },
+        },
+        new BufferPoint(),
+      );
+      const fromGltfAsync = spyOn(
+        ModelInstanceCollection,
+        "fromGltfAsync",
+      ).and.callThrough();
+      scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl }),
+      );
+
+      scene.renderForSpecs();
+
+      expect(fromGltfAsync).toHaveBeenCalledWith(
+        jasmine.objectContaining({
+          upAxis: Axis.Z,
+          forwardAxis: Axis.X,
+        }),
+      );
+    });
+
+    it("resolves a relative url against the tile content of the point's feature", async function () {
+      collection.add(
+        {
+          position: positionA,
+          pickObject: {
+            content: {
+              _resource: new Resource({
+                url: "./Data/Models/glTF-2.0/Box/glTF/content.geojson",
+              }),
+            },
+          },
+        },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: "Box.gltf" }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
+    });
+
+    it("does not draw points with a scale that is not positive", function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl, scale: 0.0 }),
+      );
+
+      scene.renderForSpecs();
+
+      expect(primitive._renderContext.models.length).toBe(0);
+    });
+
+    it("loads the models again after a point moves", async function () {
+      const point = collection.add({ position: positionA }, new BufferPoint());
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+      const first = primitive._renderContext.models[0];
+
+      point.setPosition(positionB);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext.models;
+        return models.length === 1 && models[0] !== first && models[0].ready;
+      });
+
+      expect(first.isDestroyed()).toBe(true);
+      scene.camera.lookAt(positionB, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).toRender(background);
+    });
+
+    it("applies the scale of each point", async function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl, scale: 10.0 }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      // The unit box has a bounding radius of about 0.87 before scaling.
+      const radius = primitive._renderContext.models[0].boundingSphere.radius;
+      expect(radius).toBeGreaterThan(8.0);
+    });
+
+    it("destroys its models when it is destroyed", async function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+      const model = primitive._renderContext.models[0];
+
+      scene.primitives.remove(primitive);
+
+      expect(model.isDestroyed()).toBe(true);
+    });
+  },
+  "WebGL",
+);
