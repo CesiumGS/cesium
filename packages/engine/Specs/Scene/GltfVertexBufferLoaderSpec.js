@@ -464,6 +464,29 @@ describe(
       );
     });
 
+    it("load throws if spz buffer view fails to load", async function () {
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.callFake(() =>
+        Promise.reject(new Error("404 Not Found")),
+      );
+
+      const vertexBufferLoader = new GltfVertexBufferLoader({
+        resourceCache: ResourceCache,
+        gltf: gltfUncompressed,
+        gltfResource: gltfResource,
+        baseResource: gltfResource,
+        primitive: gltfUncompressed.meshes[0].primitives[0],
+        spz: {
+          bufferView: 0,
+        },
+        loadBuffer: true,
+      });
+
+      await expectAsync(vertexBufferLoader.load()).toBeRejectedWithError(
+        RuntimeError,
+        "Failed to load vertex buffer\nFailed to load SPZ\nFailed to load buffer view\nFailed to load external buffer: https://example.com/external.bin\n404 Not Found",
+      );
+    });
+
     it("process throws if draco fails to load", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(dracoArrayBuffer),

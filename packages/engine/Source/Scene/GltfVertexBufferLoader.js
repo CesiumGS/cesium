@@ -397,10 +397,12 @@ async function loadFromSpz(vertexBufferLoader) {
 
     vertexBufferLoader._state = ResourceLoaderState.LOADED;
     return vertexBufferLoader;
-  } catch {
+  } catch (error) {
     if (vertexBufferLoader.isDestroyed()) {
       return;
     }
+
+    handleError(vertexBufferLoader, error);
   }
 }
 
