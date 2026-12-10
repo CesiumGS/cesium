@@ -2,6 +2,12 @@
 
 ## 1.149 - 2027-01-04
 
+### @cesium/core
+
+#### Fixes :wrench:
+
+- Fixed `PolygonGeometry` throwing "cartesian has a NaN component" when computing texture coordinates for polygons that span 180° or more. [#13882](https://github.com/CesiumGS/cesium/issues/13882)
+
 ### @cesium/engine
 
 #### Breaking Changes :mega:
