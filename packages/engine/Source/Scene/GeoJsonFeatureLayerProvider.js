@@ -130,6 +130,15 @@ function createCollections(geoJson, featureLayer) {
       PrimitiveClass,
       properties,
     ) => ({
+      index,
+      collection,
+      get primitive() {
+        // Cannot reuse primitives; scene.drillPick() appends to a list.
+        return collection.get(
+          index,
+          /** @type {BufferPrimitive} */ (new PrimitiveClass()),
+        );
+      },
       featureLayer,
       properties,
       // Own keys only, so inherited names such as "constructor" are not properties.
