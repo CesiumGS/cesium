@@ -132,45 +132,9 @@ class GltfDracoLoader extends ResourceLoader {
       return false;
     }
 
-    const draco = this._draco;
-    const primitive = this._primitive;
-    const gltf = this._gltf;
-    const bufferViews = gltf.bufferViews;
-    const bufferViewId = draco.bufferView;
-    const bufferView = bufferViews[bufferViewId];
-    const compressedAttributes = draco.attributes;
-
-    // Skip de-quantization transform if present for floating point attributes.
-    // They will stay quantized in memory and be dequantized in the shader.
-    const attributesToSkipTransform = [];
-
-    for (const attribute in primitive.attributes) {
-      if (primitive.attributes.hasOwnProperty(attribute)) {
-        const dracoAttributeType = getDracoAttributeType(attribute);
-        if (defined(dracoAttributeType)) {
-          const accessor = gltf.accessors[primitive.attributes[attribute]];
-          if (accessor.componentType === ComponentDatatype.FLOAT) {
-            if (!attributesToSkipTransform.includes(dracoAttributeType)) {
-              attributesToSkipTransform.push(dracoAttributeType);
-            }
-          }
-        }
-      }
-    }
-
-    const decodeOptions = {
-      // Need to make a copy of the typed array otherwise the underlying
-      // ArrayBuffer may be accessed on both the worker and the main thread. This
-      // leads to errors such as "ArrayBuffer at index 0 is already detached".
-      // PERFORMANCE_IDEA: Look into SharedArrayBuffer to get around this.
-      array: new Uint8Array(this._bufferViewTypedArray),
-      bufferView: bufferView,
-      compressedAttributes: compressedAttributes,
-      dequantizeInShader: true,
-      attributesToSkipTransform: attributesToSkipTransform,
-    };
-
-    const decodePromise = DracoLoader.decodeBufferView(decodeOptions);
+    const decodePromise = DracoLoader.decodeBufferView(
+      getDecodeOptions(this, this._bufferViewTypedArray),
+    );
     this._decodePromise = processDecode(this, decodePromise);
   }
 
@@ -250,6 +214,54 @@ async function processDecode(loader, decodePromise) {
     // Capture this error so it can be thrown on the next `process` call
     loader._dracoError = error;
   }
+}
+
+/**
+ * Gets the options for decoding the Draco buffer view.
+ *
+ * @param {GltfDracoLoader} loader The loader.
+ * @param {Uint8Array} bufferViewTypedArray The Draco-compressed buffer view data.
+ * @returns {object} The options for {@link DracoLoader.decodeBufferView}.
+ * @private
+ */
+function getDecodeOptions(loader, bufferViewTypedArray) {
+  const draco = loader._draco;
+  const primitive = loader._primitive;
+  const gltf = loader._gltf;
+  const bufferViews = gltf.bufferViews;
+  const bufferViewId = draco.bufferView;
+  const bufferView = bufferViews[bufferViewId];
+  const compressedAttributes = draco.attributes;
+
+  // Skip de-quantization transform if present for floating point attributes.
+  // They will stay quantized in memory and be dequantized in the shader.
+  const attributesToSkipTransform = [];
+
+  for (const attribute in primitive.attributes) {
+    if (primitive.attributes.hasOwnProperty(attribute)) {
+      const dracoAttributeType = getDracoAttributeType(attribute);
+      if (defined(dracoAttributeType)) {
+        const accessor = gltf.accessors[primitive.attributes[attribute]];
+        if (accessor.componentType === ComponentDatatype.FLOAT) {
+          if (!attributesToSkipTransform.includes(dracoAttributeType)) {
+            attributesToSkipTransform.push(dracoAttributeType);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    // Need to make a copy of the typed array otherwise the underlying
+    // ArrayBuffer may be accessed on both the worker and the main thread. This
+    // leads to errors such as "ArrayBuffer at index 0 is already detached".
+    // PERFORMANCE_IDEA: Look into SharedArrayBuffer to get around this.
+    array: new Uint8Array(bufferViewTypedArray),
+    bufferView: bufferView,
+    compressedAttributes: compressedAttributes,
+    dequantizeInShader: true,
+    attributesToSkipTransform: attributesToSkipTransform,
+  };
 }
 
 const SemanticToDracoAttributeType = {};
