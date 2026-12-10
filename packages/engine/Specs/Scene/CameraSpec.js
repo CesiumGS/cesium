@@ -295,6 +295,122 @@ describe("Scene/Camera", function () {
     expect(camera.right).toEqualEpsilon(right, CesiumMath.EPSILON8);
   });
 
+  // View compares the camera against its previous frame at EPSILON15, so
+  // rounding written back by a getter can read as motion and force a render.
+  function expectOrientationReadsToLeaveCameraUnchanged() {
+    const viewMatrix = Matrix4.clone(camera.viewMatrix);
+    const transform = Matrix4.clone(camera.transform);
+    const position = Cartesian3.clone(camera.position);
+    const direction = Cartesian3.clone(camera.direction);
+    const up = Cartesian3.clone(camera.up);
+    const right = Cartesian3.clone(camera.right);
+
+    for (let i = 0; i < 100; i++) {
+      expect(camera.heading).toBeDefined();
+      expect(camera.pitch).toBeDefined();
+      expect(camera.roll).toBeDefined();
+    }
+
+    expect(camera.viewMatrix).toEqual(viewMatrix);
+    expect(camera.transform).toEqual(transform);
+    expect(camera.position).toEqual(position);
+    expect(camera.direction).toEqual(direction);
+    expect(camera.up).toEqual(up);
+    expect(camera.right).toEqual(right);
+  }
+
+  function setObliqueView() {
+    camera.position = Cartesian3.fromDegrees(-111.9261, 33.4942, 450.0);
+    camera.direction = Cartesian3.normalize(
+      new Cartesian3(0.3, -0.7, -0.5),
+      new Cartesian3(),
+    );
+    camera.right = Cartesian3.normalize(
+      Cartesian3.cross(camera.direction, Cartesian3.UNIT_Z, new Cartesian3()),
+      new Cartesian3(),
+    );
+    camera.up = Cartesian3.cross(
+      camera.right,
+      camera.direction,
+      new Cartesian3(),
+    );
+  }
+
+  it("reading heading, pitch and roll does not modify the camera in 3D", function () {
+    camera._mode = SceneMode.SCENE3D;
+    camera.setView({
+      destination: Cartesian3.fromDegrees(-111.9261, 33.4942, 450.0),
+      orientation: { heading: 0.7, pitch: -0.5, roll: 0.2 },
+    });
+    expectOrientationReadsToLeaveCameraUnchanged();
+    expect(camera.heading).toEqualEpsilon(0.7, CesiumMath.EPSILON12);
+    expect(camera.pitch).toEqualEpsilon(-0.5, CesiumMath.EPSILON12);
+    expect(camera.roll).toEqualEpsilon(0.2, CesiumMath.EPSILON12);
+  });
+
+  it("reading heading, pitch and roll does not modify the camera with a lookAt transform", function () {
+    camera._mode = SceneMode.SCENE3D;
+    camera.setView({
+      destination: Cartesian3.fromDegrees(-111.9261, 33.4942, 450.0),
+      orientation: { heading: 0.7, pitch: -0.5, roll: 0.2 },
+    });
+    camera.lookAtTransform(
+      FixedFrameTransforms.eastNorthUpToFixedFrame(
+        Cartesian3.fromDegrees(-111.92, 33.4942, 0.0),
+      ),
+    );
+    expectOrientationReadsToLeaveCameraUnchanged();
+    expect(camera.transform).not.toEqual(Matrix4.IDENTITY);
+    expect(camera.heading).toEqualEpsilon(0.7, CesiumMath.EPSILON12);
+    expect(camera.pitch).toEqualEpsilon(-0.5, CesiumMath.EPSILON12);
+    expect(camera.roll).toEqualEpsilon(0.2, CesiumMath.EPSILON12);
+  });
+
+  it("reads roll from an orthonormal basis under a non-uniformly scaled lookAt transform", function () {
+    camera._mode = SceneMode.SCENE3D;
+    camera.lookAtTransform(
+      Matrix4.multiply(
+        FixedFrameTransforms.eastNorthUpToFixedFrame(
+          Cartesian3.fromDegrees(-111.9261, 33.4942, 450.0),
+        ),
+        Matrix4.fromScale(new Cartesian3(3.0, 1.0, 1.0)),
+        new Matrix4(),
+      ),
+    );
+    // At the frame's origin, so its axes are the camera's east-north-up axes.
+    // Level, heading north-east, rolled 45 degrees in the unscaled frame.
+    const s = Math.SQRT1_2;
+    camera.position = new Cartesian3(0.0, 0.0, 0.0);
+    camera.direction = new Cartesian3(s, s, 0.0);
+    camera.up = new Cartesian3(0.5, -0.5, s);
+    camera.right = Cartesian3.cross(
+      camera.direction,
+      camera.up,
+      new Cartesian3(),
+    );
+
+    // Scaling east by 3 gives direction (3, 1, 0) and up (1.5, -0.5, s) in
+    // east-north-up, only 43 degrees apart. Orthonormalized as updateMembers
+    // would, up is (0.3, -0.9, s) and right is (s, -3s, -3), so
+    // roll = atan(3 / sqrt(5)) rather than the 45 degrees set above.
+    expect(camera.roll).toEqualEpsilon(
+      Math.atan(3.0 / Math.sqrt(5.0)),
+      CesiumMath.EPSILON12,
+    );
+  });
+
+  it("reading heading, pitch and roll does not modify the camera in CV", function () {
+    camera._mode = SceneMode.COLUMBUS_VIEW;
+    setObliqueView();
+    expectOrientationReadsToLeaveCameraUnchanged();
+  });
+
+  it("reading heading, pitch and roll does not modify the camera in 2D", function () {
+    camera._mode = SceneMode.SCENE2D;
+    setObliqueView();
+    expectOrientationReadsToLeaveCameraUnchanged();
+  });
+
   it("sets heading in 2D when the map can be rotated", function () {
     scene.mapMode2D = MapMode2D.ROTATE;
     camera._mode = SceneMode.SCENE2D;

@@ -535,14 +535,6 @@ Camera.prototype._updateCameraChanged = function () {
   }
 };
 
-function convertTransformForColumbusView(camera) {
-  FixedFrameTransforms.basisTo2D(
-    camera._projection,
-    camera._transform,
-    camera._actualTransform,
-  );
-}
-
 const scratchCartographic = new Cartographic();
 const scratchCartesian3Projection = new Cartesian3();
 const scratchCartesian3 = new Cartesian3();
@@ -552,15 +544,10 @@ const scratchCartesian4NewXAxis = new Cartesian4();
 const scratchCartesian4NewYAxis = new Cartesian4();
 const scratchCartesian4NewZAxis = new Cartesian4();
 
-function convertTransformFor2D(camera) {
-  const projection = camera._projection;
+function convertTransformFor2D(projection, transform, result) {
   const ellipsoid = projection.ellipsoid;
 
-  const origin = Matrix4.getColumn(
-    camera._transform,
-    3,
-    scratchCartesian4Origin,
-  );
+  const origin = Matrix4.getColumn(transform, 3, scratchCartesian4Origin);
   const cartographic = ellipsoid.cartesianToCartographic(
     origin,
     scratchCartographic,
@@ -582,7 +569,7 @@ function convertTransformFor2D(camera) {
   );
 
   const xAxis = Cartesian4.add(
-    Matrix4.getColumn(camera._transform, 0, scratchCartesian3),
+    Matrix4.getColumn(transform, 0, scratchCartesian3),
     origin,
     scratchCartesian3,
   );
@@ -603,7 +590,7 @@ function convertTransformFor2D(camera) {
     Cartesian3.cross(newZAxis, newXAxis, newYAxis);
   } else {
     const yAxis = Cartesian4.add(
-      Matrix4.getColumn(camera._transform, 1, scratchCartesian3),
+      Matrix4.getColumn(transform, 1, scratchCartesian3),
       origin,
       scratchCartesian3,
     );
@@ -629,30 +616,26 @@ function convertTransformFor2D(camera) {
   Cartesian3.cross(newZAxis, newXAxis, newYAxis);
   Cartesian3.normalize(newYAxis, newYAxis);
 
-  Matrix4.setColumn(
-    camera._actualTransform,
-    0,
-    newXAxis,
-    camera._actualTransform,
-  );
-  Matrix4.setColumn(
-    camera._actualTransform,
-    1,
-    newYAxis,
-    camera._actualTransform,
-  );
-  Matrix4.setColumn(
-    camera._actualTransform,
-    2,
-    newZAxis,
-    camera._actualTransform,
-  );
-  Matrix4.setColumn(
-    camera._actualTransform,
-    3,
-    newOrigin,
-    camera._actualTransform,
-  );
+  Matrix4.setColumn(result, 0, newXAxis, result);
+  Matrix4.setColumn(result, 1, newYAxis, result);
+  Matrix4.setColumn(result, 2, newZAxis, result);
+  Matrix4.setColumn(result, 3, newOrigin, result);
+  return result;
+}
+
+function computeActualTransform(mode, projection, transform, result) {
+  if (mode === SceneMode.COLUMBUS_VIEW || mode === SceneMode.SCENE2D) {
+    if (Matrix4.equals(Matrix4.IDENTITY, transform)) {
+      Matrix4.clone(Camera.TRANSFORM_2D, result);
+    } else if (mode === SceneMode.COLUMBUS_VIEW) {
+      FixedFrameTransforms.basisTo2D(projection, transform, result);
+    } else {
+      convertTransformFor2D(projection, transform, result);
+    }
+  } else {
+    Matrix4.clone(transform, result);
+  }
+  return result;
 }
 
 const scratchCartesian = new Cartesian3();
@@ -701,20 +684,12 @@ function updateMembers(camera) {
   if (transformChanged) {
     Matrix4.inverseTransformation(camera._transform, camera._invTransform);
 
-    if (
-      camera._mode === SceneMode.COLUMBUS_VIEW ||
-      camera._mode === SceneMode.SCENE2D
-    ) {
-      if (Matrix4.equals(Matrix4.IDENTITY, camera._transform)) {
-        Matrix4.clone(Camera.TRANSFORM_2D, camera._actualTransform);
-      } else if (camera._mode === SceneMode.COLUMBUS_VIEW) {
-        convertTransformForColumbusView(camera);
-      } else {
-        convertTransformFor2D(camera);
-      }
-    } else {
-      Matrix4.clone(camera._transform, camera._actualTransform);
-    }
+    computeActualTransform(
+      mode,
+      camera._projection,
+      camera._transform,
+      camera._actualTransform,
+    );
 
     Matrix4.inverseTransformation(
       camera._actualTransform,
@@ -849,6 +824,45 @@ function getRoll(direction, up, right) {
 
 const scratchHPRMatrix1 = new Matrix4();
 const scratchHPRMatrix2 = new Matrix4();
+
+const scratchLocalDirection = new Cartesian3();
+const scratchLocalUp = new Cartesian3();
+const scratchLocalRight = new Cartesian3();
+
+// Expresses the camera axes in the east-north-up frame at its position without
+// calling _setTransform. Going there and back would rewrite the pose with
+// rounding error, which View can read as camera motion.
+function computeLocalAxes(camera, direction, up, right) {
+  const projection = camera._projection;
+  const enu = FixedFrameTransforms.eastNorthUpToFixedFrame(
+    camera.positionWC,
+    projection.ellipsoid,
+    scratchHPRMatrix1,
+  );
+  const actual = computeActualTransform(
+    camera._mode,
+    projection,
+    enu,
+    scratchHPRMatrix2,
+  );
+  const inverse = Matrix4.inverseTransformation(actual, scratchHPRMatrix1);
+
+  Matrix4.multiplyByPointAsVector(inverse, camera.directionWC, direction);
+  Cartesian3.normalize(direction, direction);
+  Matrix4.multiplyByPointAsVector(inverse, camera.upWC, up);
+  Cartesian3.normalize(up, up);
+  Cartesian3.cross(direction, up, right);
+  // direction and up are unit length, so this magnitude equals the
+  // direction . (up x right) that updateMembers tests.
+  const det = Cartesian3.magnitude(right);
+  Cartesian3.normalize(right, right);
+  // A non-uniformly scaled transform skews upWC off directionWC. Orthonormalize
+  // at updateMembers' tolerance so the angles match what _setTransform into
+  // this frame would read.
+  if (Math.abs(1.0 - det) > CesiumMath.EPSILON2) {
+    Cartesian3.cross(right, direction, up);
+  }
+}
 
 Object.defineProperties(Camera.prototype, {
   /**
@@ -997,21 +1011,13 @@ Object.defineProperties(Camera.prototype, {
   heading: {
     get: function () {
       if (this._mode !== SceneMode.MORPHING) {
-        const ellipsoid = this._projection.ellipsoid;
-
-        const oldTransform = Matrix4.clone(this._transform, scratchHPRMatrix1);
-        const transform = FixedFrameTransforms.eastNorthUpToFixedFrame(
-          this.positionWC,
-          ellipsoid,
-          scratchHPRMatrix2,
+        computeLocalAxes(
+          this,
+          scratchLocalDirection,
+          scratchLocalUp,
+          scratchLocalRight,
         );
-        this._setTransform(transform);
-
-        const heading = getHeading(this.direction, this.up);
-
-        this._setTransform(oldTransform);
-
-        return heading;
+        return getHeading(scratchLocalDirection, scratchLocalUp);
       }
 
       return undefined;
@@ -1028,21 +1034,13 @@ Object.defineProperties(Camera.prototype, {
   pitch: {
     get: function () {
       if (this._mode !== SceneMode.MORPHING) {
-        const ellipsoid = this._projection.ellipsoid;
-
-        const oldTransform = Matrix4.clone(this._transform, scratchHPRMatrix1);
-        const transform = FixedFrameTransforms.eastNorthUpToFixedFrame(
-          this.positionWC,
-          ellipsoid,
-          scratchHPRMatrix2,
+        computeLocalAxes(
+          this,
+          scratchLocalDirection,
+          scratchLocalUp,
+          scratchLocalRight,
         );
-        this._setTransform(transform);
-
-        const pitch = getPitch(this.direction);
-
-        this._setTransform(oldTransform);
-
-        return pitch;
+        return getPitch(scratchLocalDirection);
       }
 
       return undefined;
@@ -1059,21 +1057,17 @@ Object.defineProperties(Camera.prototype, {
   roll: {
     get: function () {
       if (this._mode !== SceneMode.MORPHING) {
-        const ellipsoid = this._projection.ellipsoid;
-
-        const oldTransform = Matrix4.clone(this._transform, scratchHPRMatrix1);
-        const transform = FixedFrameTransforms.eastNorthUpToFixedFrame(
-          this.positionWC,
-          ellipsoid,
-          scratchHPRMatrix2,
+        computeLocalAxes(
+          this,
+          scratchLocalDirection,
+          scratchLocalUp,
+          scratchLocalRight,
         );
-        this._setTransform(transform);
-
-        const roll = getRoll(this.direction, this.up, this.right);
-
-        this._setTransform(oldTransform);
-
-        return roll;
+        return getRoll(
+          scratchLocalDirection,
+          scratchLocalUp,
+          scratchLocalRight,
+        );
       }
 
       return undefined;
