@@ -6,9 +6,6 @@ import {
   Resource,
   ResourceCache,
 } from "../../index.js";
-import createScene from "../../../../Specs/createScene.js";
-import loaderProcess from "../../../../Specs/loaderProcess.js";
-import waitForLoaderProcess from "../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/GltfDracoLoader",
@@ -124,16 +121,6 @@ describe(
     const primitive = gltfDraco.meshes[0].primitives[0];
     const dracoExtension = primitive.extensions.KHR_draco_mesh_compression;
 
-    let scene;
-
-    beforeAll(function () {
-      scene = createScene();
-    });
-
-    afterAll(function () {
-      scene.destroyForSpecs();
-    });
-
     afterEach(function () {
       ResourceCache.clearForSpecs();
     });
@@ -237,7 +224,7 @@ describe(
       );
     });
 
-    it("process throws if draco decoding fails", async function () {
+    it("load throws if draco decoding fails", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(bufferArrayBuffer),
       );
@@ -256,15 +243,10 @@ describe(
         baseResource: gltfResource,
       });
 
-      await dracoLoader.load();
-
-      await expectAsync(
-        waitForLoaderProcess(dracoLoader, scene),
-      ).toBeRejectedWithError(
+      await expectAsync(dracoLoader.load()).toBeRejectedWithError(
         RuntimeError,
         "Failed to load Draco\nDraco decode failed",
       );
-      expect(() => loaderProcess(dracoLoader, scene)).not.toThrowError();
     });
 
     it("loads draco", async function () {
@@ -286,9 +268,7 @@ describe(
       });
 
       await dracoLoader.load();
-      await waitForLoaderProcess(dracoLoader, scene);
 
-      expect(() => loaderProcess(dracoLoader, scene)).not.toThrowError();
       expect(dracoLoader.decodedData.indices).toBe(
         decodeDracoResults.indexArray,
       );
@@ -321,7 +301,6 @@ describe(
       });
 
       await dracoLoader.load();
-      await waitForLoaderProcess(dracoLoader, scene);
 
       expect(dracoLoader.decodedData).toBeDefined();
       expect(dracoLoader.isDestroyed()).toBe(false);
@@ -384,31 +363,24 @@ describe(
         baseResource: gltfResource,
       });
 
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.callFake(function () {
-        // After we resolve, process again, then destroy
-        setTimeout(function () {
-          dracoLoader.destroy();
-        }, 1);
-        return Promise.resolve(bufferArrayBuffer);
-      });
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+        Promise.resolve(bufferArrayBuffer),
+      );
 
       const decodeBufferView = spyOn(
         DracoLoader,
         "decodeBufferView",
       ).and.callFake(function () {
-        return new Promise(function (resolve, reject) {
-          if (rejectPromise) {
-            reject(new Error("Draco decode failed"));
-          } else {
-            resolve(decodeDracoResults);
-          }
-        });
+        dracoLoader.destroy();
+        if (rejectPromise) {
+          return Promise.reject(new Error("Draco decode failed"));
+        }
+        return Promise.resolve(decodeDracoResults);
       });
 
       expect(dracoLoader.decodedData).not.toBeDefined();
 
-      await dracoLoader.load();
-      await waitForLoaderProcess(dracoLoader, scene); // Destroy happens in mock above
+      await expectAsync(dracoLoader.load()).toBeResolved();
       expect(decodeBufferView).toHaveBeenCalled(); // Make sure the decode actually starts
 
       expect(dracoLoader.decodedData).not.toBeDefined();

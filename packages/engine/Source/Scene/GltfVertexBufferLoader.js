@@ -231,19 +231,6 @@ class GltfVertexBufferLoader extends ResourceLoader {
       return false;
     }
 
-    if (defined(this._dracoLoader)) {
-      try {
-        const ready = this._dracoLoader.process(frameState);
-        if (!ready) {
-          return false;
-        }
-      } catch (error) {
-        handleError(this, error);
-      }
-
-      processDraco(this);
-    }
-
     if (defined(this._spzLoader)) {
       try {
         const ready = this._spzLoader.process(frameState);
@@ -519,15 +506,14 @@ async function loadFromDraco(vertexBufferLoader) {
       return;
     }
 
-    // Now wait for process() to run to finish loading
-    vertexBufferLoader._state = ResourceLoaderState.LOADED;
+    processDraco(vertexBufferLoader);
     return vertexBufferLoader;
-  } catch {
+  } catch (error) {
     if (vertexBufferLoader.isDestroyed()) {
       return;
     }
 
-    handleError(vertexBufferLoader);
+    handleError(vertexBufferLoader, error);
   }
 }
 

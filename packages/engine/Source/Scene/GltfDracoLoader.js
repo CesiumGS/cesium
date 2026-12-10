@@ -52,12 +52,9 @@ class GltfDracoLoader extends ResourceLoader {
     this._draco = draco;
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
-    this._bufferViewTypedArray = undefined;
-    this._decodePromise = undefined;
     this._decodedData = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
-    this._dracoError = undefined;
   }
 
   /**
@@ -85,8 +82,8 @@ class GltfDracoLoader extends ResourceLoader {
   }
 
   /**
-   * Loads the resource.
-   * @returns {Promise<GltfDracoLoader>} A promise which resolves to the loader when the resource loading is completed.
+   * Loads and decodes the resource.
+   * @returns {Promise<GltfDracoLoader>} A promise which resolves to the loader when the Draco data is decoded.
    * @private
    */
   async load() {
@@ -100,45 +97,6 @@ class GltfDracoLoader extends ResourceLoader {
   }
 
   /**
-   * Processes the resource until it becomes ready.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @private
-   */
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (this._state === ResourceLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state !== ResourceLoaderState.PROCESSING) {
-      return false;
-    }
-
-    if (defined(this._dracoError)) {
-      handleError(this, this._dracoError);
-    }
-
-    if (!defined(this._bufferViewTypedArray)) {
-      // Not ready to decode the Draco buffer
-      return false;
-    }
-
-    if (defined(this._decodePromise)) {
-      // Currently decoding
-      return false;
-    }
-
-    const decodePromise = DracoLoader.decodeBufferView(
-      getDecodeOptions(this, this._bufferViewTypedArray),
-    );
-    this._decodePromise = processDecode(this, decodePromise);
-  }
-
-  /**
    * Unloads the resource.
    * @private
    */
@@ -148,7 +106,6 @@ class GltfDracoLoader extends ResourceLoader {
     }
 
     this._bufferViewLoader = undefined;
-    this._bufferViewTypedArray = undefined;
     this._decodedData = undefined;
     this._gltf = undefined;
     this._primitive = undefined;
@@ -171,8 +128,22 @@ async function loadResources(loader) {
       return;
     }
 
-    loader._bufferViewTypedArray = bufferViewLoader.typedArray;
-    loader._state = ResourceLoaderState.PROCESSING;
+    const results = await DracoLoader.decodeBufferView(
+      getDecodeOptions(loader, bufferViewLoader.typedArray),
+    );
+
+    if (loader.isDestroyed()) {
+      return;
+    }
+
+    // Unload everything except the decoded data
+    loader.unload();
+
+    loader._decodedData = {
+      indices: results.indexArray,
+      vertexAttributes: results.attributeData,
+    };
+    loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
     if (loader.isDestroyed()) {
@@ -188,32 +159,6 @@ function handleError(dracoLoader, error) {
   dracoLoader._state = ResourceLoaderState.FAILED;
   const errorMessage = "Failed to load Draco";
   throw dracoLoader.getError(errorMessage, error);
-}
-
-async function processDecode(loader, decodePromise) {
-  try {
-    const results = await decodePromise;
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    // Unload everything except the decoded data
-    loader.unload();
-
-    loader._decodedData = {
-      indices: results.indexArray,
-      vertexAttributes: results.attributeData,
-    };
-    loader._state = ResourceLoaderState.READY;
-    return loader._baseResource;
-  } catch (error) {
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    // Capture this error so it can be thrown on the next `process` call
-    loader._dracoError = error;
-  }
 }
 
 /**

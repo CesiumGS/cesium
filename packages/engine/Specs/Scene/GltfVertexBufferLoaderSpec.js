@@ -487,7 +487,7 @@ describe(
       );
     });
 
-    it("process throws if draco fails to load", async function () {
+    it("load throws if draco fails to load", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(dracoArrayBuffer),
       );
@@ -509,10 +509,7 @@ describe(
         loadBuffer: true,
       });
 
-      await vertexBufferLoader.load();
-      await expectAsync(
-        waitForLoaderProcess(vertexBufferLoader, scene),
-      ).toBeRejectedWithError(
+      await expectAsync(vertexBufferLoader.load()).toBeRejectedWithError(
         RuntimeError,
         "Failed to load vertex buffer\nFailed to load Draco\nDraco decode failed",
       );
@@ -874,36 +871,25 @@ describe(
         loadBuffer: true,
       });
 
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.callFake(function () {
-        // After we resolve, process again, then destroy
-        setTimeout(function () {
-          loaderProcess(vertexBufferLoader, scene);
-          vertexBufferLoader.destroy();
-        }, 1);
-        return Promise.resolve(arrayBuffer);
-      });
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+        Promise.resolve(arrayBuffer),
+      );
 
       const decodeBufferView = spyOn(
         DracoLoader,
         "decodeBufferView",
       ).and.callFake(function () {
-        return new Promise(function (resolve, reject) {
-          setTimeout(function () {
-            if (rejectPromise) {
-              reject(new Error());
-            } else {
-              resolve(decodeDracoResults);
-            }
-          }, 1);
-        });
+        vertexBufferLoader.destroy();
+        if (rejectPromise) {
+          return Promise.reject(new Error());
+        }
+        return Promise.resolve(decodeDracoResults);
       });
 
       expect(vertexBufferLoader.buffer).not.toBeDefined();
 
-      await vertexBufferLoader.load(); // Destroy happens in mock function above
-      await expectAsync(
-        waitForLoaderProcess(vertexBufferLoader, scene),
-      ).toBeResolved();
+      // Destroy happens in mock function above
+      await expectAsync(vertexBufferLoader.load()).toBeResolved();
 
       expect(decodeBufferView).toHaveBeenCalled(); // Make sure the decode actually starts
       expect(vertexBufferLoader.buffer).not.toBeDefined();
