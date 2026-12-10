@@ -2,6 +2,7 @@
 
 import {
   AttributeCompression,
+  BoundingSphere,
   Cartesian3,
   Color,
   ComponentDatatype,
@@ -25,6 +26,7 @@ import BufferPointMaterialFS from "../Shaders/BufferPointMaterialFS.js";
 import BufferPointMaterial from "./BufferPointMaterial.js";
 import BlendOption from "./BlendOption.js";
 import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
+import VectorPrimitive from "./VectorPrimitive.js";
 
 /** @import FrameState from "./FrameState.js"; */
 /** @import BufferPointCollection from "./BufferPointCollection.js"; */
@@ -42,6 +44,7 @@ import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
  * @property {Color|function(BufferPoint): Color} outlineColor
  * @property {number|function(BufferPoint): number} outlineWidth Width of the outline, in pixels.
  * @property {BlendOption} blendOption
+ * @property {number} zIndex
  * @property {boolean} _hasStyleCallbacks
  * @property {number} _styleVersion
  * @property {function(BufferPoint, BufferPointStyleResult): BufferPointStyleResult} _evaluatePoint
@@ -59,6 +62,13 @@ import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
  */
 
 const { DirtyFlags } = BufferPrimitiveCollection;
+
+/**
+ * Distance, in meters, by which the bounding volume of a depth-offset command
+ * extends toward the camera, so the fitted near plane leaves room for the offset.
+ * @ignore
+ */
+const DEPTH_OFFSET_NEAR_HEADROOM = 1.0;
 
 /**
  * TODO(PR#13211): Need 'keyof' syntax to avoid duplicating attribute names.
@@ -99,8 +109,10 @@ const BufferPointAttributeLocations = {
  * @property {ShaderProgram} [shaderProgram]
  * @property {Record<string, function(): *>} [uniformMap]
  * @property {boolean} [useStyleUniforms]
+ * @property {boolean} [useDepthOffset]
  * @property {number} [styleVersion]
  * @property {DrawCommand} [command]
+ * @property {BoundingSphere} [depthOffsetBoundingVolume]
  * @property {BufferPointCollection} [collection]
  * @property {BufferPrimitiveChangeTracker} [changeTracker]
  * @property {Function} destroy
@@ -404,9 +416,11 @@ function renderBufferPointCollection(
     });
   }
 
+  const useDepthOffset = defined(style) && style.zIndex !== 0;
   if (
     defined(renderContext.shaderProgram) &&
-    renderContext.useStyleUniforms !== useStyleUniforms
+    (renderContext.useStyleUniforms !== useStyleUniforms ||
+      renderContext.useDepthOffset !== useDepthOffset)
   ) {
     renderContext.shaderProgram.destroy();
     renderContext.shaderProgram = undefined;
@@ -428,7 +442,19 @@ function renderBufferPointCollection(
         u_outlineWidth: () => style.outlineWidth,
       };
     }
+    // Points are offset only through the logarithmic depth the fragment shader writes.
+    /** @type {string[]} */
+    const fragmentDefines = [];
+    if (useDepthOffset) {
+      renderContext.uniformMap ??= {};
+      VectorPrimitive._addDepthOffset(
+        style,
+        fragmentDefines,
+        renderContext.uniformMap,
+      );
+    }
     renderContext.useStyleUniforms = useStyleUniforms;
+    renderContext.useDepthOffset = useDepthOffset;
 
     renderContext.shaderProgram = ShaderProgram.fromCache({
       context,
@@ -438,9 +464,19 @@ function renderBufferPointCollection(
       }),
       fragmentShaderSource: new ShaderSource({
         sources: [BufferPointMaterialFS],
+        defines: fragmentDefines,
       }),
       attributeLocations,
     });
+  }
+
+  if (useDepthOffset) {
+    renderContext.depthOffsetBoundingVolume = BoundingSphere.clone(
+      collection.boundingVolume,
+      renderContext.depthOffsetBoundingVolume,
+    );
+    renderContext.depthOffsetBoundingVolume.radius +=
+      DEPTH_OFFSET_NEAR_HEADROOM;
   }
 
   if (!defined(renderContext.command)) {
@@ -455,7 +491,9 @@ function renderBufferPointCollection(
       owner: collection,
       count: collection.primitiveCount,
       modelMatrix: collection.modelMatrix, // shared reference
-      boundingVolume: collection.boundingVolume, // shared reference
+      boundingVolume: useDepthOffset
+        ? renderContext.depthOffsetBoundingVolume
+        : collection.boundingVolume, // shared reference
       debugShowBoundingVolume: collection.debugShowBoundingVolume,
     });
   }

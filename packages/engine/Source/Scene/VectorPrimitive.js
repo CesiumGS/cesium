@@ -1,6 +1,12 @@
 // @ts-check
 
-import { Check, DeveloperError, defined, destroyObject } from "@cesium/core";
+import {
+  Cartesian2,
+  Check,
+  DeveloperError,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
 
 /** @import FrameState from "./FrameState.js"; */
@@ -10,6 +16,7 @@ import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
  * @typedef {object} VectorPrimitiveOptions
  * @property {BufferPrimitiveCollection<BufferPrimitive>} collection The primitives drawn by the vector primitive.
  * @property {boolean} [show=true] Whether the vector primitive is drawn.
+ * @property {number} [zIndex=0] Offsets the depth of the vector primitive, so that it is drawn above coincident or nearly coincident geometry with a lower zIndex. Translucent vector primitives blend independently of zIndex.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
@@ -47,6 +54,17 @@ class VectorPrimitive {
      * @default true
      */
     this.show = options.show ?? true;
+
+    /**
+     * Offsets the depth of the vector primitive, so that it is drawn above
+     * coincident or nearly coincident geometry with a lower zIndex. The offset
+     * applies only with a logarithmic depth buffer and does not separate
+     * geometry at clearly different depths. Translucent vector primitives
+     * blend independently of zIndex.
+     * @type {number}
+     * @default 0
+     */
+    this.zIndex = options.zIndex ?? 0;
 
     /**
      * @type {{destroy: Function}|undefined}
@@ -144,6 +162,22 @@ class VectorPrimitive {
    */
   static _evaluate(value, primitive) {
     return typeof value === "function" ? value(primitive) : value;
+  }
+
+  /**
+   * Offsets the logarithmic depth written by a fragment shader toward the
+   * camera by the zIndex of a vector primitive.
+   *
+   * @param {{zIndex: number}} style
+   * @param {string[]} fragmentDefines
+   * @param {Record<string, function(): *>} uniformMap
+   * @ignore
+   */
+  static _addDepthOffset(style, fragmentDefines, uniformMap) {
+    const depthOffset = new Cartesian2();
+    fragmentDefines.push("POLYGON_OFFSET");
+    uniformMap.u_polygonOffset = () =>
+      Cartesian2.fromElements(-style.zIndex, -style.zIndex, depthOffset);
   }
 
   /**

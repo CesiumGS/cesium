@@ -20,6 +20,7 @@ import renderBufferPointCollection from "./renderBufferPointCollection.js";
  * @property {function(BufferPoint): boolean} [filter] Whether each point is drawn. Points hidden with {@link BufferPrimitive#show} are never drawn. Callbacks are not evaluated for points that are not drawn.
  * @property {BlendOption} [blendOption=BlendOption.TRANSLUCENT] Determines how the circles are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}.
  * @property {boolean} [show=true] Whether the vector primitive is drawn.
+ * @property {number} [zIndex=0] Offsets the depth of the circles, so that they are drawn above coincident or nearly coincident geometry with a lower zIndex. Translucent circles blend independently of zIndex.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
