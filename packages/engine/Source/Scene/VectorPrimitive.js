@@ -16,7 +16,7 @@ import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
  * @typedef {object} VectorPrimitiveOptions
  * @property {BufferPrimitiveCollection<BufferPrimitive>} collection The primitives drawn by the vector primitive.
  * @property {boolean} [show=true] Whether the vector primitive is drawn.
- * @property {number} [zIndex=0] Offsets the depth of the vector primitive, so that it is drawn above coincident or nearly coincident geometry with a lower zIndex.
+ * @property {number} [zIndex=0] Offsets the depth of the vector primitive, so that it is drawn above coincident or nearly coincident geometry with a lower zIndex. Translucent vector primitives blend independently of zIndex.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
@@ -59,7 +59,8 @@ class VectorPrimitive {
      * Offsets the depth of the vector primitive, so that it is drawn above
      * coincident or nearly coincident geometry with a lower zIndex. The offset
      * applies only with a logarithmic depth buffer and does not separate
-     * geometry at clearly different depths.
+     * geometry at clearly different depths. Translucent vector primitives
+     * blend independently of zIndex.
      * @type {number}
      * @default 0
      */

@@ -2,6 +2,7 @@
 
 import {
   AttributeCompression,
+  BoundingSphere,
   Cartesian3,
   Color,
   ComponentDatatype,
@@ -63,6 +64,13 @@ import VectorPrimitive from "./VectorPrimitive.js";
 const { DirtyFlags } = BufferPrimitiveCollection;
 
 /**
+ * Distance, in meters, by which the bounding volume of a depth-offset command
+ * extends toward the camera, so the fitted near plane leaves room for the offset.
+ * @ignore
+ */
+const DEPTH_OFFSET_NEAR_HEADROOM = 1.0;
+
+/**
  * TODO(PR#13211): Need 'keyof' syntax to avoid duplicating attribute names.
  * @typedef {'position' | 'positionHigh' | 'positionLow' | 'pickColor' | 'showSizeColorAlpha' | 'outlineWidthColorAlpha'} BufferPointAttribute
  * @ignore
@@ -104,6 +112,7 @@ const BufferPointAttributeLocations = {
  * @property {boolean} [useDepthOffset]
  * @property {number} [styleVersion]
  * @property {DrawCommand} [command]
+ * @property {BoundingSphere} [depthOffsetBoundingVolume]
  * @property {BufferPointCollection} [collection]
  * @property {BufferPrimitiveChangeTracker} [changeTracker]
  * @property {Function} destroy
@@ -461,6 +470,15 @@ function renderBufferPointCollection(
     });
   }
 
+  if (useDepthOffset) {
+    renderContext.depthOffsetBoundingVolume = BoundingSphere.clone(
+      collection.boundingVolume,
+      renderContext.depthOffsetBoundingVolume,
+    );
+    renderContext.depthOffsetBoundingVolume.radius +=
+      DEPTH_OFFSET_NEAR_HEADROOM;
+  }
+
   if (!defined(renderContext.command)) {
     renderContext.command = new DrawCommand({
       vertexArray: renderContext.vertexArray,
@@ -473,7 +491,9 @@ function renderBufferPointCollection(
       owner: collection,
       count: collection.primitiveCount,
       modelMatrix: collection.modelMatrix, // shared reference
-      boundingVolume: collection.boundingVolume, // shared reference
+      boundingVolume: useDepthOffset
+        ? renderContext.depthOffsetBoundingVolume
+        : collection.boundingVolume, // shared reference
       debugShowBoundingVolume: collection.debugShowBoundingVolume,
     });
   }
