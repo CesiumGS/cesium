@@ -207,6 +207,38 @@ ModelUtility.getAttributeInfo = function (attribute) {
 
 const cartesianMaxScratch = new Cartesian3();
 const cartesianMinScratch = new Cartesian3();
+const paddedMaxScratch = new Cartesian3();
+const paddedMinScratch = new Cartesian3();
+const transformedMaxScratch = new Cartesian3();
+const transformedMinScratch = new Cartesian3();
+const cornerScratch = new Cartesian3();
+const inverseNodeTransformScratch = new Matrix4();
+
+function transformBox(min, max, matrix, resultMin, resultMax) {
+  Cartesian3.fromElements(
+    Number.MAX_VALUE,
+    Number.MAX_VALUE,
+    Number.MAX_VALUE,
+    resultMin,
+  );
+  Cartesian3.fromElements(
+    -Number.MAX_VALUE,
+    -Number.MAX_VALUE,
+    -Number.MAX_VALUE,
+    resultMax,
+  );
+  for (let i = 0; i < 8; i++) {
+    const corner = Cartesian3.fromElements(
+      i & 1 ? max.x : min.x,
+      i & 2 ? max.y : min.y,
+      i & 4 ? max.z : min.z,
+      cornerScratch,
+    );
+    Matrix4.multiplyByPoint(matrix, corner, corner);
+    Cartesian3.minimumByComponent(resultMin, corner, resultMin);
+    Cartesian3.maximumByComponent(resultMax, corner, resultMax);
+  }
+}
 
 /**
  * Get the minimum and maximum values for a primitive's POSITION attribute.
@@ -216,6 +248,8 @@ const cartesianMinScratch = new Cartesian3();
  * @param {ModelComponents.Primitive} primitive The primitive components.
  * @param {Cartesian3} [instancingTranslationMin] The component-wise minimum value of the instancing translation attribute.
  * @param {Cartesian3} [instancingTranslationMax] The component-wise maximum value of the instancing translation attribute.
+ * @param {number} [instancingScaleMax] The largest absolute instance scale component. Defined when the instances are rotated or scaled.
+ * @param {Matrix4} [instancingNodeTransform] The transform from the primitive's coordinates to the frame the instance transforms apply in. Defined when the instances are transformed in world space.
  *
  * @returns {object} An object containing the minimum and maximum position values.
  *
@@ -225,6 +259,8 @@ ModelUtility.getPositionMinMax = function (
   primitive,
   instancingTranslationMin,
   instancingTranslationMax,
+  instancingScaleMax,
+  instancingNodeTransform,
 ) {
   const positionGltfAttribute = ModelUtility.getAttributeBySemantic(
     primitive,
@@ -235,6 +271,35 @@ ModelUtility.getPositionMinMax = function (
   let positionMin = positionGltfAttribute.min;
 
   if (defined(instancingTranslationMax) && defined(instancingTranslationMin)) {
+    if (defined(instancingNodeTransform)) {
+      transformBox(
+        positionMin,
+        positionMax,
+        instancingNodeTransform,
+        transformedMinScratch,
+        transformedMaxScratch,
+      );
+      positionMin = transformedMinScratch;
+      positionMax = transformedMaxScratch;
+    }
+
+    if (defined(instancingScaleMax)) {
+      // A cube this size holds the primitive under any instance rotation.
+      const farthestCorner = Cartesian3.maximumByComponent(
+        Cartesian3.abs(positionMin, paddedMinScratch),
+        Cartesian3.abs(positionMax, paddedMaxScratch),
+        paddedMaxScratch,
+      );
+      const radius = Cartesian3.magnitude(farthestCorner) * instancingScaleMax;
+      positionMax = Cartesian3.fromElements(
+        radius,
+        radius,
+        radius,
+        paddedMaxScratch,
+      );
+      positionMin = Cartesian3.negate(positionMax, paddedMinScratch);
+    }
+
     positionMin = Cartesian3.add(
       positionMin,
       instancingTranslationMin,
@@ -245,6 +310,19 @@ ModelUtility.getPositionMinMax = function (
       instancingTranslationMax,
       cartesianMaxScratch,
     );
+
+    if (defined(instancingNodeTransform)) {
+      // The bounds are returned in the primitive's coordinates.
+      transformBox(
+        positionMin,
+        positionMax,
+        Matrix4.inverse(instancingNodeTransform, inverseNodeTransformScratch),
+        transformedMinScratch,
+        transformedMaxScratch,
+      );
+      positionMin = transformedMinScratch;
+      positionMax = transformedMaxScratch;
+    }
   }
 
   return {
