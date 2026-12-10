@@ -171,12 +171,6 @@ class GltfDracoLoader extends ResourceLoader {
     };
 
     const decodePromise = DracoLoader.decodeBufferView(decodeOptions);
-
-    if (!defined(decodePromise)) {
-      // Cannot schedule task this frame
-      return false;
-    }
-
     this._decodePromise = processDecode(this, decodePromise);
   }
 

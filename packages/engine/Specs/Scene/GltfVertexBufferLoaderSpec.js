@@ -661,15 +661,9 @@ describe(
         Promise.resolve(arrayBuffer),
       );
 
-      // Simulate decodeBufferView not being ready for a few frames
-      const processCallsTotal = 3;
-      let processCallsCount = 0;
-      spyOn(DracoLoader, "decodeBufferView").and.callFake(function () {
-        if (processCallsCount++ === processCallsTotal) {
-          return Promise.resolve(decodeDracoResults);
-        }
-        return undefined;
-      });
+      spyOn(DracoLoader, "decodeBufferView").and.returnValue(
+        Promise.resolve(decodeDracoResults),
+      );
 
       const vertexBufferLoader = new GltfVertexBufferLoader({
         resourceCache: ResourceCache,
