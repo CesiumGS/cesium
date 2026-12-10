@@ -5,6 +5,7 @@ import {
   GltfDracoLoader,
   Resource,
   ResourceCache,
+  TaskProcessor,
 } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
 import loaderProcess from "../../../../Specs/loaderProcess.js";
@@ -267,31 +268,29 @@ describe(
       expect(() => loaderProcess(dracoLoader, scene)).not.toThrowError();
     });
 
-    it("loads draco", async function () {
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
-        Promise.resolve(bufferArrayBuffer),
+    function loadDraco() {
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.resolveTo(
+        bufferArrayBuffer,
       );
-
-      // Simulate decodeBufferView not being ready for a few frames
-      const decodeBufferViewCallsTotal = 3;
-      let decodeBufferViewCallsCount = 0;
-      spyOn(DracoLoader, "decodeBufferView").and.callFake(function () {
-        if (decodeBufferViewCallsCount++ === decodeBufferViewCallsTotal) {
-          return Promise.resolve(decodeDracoResults);
-        }
-        return undefined;
-      });
-
-      const dracoLoader = new GltfDracoLoader({
+      const loader = new GltfDracoLoader({
         resourceCache: ResourceCache,
         gltf: gltfDraco,
-        primitive: primitive,
+        primitive,
         draco: dracoExtension,
-        gltfResource: gltfResource,
+        gltfResource,
         baseResource: gltfResource,
       });
+      return loader.load();
+    }
 
-      await dracoLoader.load();
+    it("loads draco", async function () {
+      spyOn(DracoLoader, "decodeBufferView").and.returnValues(
+        undefined,
+        undefined,
+        Promise.resolve(decodeDracoResults),
+      );
+
+      const dracoLoader = await loadDraco();
       await waitForLoaderProcess(dracoLoader, scene);
 
       expect(() => loaderProcess(dracoLoader, scene)).not.toThrowError();
@@ -301,6 +300,39 @@ describe(
       expect(dracoLoader.decodedData.vertexAttributes).toBe(
         decodeDracoResults.attributeData,
       );
+    });
+
+    it("copies the buffer view only when the decoder can accept it", async function () {
+      const loader = await loadDraco();
+      const source = loader._bufferViewTypedArray;
+      const processor = new TaskProcessor("decodeDraco", 1);
+      spyOn(DracoLoader, "_getDecoderTaskProcessor").and.returnValue(processor);
+      const schedule = spyOn(processor, "scheduleTask").and.resolveTo(
+        decodeDracoResults,
+      );
+      const copy = spyOn(window, "Uint8Array").and.callThrough();
+      const wasReady = DracoLoader._taskProcessorReady;
+      try {
+        DracoLoader._taskProcessorReady = false;
+        loader.process(scene.frameState);
+        DracoLoader._taskProcessorReady = true;
+        processor._activeTasks = 1;
+        loader.process(scene.frameState);
+        expect(copy).not.toHaveBeenCalled();
+
+        processor._activeTasks = 0;
+        loader.process(scene.frameState);
+        expect(copy).toHaveBeenCalledOnceWith(source);
+
+        const [{ array }, [buffer]] = schedule.calls.mostRecent().args;
+        expect(array).toEqual(source);
+        expect(buffer).toBe(array.buffer);
+        expect(buffer).not.toBe(source.buffer);
+        expect(buffer.byteLength).toBe(source.byteLength);
+      } finally {
+        DracoLoader._taskProcessorReady = wasReady;
+        loader.destroy();
+      }
     });
 
     it("destroys draco loader", async function () {

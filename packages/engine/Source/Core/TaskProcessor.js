@@ -263,6 +263,13 @@ async function scheduleTask(processor, parameters, transferableObjects) {
 }
 
 /**
+ * @private
+ */
+TaskProcessor.prototype._isSaturated = function () {
+  return this._activeTasks >= this._maximumActiveTasks;
+};
+
+/**
  * Schedule a task to be processed by the web worker asynchronously.  If there are currently more
  * tasks active than the maximum set by the constructor, will immediately return undefined.
  * Otherwise, returns a promise that will resolve to the result posted back by the worker when
@@ -296,7 +303,7 @@ TaskProcessor.prototype.scheduleTask = function (
     this._worker = createWorker(this._workerPath);
   }
 
-  if (this._activeTasks >= this._maximumActiveTasks) {
+  if (this._isSaturated()) {
     return undefined;
   }
 
