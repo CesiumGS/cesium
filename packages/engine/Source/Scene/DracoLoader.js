@@ -12,23 +12,7 @@ class DracoLoader {
         "decodeDraco",
         DracoLoader._maxDecodingConcurrency,
       );
-      processor
-        .initWebAssemblyModule({
-          wasmBinaryFile: "ThirdParty/draco_decoder.wasm",
-        })
-        .then(function (result) {
-          if (result) {
-            DracoLoader._taskProcessorReady = true;
-          } else {
-            DracoLoader._error = new RuntimeError(
-              "Draco decoder could not be initialized.",
-            );
-          }
-        })
-        .catch((error) => {
-          DracoLoader._error = error;
-        })
-        .finally(startQueuedDecodes);
+      initializeDecoder(processor);
       DracoLoader._decoderTaskProcessor = processor;
     }
 
@@ -65,6 +49,32 @@ class DracoLoader {
    */
   static decodeBufferView(options) {
     return queueDecode(options, [options.array.buffer]);
+  }
+}
+
+/**
+ * Initializes the Draco decoder in the worker, then starts any queued decodes,
+ * or rejects them if initialization failed.
+ *
+ * @param {TaskProcessor} processor The decoder task processor.
+ * @private
+ */
+async function initializeDecoder(processor) {
+  try {
+    const result = await processor.initWebAssemblyModule({
+      wasmBinaryFile: "ThirdParty/draco_decoder.wasm",
+    });
+    if (result) {
+      DracoLoader._taskProcessorReady = true;
+    } else {
+      DracoLoader._error = new RuntimeError(
+        "Draco decoder could not be initialized.",
+      );
+    }
+  } catch (error) {
+    DracoLoader._error = error;
+  } finally {
+    startQueuedDecodes();
   }
 }
 
