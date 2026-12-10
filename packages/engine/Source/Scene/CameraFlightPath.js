@@ -394,15 +394,13 @@ function emptyFlight(complete, cancel) {
   };
 }
 
-function wrapCallback(controller, cb) {
-  function wrapped() {
-    if (typeof cb === "function") {
-      cb();
+function wrapCallback(restoreInputs, callback) {
+  return function () {
+    restoreInputs();
+    if (typeof callback === "function") {
+      callback();
     }
-
-    controller.enableInputs = true;
-  }
-  return wrapped;
+  };
 }
 
 CameraFlightPath.createTween = function (scene, options) {
@@ -456,10 +454,20 @@ CameraFlightPath.createTween = function (scene, options) {
   const roll = options.roll ?? 0.0;
 
   const controller = scene.screenSpaceCameraController;
+  const wasInputEnabled = controller.enableInputs;
   controller.enableInputs = false;
 
-  const complete = wrapCallback(controller, options.complete);
-  const cancel = wrapCallback(controller, options.cancel);
+  // Camera.completeFlight can invoke both callbacks.
+  let inputsRestored = false;
+  function restoreInputs() {
+    if (!inputsRestored) {
+      controller.enableInputs = wasInputEnabled;
+      inputsRestored = true;
+    }
+  }
+
+  const complete = wrapCallback(restoreInputs, options.complete);
+  const cancel = wrapCallback(restoreInputs, options.cancel);
 
   const frustum = camera.frustum;
 

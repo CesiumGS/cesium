@@ -478,6 +478,110 @@ describe(
       expect(camera.position).toEqualEpsilon(destination, CesiumMath.EPSILON8);
     });
 
+    it("restores enableInputs to its previous value when the flight completes", function () {
+      const controller = scene.screenSpaceCameraController;
+      controller.enableInputs = false;
+
+      const flight = CameraFlightPath.createTween(scene, {
+        destination: new Cartesian3(1e9, 1e9, 1e9),
+        duration: 5.0,
+      });
+
+      expect(controller.enableInputs).toEqual(false);
+
+      flight.complete();
+      expect(controller.enableInputs).toEqual(false);
+    });
+
+    it("restores enableInputs to its previous value when the flight is cancelled", function () {
+      const controller = scene.screenSpaceCameraController;
+      controller.enableInputs = false;
+
+      const flight = CameraFlightPath.createTween(scene, {
+        destination: new Cartesian3(1e9, 1e9, 1e9),
+        duration: 5.0,
+      });
+
+      expect(controller.enableInputs).toEqual(false);
+
+      flight.cancel();
+      expect(controller.enableInputs).toEqual(false);
+    });
+
+    it("re-enables inputs after a flight when they were enabled beforehand", function () {
+      const controller = scene.screenSpaceCameraController;
+      controller.enableInputs = true;
+
+      const flight = CameraFlightPath.createTween(scene, {
+        destination: new Cartesian3(1e9, 1e9, 1e9),
+        duration: 5.0,
+      });
+
+      expect(controller.enableInputs).toEqual(false);
+
+      flight.complete();
+      expect(controller.enableInputs).toEqual(true);
+    });
+
+    it("keeps inputs disabled during a flight started by a completion callback", function () {
+      const camera = scene.camera;
+      const controller = scene.screenSpaceCameraController;
+      controller.enableInputs = true;
+
+      camera.flyTo({
+        destination: Cartesian3.fromDegrees(10.0, 20.0, 1000.0),
+        duration: 5.0,
+        complete: function () {
+          camera.flyTo({
+            destination: Cartesian3.fromDegrees(30.0, 40.0, 1000.0),
+            duration: 5.0,
+          });
+        },
+      });
+      scene.tweens.update(0.0);
+      scene.tweens.update(5.0);
+
+      expect(scene.tweens.length).toEqual(1);
+      expect(controller.enableInputs).toBeFalse();
+      camera.cancelFlight();
+      expect(controller.enableInputs).toBeTrue();
+    });
+
+    it("retains input changes made by a cancel callback when forcing a flight to finish", function () {
+      const camera = scene.camera;
+      const controller = scene.screenSpaceCameraController;
+      controller.enableInputs = true;
+
+      camera.flyTo({
+        destination: Cartesian3.fromDegrees(10.0, 20.0, 1000.0),
+        duration: 5.0,
+        cancel: function () {
+          controller.enableInputs = false;
+        },
+      });
+      camera.completeFlight();
+
+      expect(controller.enableInputs).toBeFalse();
+    });
+
+    it("does not enable inputs when the camera is already at the destination", function () {
+      const camera = scene.camera;
+      const controller = scene.screenSpaceCameraController;
+      controller.enableInputs = false;
+
+      const flight = CameraFlightPath.createTween(scene, {
+        destination: Cartesian3.clone(camera.position),
+        heading: camera.heading,
+        pitch: camera.pitch,
+        roll: camera.roll,
+      });
+
+      expect(flight.duration).toEqual(0.0);
+
+      flight.complete();
+      expect(controller.enableInputs).toEqual(false);
+    });
+
     it("creates an animation in 3d 0 duration", function () {
       const camera = scene.camera;
 
