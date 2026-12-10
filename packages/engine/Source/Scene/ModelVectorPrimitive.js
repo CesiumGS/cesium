@@ -8,6 +8,7 @@ import {
   defined,
   oneTimeWarning,
 } from "@cesium/core";
+import RequestScheduler from "../Core/RequestScheduler.js";
 import Resource from "../Core/Resource.js";
 import BufferPoint from "./BufferPoint.js";
 import ModelInstanceCollection from "./Model/ModelInstanceCollection.js";
@@ -36,6 +37,8 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {number} styleVersion
  * @property {number} generation Incremented when the models are replaced, so stale loads are discarded.
  * @property {ModelInstanceCollection[]} models
+ * @property {ModelBatch[]} queue Models waiting to be loaded, nearest to the camera last.
+ * @property {Cartesian3|undefined} queueCameraPosition The camera position the queue is sorted for.
  * @property {function(): void} destroy
  * @ignore
  */
@@ -46,6 +49,10 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {Axis|undefined} upAxis
  * @property {Axis|undefined} forwardAxis
  * @property {Array<{modelMatrix: Matrix4}>} instances
+ * @property {string} key
+ * @property {string} serverKey
+ * @property {Cartesian3} position World position of the first instance.
+ * @property {number} distance
  * @ignore
  */
 
@@ -65,6 +72,9 @@ const headingPitchRoll = new HeadingPitchRoll();
  * a point is added or changed, or when a property is assigned; call
  * {@link VectorPrimitive#makeStyleDirty} after changing data that a callback
  * reads. The models are loaded again whenever the callbacks are evaluated.</p>
+ *
+ * <p>Models are loaded nearest to the camera first, and a model waits while
+ * its server has as many active requests as {@link RequestScheduler} allows.</p>
  *
  * @example
  * viewer.scene.primitives.add(
@@ -178,6 +188,8 @@ class ModelVectorPrimitive extends VectorPrimitive {
       collection._makeClean(tracker);
     }
 
+    startLoads(renderContext, frameState);
+
     for (const model of renderContext.models) {
       model.update(frameState);
     }
@@ -213,11 +225,20 @@ class ModelVectorPrimitive extends VectorPrimitive {
       if (!defined(batch)) {
         const content = /** @type {*} */ (point.pickObject)?.content;
         const tileset = content?.tileset;
+        const resolvedUrl = resolveUrl(url, content?._resource);
         batch = {
-          url: resolveUrl(url, content?._resource),
+          url: resolvedUrl,
           upAxis: tileset?._modelUpAxis,
           forwardAxis: tileset?._modelForwardAxis,
           instances: [],
+          key,
+          serverKey: RequestScheduler.getServerKey(
+            resolvedUrl instanceof Resource
+              ? resolvedUrl.getUrlComponent()
+              : resolvedUrl,
+          ),
+          position: new Cartesian3(),
+          distance: 0.0,
         };
         batches.set(key, batch);
       }
@@ -227,6 +248,9 @@ class ModelVectorPrimitive extends VectorPrimitive {
         point.getPosition(position),
         position,
       );
+      if (batch.instances.length === 0) {
+        Cartesian3.clone(position, batch.position);
+      }
       headingPitchRoll.heading = VectorPrimitive._evaluate(this.heading, point);
       const modelMatrix = FixedFrameTransforms.headingPitchRollToFixedFrame(
         position,
@@ -254,6 +278,8 @@ function createRenderContext(collection) {
     styleVersion: -1,
     generation: 0,
     models: [],
+    queue: [],
+    queueCameraPosition: undefined,
     destroy: destroyRenderContext,
   };
 }
@@ -274,6 +300,7 @@ function resolveUrl(url, base) {
 
 /**
  * Replaces the models with one {@link ModelInstanceCollection} per model url.
+ * The models are queued, and loaded by <code>startLoads</code>.
  *
  * @param {ModelVectorPrimitive} primitive
  * @param {ModelRenderContext} renderContext
@@ -281,17 +308,56 @@ function resolveUrl(url, base) {
  */
 function loadModels(primitive, renderContext) {
   destroyModels(renderContext);
-  const generation = renderContext.generation;
+  renderContext.queue = Array.from(primitive._createInstances().values());
+  renderContext.queueCameraPosition = undefined;
+}
 
-  for (const [
-    key,
-    { url, upAxis, forwardAxis, instances },
-  ] of primitive._createInstances()) {
+/**
+ * Starts loading queued models, nearest to the camera first, while their
+ * server has open request slots.
+ *
+ * @param {ModelRenderContext} renderContext
+ * @param {FrameState} frameState
+ * @ignore
+ */
+function startLoads(renderContext, frameState) {
+  const queue = renderContext.queue;
+  if (queue.length === 0) {
+    return;
+  }
+
+  const cameraPosition = frameState.camera.positionWC;
+  if (!Cartesian3.equals(cameraPosition, renderContext.queueCameraPosition)) {
+    renderContext.queueCameraPosition = Cartesian3.clone(
+      cameraPosition,
+      renderContext.queueCameraPosition,
+    );
+    for (const batch of queue) {
+      batch.distance = Cartesian3.distanceSquared(
+        batch.position,
+        cameraPosition,
+      );
+    }
+    queue.sort((a, b) => b.distance - a.distance);
+  }
+
+  const generation = renderContext.generation;
+  while (queue.length > 0) {
+    const batch = queue[queue.length - 1];
+    // Starting a load issues its request, which takes one of the server's slots.
+    if (
+      RequestScheduler.throttleRequests &&
+      !RequestScheduler.serverHasOpenSlots(batch.serverKey)
+    ) {
+      break;
+    }
+    queue.pop();
+
     ModelInstanceCollection.fromGltfAsync({
-      url,
-      instances,
-      upAxis,
-      forwardAxis,
+      url: batch.url,
+      instances: batch.instances,
+      upAxis: batch.upAxis,
+      forwardAxis: batch.forwardAxis,
     })
       .then((model) => {
         if (renderContext.generation !== generation) {
@@ -302,15 +368,15 @@ function loadModels(primitive, renderContext) {
       })
       .catch((error) => {
         oneTimeWarning(
-          `model-vector-primitive-${key}`,
-          `Failed to load model "${key}": ${error}`,
+          `model-vector-primitive-${batch.key}`,
+          `Failed to load model "${batch.key}": ${error}`,
         );
       });
   }
 }
 
 /**
- * Destroys the models and discards models that are still loading.
+ * Destroys the models and discards models that are queued or still loading.
  *
  * @param {ModelRenderContext} renderContext
  * @ignore
@@ -321,6 +387,7 @@ function destroyModels(renderContext) {
     model.destroy();
   }
   renderContext.models.length = 0;
+  renderContext.queue.length = 0;
 }
 
 /**

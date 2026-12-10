@@ -1,0 +1,51 @@
+{
+  "asset": {
+    "version": "1.1"
+  },
+  "extensionsRequired": [
+    "MAXAR_content_geojson"
+  ],
+  "extensionsUsed": [
+    "MAXAR_content_geojson"
+  ],
+  "schema": {
+    "id": "ReferencedModelsSample",
+    "classes": {
+      "layer": {
+        "properties": {
+          "name": {
+            "type": "STRING",
+            "semantic": "NAME"
+          }
+        }
+      }
+    }
+  },
+  "groups": [
+    {
+      "class": "layer",
+      "properties": {
+        "name": "Models"
+      }
+    }
+  ],
+  "geometricError": 240,
+  "root": {
+    "boundingVolume": {
+      "region": [
+        -1.3197209591796106,
+        0.6988424218,
+        -1.3196390408203893,
+        0.6989055782,
+        0,
+        20
+      ]
+    },
+    "geometricError": 0,
+    "refine": "ADD",
+    "content": {
+      "uri": "points.geojson",
+      "group": 0
+    }
+  }
+}
