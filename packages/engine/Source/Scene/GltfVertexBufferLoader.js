@@ -224,24 +224,8 @@ class GltfVertexBufferLoader extends ResourceLoader {
       return true;
     }
 
-    if (
-      this._state !== ResourceLoaderState.LOADED &&
-      this._state !== ResourceLoaderState.PROCESSING
-    ) {
+    if (this._state !== ResourceLoaderState.PROCESSING) {
       return false;
-    }
-
-    if (defined(this._spzLoader)) {
-      try {
-        const ready = this._spzLoader.process(frameState);
-        if (!ready) {
-          return false;
-        }
-      } catch (error) {
-        handleError(this, error);
-      }
-
-      processSpz(this);
     }
 
     let buffer;
@@ -382,7 +366,7 @@ async function loadFromSpz(vertexBufferLoader) {
       return;
     }
 
-    vertexBufferLoader._state = ResourceLoaderState.LOADED;
+    processSpz(vertexBufferLoader);
     return vertexBufferLoader;
   } catch (error) {
     if (vertexBufferLoader.isDestroyed()) {

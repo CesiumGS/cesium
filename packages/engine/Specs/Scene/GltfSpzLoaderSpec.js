@@ -43,7 +43,7 @@ describe("Scene/GltfSpzLoader", function () {
     expect(estimateSpzMemoryBytes(4913000, 3)).toBe(2318936000);
   });
 
-  it("loads the bufferView specified by the SPZ extension", async function () {
+  it("loads and decodes the bufferView specified by the SPZ extension", async function () {
     const gltf = {};
     const primitive = {};
     const spz = {
@@ -51,8 +51,13 @@ describe("Scene/GltfSpzLoader", function () {
     };
     const gltfResource = {};
     const baseResource = {};
+    // A gzipped SPZ (version 2) with one point, all attributes zero
+    const spzBytes = new Uint8Array([
+      31, 139, 8, 0, 0, 0, 0, 0, 0, 3, 243, 115, 15, 14, 96, 98, 96, 96, 96,
+      100, 96, 96, 96, 224, 97, 192, 6, 0, 97, 80, 42, 47, 35, 0, 0, 0,
+    ]);
     const bufferViewLoader = {
-      typedArray: new Uint8Array([1, 2, 3, 4]),
+      typedArray: spzBytes,
       load: jasmine.createSpy("load").and.returnValue(Promise.resolve()),
     };
     const resourceCache = function () {};
@@ -78,5 +83,6 @@ describe("Scene/GltfSpzLoader", function () {
       gltfResource: gltfResource,
       baseResource: baseResource,
     });
+    expect(loader.decodedData.gcloud.numPoints).toBe(1);
   });
 });
