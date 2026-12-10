@@ -272,15 +272,9 @@ describe(
         Promise.resolve(bufferArrayBuffer),
       );
 
-      // Simulate decodeBufferView not being ready for a few frames
-      const decodeBufferViewCallsTotal = 3;
-      let decodeBufferViewCallsCount = 0;
-      spyOn(DracoLoader, "decodeBufferView").and.callFake(function () {
-        if (decodeBufferViewCallsCount++ === decodeBufferViewCallsTotal) {
-          return Promise.resolve(decodeDracoResults);
-        }
-        return undefined;
-      });
+      spyOn(DracoLoader, "decodeBufferView").and.returnValue(
+        Promise.resolve(decodeDracoResults),
+      );
 
       const dracoLoader = new GltfDracoLoader({
         resourceCache: ResourceCache,

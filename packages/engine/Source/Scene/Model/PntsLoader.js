@@ -178,12 +178,6 @@ function decodeDraco(loader, context) {
     decodePromise = DracoLoader.decodePointCloud(draco, context);
   }
 
-  if (!defined(decodePromise)) {
-    // Could not schedule Draco decoding this frame.
-    return;
-  }
-
-  loader._decodePromise = decodePromise;
   return decodePromise
     .then(function (decodeDracoResult) {
       if (loader.isDestroyed()) {
