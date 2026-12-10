@@ -276,6 +276,93 @@ describe(
       sceneWithoutOIT.destroyForSpecs();
     });
 
+    it("draws opaque and translucent points of one primitive in either order", function () {
+      scene.camera.position = new Cartesian3(10.0, 0.0, 0.0);
+      scene.camera.direction = new Cartesian3(-1.0, 0.0, 0.0);
+      scene.camera.up = Cartesian3.clone(Cartesian3.UNIT_Z);
+      const near = new Cartesian3(1.0, 0.0, 0.0);
+      const translucentBlue = Color.BLUE.withAlpha(0.5);
+      const scratch = new Cartesian3();
+
+      for (const positions of [
+        [near, Cartesian3.ZERO],
+        [Cartesian3.ZERO, near],
+      ]) {
+        const points = new BufferPointCollection();
+        positions.forEach((p) =>
+          points.add({ position: p }, new BufferPoint()),
+        );
+        let nearColor = Color.RED;
+        let farColor = translucentBlue;
+        const primitive = scene.primitives.add(
+          new CircleVectorPrimitive({
+            collection: points,
+            color: (point) =>
+              point.getPosition(scratch).x > 0.5 ? nearColor : farColor,
+          }),
+        );
+        expect(scene).toRender([255, 0, 0, 255]);
+
+        nearColor = translucentBlue;
+        farColor = Color.RED;
+        primitive.makeStyleDirty();
+        expect(scene).toRenderAndCall(([r, g, b]) => {
+          expect(r).toBeCloseTo(128, -1);
+          expect(g).toBe(0);
+          expect(b).toBeCloseTo(128, -1);
+        });
+
+        scene.primitives.removeAll();
+        points.destroy();
+      }
+    });
+
+    it("draws opaque and translucent points of one primitive in either order without OIT", function () {
+      const sceneWithoutOIT = createScene({
+        orderIndependentTranslucency: false,
+      });
+      sceneWithoutOIT.camera.position = new Cartesian3(10.0, 0.0, 0.0);
+      sceneWithoutOIT.camera.direction = new Cartesian3(-1.0, 0.0, 0.0);
+      sceneWithoutOIT.camera.up = Cartesian3.clone(Cartesian3.UNIT_Z);
+      const near = new Cartesian3(1.0, 0.0, 0.0);
+      const translucentBlue = Color.BLUE.withAlpha(0.5);
+      const scratch = new Cartesian3();
+
+      for (const positions of [
+        [near, Cartesian3.ZERO],
+        [Cartesian3.ZERO, near],
+      ]) {
+        const points = new BufferPointCollection();
+        positions.forEach((p) =>
+          points.add({ position: p }, new BufferPoint()),
+        );
+        let nearColor = Color.RED;
+        let farColor = translucentBlue;
+        const primitive = sceneWithoutOIT.primitives.add(
+          new CircleVectorPrimitive({
+            collection: points,
+            color: (point) =>
+              point.getPosition(scratch).x > 0.5 ? nearColor : farColor,
+          }),
+        );
+        expect(sceneWithoutOIT).toRender([255, 0, 0, 255]);
+
+        nearColor = translucentBlue;
+        farColor = Color.RED;
+        primitive.makeStyleDirty();
+        expect(sceneWithoutOIT).toRenderAndCall(([r, g, b]) => {
+          expect(r).toBeCloseTo(128, -1);
+          expect(g).toBe(0);
+          expect(b).toBeCloseTo(128, -1);
+        });
+
+        sceneWithoutOIT.primitives.removeAll();
+        points.destroy();
+      }
+
+      sceneWithoutOIT.destroyForSpecs();
+    });
+
     it("renders a collection after another primitive is destroyed", function () {
       collection.add({ position }, new BufferPoint());
 

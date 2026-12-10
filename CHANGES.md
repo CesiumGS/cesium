@@ -7,6 +7,7 @@
 #### Breaking Changes :mega:
 
 - glTF models listing `KHR_blend` in `extensionsRequired` now fail to load. Its blend functions have been ignored since CesiumJS 1.97. [#14114](https://github.com/CesiumGS/cesium/pull/14114)
+- `SymbologyLayer.blendOption` now defaults to `BlendOption.OPAQUE_AND_TRANSLUCENT`, which draws each feature opaque or translucent according to its alpha. The experimental `CircleVectorPrimitive.blendOption` was removed; set `blendOption` on a `SymbologyLayer` instead. [#14177](https://github.com/CesiumGS/cesium/pull/14177)
 
 #### Additions :tada:
 
@@ -34,7 +35,7 @@
 - Added experimental `VectorStyle`, `VectorStyleRule`, and `CircleSymbolizer` for styling vector data with rules written in the 3D Tiles Styling language. [#14058](https://github.com/CesiumGS/cesium/pull/14058)
 - Added experimental `SymbologyLayer`, `SymbologyLayerCollection`, and `VectorPrimitiveGroup`. A `VectorStyleRule` draws its features with one or more symbology layers, ordered across the style by `SymbologyLayer.zIndex`, and `VectorStyle.createPrimitives` returns a `VectorPrimitiveGroup`. [#14120](https://github.com/CesiumGS/cesium/pull/14120)
 - Added experimental `VectorStyle.compile`, which draws a feature layer from a tileset, `MVTDataProvider`, or `GeoJsonFeatureLayerProvider` with the style. [#14122](https://github.com/CesiumGS/cesium/pull/14122)
-- Added experimental `VectorPrimitive.zIndex`, which offsets the depth of a vector primitive so it is drawn above coincident geometry with a lower zIndex. `SymbologyLayer.zIndex` applies the same offset. [#14145](https://github.com/CesiumGS/cesium/pull/14145)
+- `SymbologyLayer.zIndex` now offsets the depth of a layer, so it is drawn above coincident geometry with a lower zIndex, including that of other styles. [#14145](https://github.com/CesiumGS/cesium/pull/14145)
 
 #### Deprecated :hourglass_flowing_sand:
 
