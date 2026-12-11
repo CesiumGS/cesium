@@ -173,7 +173,7 @@ describe(
 
     it("throws if gltfResource is undefined", function () {
       expect(function () {
-        return new GltfVertexBufferLoader({
+        return new GltfLoader({
           gltfResource: undefined,
         });
       }).toThrowDeveloperError();

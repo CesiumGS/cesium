@@ -603,162 +603,224 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey works from buffer view", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+  it("getVertexDataCacheKey works from buffer view", function () {
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
       bufferViewId: 0,
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "vertex-buffer:https://example.com/resources/external.bin-range-0-40-buffer-context-01234",
+      "vertex-data:https://example.com/resources/external.bin-range-0-40",
     );
   });
 
-  it("getVertexBufferCacheKey works from draco", function () {
+  it("getVertexDataCacheKey works from draco", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
 
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
       draco: draco,
       attributeSemantic: "POSITION",
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "vertex-buffer:https://example.com/resources/external.bin-range-0-100-draco-POSITION-buffer-context-01234",
+      "vertex-data:https://example.com/resources/external.bin-range-0-100-draco-POSITION",
     );
   });
 
-  it("getVertexBufferCacheKey works from spz", function () {
+  it("getVertexDataCacheKey works from spz", function () {
     const spz = {
       bufferView: 1,
     };
 
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
       spz: spz,
       attributeSemantic: "POSITION",
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "vertex-buffer:https://example.com/resources/external.bin-range-40-80-spz-POSITION-buffer-context-01234",
+      "vertex-data:https://example.com/resources/external.bin-range-40-80-spz-POSITION",
     );
   });
 
-  it("getVertexBufferCacheKey works from spz with unrelated primitive draco", function () {
+  it("getVertexDataCacheKey works from spz with unrelated primitive draco", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
     const spz = {
       bufferView: 0,
     };
 
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
       draco: draco,
       spz: spz,
       attributeSemantic: "TANGENT",
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "vertex-buffer:https://example.com/resources/external.bin-range-0-100-spz-TANGENT-buffer-context-01234",
+      "vertex-data:https://example.com/resources/external.bin-range-0-100-spz-TANGENT",
     );
   });
 
-  it("getVertexBufferCacheKey works with dequantize", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
-      gltf: gltfUncompressed,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-      bufferViewId: 0,
-      dequantize: true,
-      loadBuffer: true,
-    });
-
-    expect(cacheKey).toBe(
-      "vertex-buffer:https://example.com/resources/external.bin-range-0-40-dequantize-buffer-context-01234",
-    );
-  });
-
-  it("getVertexBufferCacheKey works with loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
-      gltf: gltfUncompressed,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-      bufferViewId: 0,
-      loadTypedArray: true,
-    });
-
-    expect(cacheKey).toBe(
-      "vertex-buffer:https://example.com/resources/external.bin-range-0-40-typed-array",
-    );
-  });
-
-  it("getVertexBufferCacheKey works with loadBuffer and loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
-      gltf: gltfUncompressed,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-      bufferViewId: 0,
-      loadBuffer: true,
-      loadTypedArray: true,
-    });
-
-    expect(cacheKey).toBe(
-      "vertex-buffer:https://example.com/resources/external.bin-range-0-40-buffer-context-01234-typed-array",
-    );
-  });
-
-  it("getVertexBufferCacheKey throws if gltf is undefined", function () {
+  it("getVertexDataCacheKey throws if gltf is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: undefined,
         gltfResource: gltfResource,
         baseResource: baseResource,
-        frameState: mockFrameState,
         bufferViewId: 0,
       });
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if gltfResource is undefined", function () {
+  it("getVertexDataCacheKey throws if gltfResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: undefined,
         baseResource: baseResource,
-        frameState: mockFrameState,
         bufferViewId: 0,
       });
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if baseResource is undefined", function () {
+  it("getVertexDataCacheKey throws if baseResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: undefined,
-        frameState: mockFrameState,
         bufferViewId: 0,
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getVertexDataCacheKey throws if bufferViewId, draco, and spz are undefined", function () {
+    expect(function () {
+      ResourceCacheKey.getVertexDataCacheKey({
+        gltf: gltfUncompressed,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getVertexDataCacheKey throws if both bufferViewId and draco are defined", function () {
+    const draco =
+      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
+
+    expect(function () {
+      ResourceCacheKey.getVertexDataCacheKey({
+        gltf: gltfDraco,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+        bufferViewId: 0,
+        draco: draco,
+        attributeSemantic: "POSITION",
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getVertexDataCacheKey throws if both bufferViewId and spz are defined", function () {
+    const spz = {
+      bufferView: 1,
+    };
+
+    expect(function () {
+      ResourceCacheKey.getVertexDataCacheKey({
+        gltf: gltfUncompressed,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+        bufferViewId: 0,
+        spz: spz,
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getVertexDataCacheKey throws if both draco and spz are defined", function () {
+    const draco =
+      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
+    const spz = {
+      bufferView: 0,
+    };
+
+    expect(function () {
+      ResourceCacheKey.getVertexDataCacheKey({
+        gltf: gltfDraco,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+        draco: draco,
+        spz: spz,
+        attributeSemantic: "POSITION",
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getVertexDataCacheKey throws if bufferViewId, draco, and spz are defined", function () {
+    const draco =
+      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
+    const spz = {
+      bufferView: 0,
+    };
+
+    expect(function () {
+      ResourceCacheKey.getVertexDataCacheKey({
+        gltf: gltfDraco,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+        bufferViewId: 0,
+        draco: draco,
+        spz: spz,
+        attributeSemantic: "POSITION",
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getVertexDataCacheKey throws if both draco is defined and attributeSemantic is undefined", function () {
+    const draco =
+      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
+
+    expect(function () {
+      ResourceCacheKey.getVertexDataCacheKey({
+        gltf: gltfDraco,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+        draco: draco,
+        attributeSemantic: undefined,
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getVertexBufferCacheKey works", function () {
+    const vertexDataLoader = {
+      cacheKey:
+        "vertex-data:https://example.com/resources/external.bin-range-0-40",
+    };
+    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+      vertexDataLoader: vertexDataLoader,
+      frameState: mockFrameState,
+    });
+
+    expect(cacheKey).toBe(
+      "vertex-buffer:vertex-data:https://example.com/resources/external.bin-range-0-40-context-01234",
+    );
+  });
+
+  it("getVertexBufferCacheKey throws if vertexDataLoader is undefined", function () {
+    expect(function () {
+      ResourceCacheKey.getVertexBufferCacheKey({
+        vertexDataLoader: undefined,
+        frameState: mockFrameState,
       });
     }).toThrowDeveloperError();
   });
@@ -766,231 +828,97 @@ describe("ResourceCacheKey", function () {
   it("getVertexBufferCacheKey throws if frameState is undefined", function () {
     expect(function () {
       ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfUncompressed,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
+        vertexDataLoader: {
+          cacheKey: "vertex-data:https://example.com/resources/external.bin",
+        },
         frameState: undefined,
-        bufferViewId: 0,
       });
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if bufferViewId, draco, and spz are undefined", function () {
-    expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfUncompressed,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getVertexBufferCacheKey throws if both bufferViewId and draco are defined", function () {
-    const draco =
-      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
-
-    expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfDraco,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        bufferViewId: 0,
-        draco: draco,
-        attributeSemantic: "POSITION",
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getVertexBufferCacheKey throws if both bufferViewId and spz are defined", function () {
-    const spz = {
-      bufferView: 1,
-    };
-
-    expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfUncompressed,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        bufferViewId: 0,
-        spz: spz,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getVertexBufferCacheKey throws if both draco and spz are defined", function () {
-    const draco =
-      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
-    const spz = {
-      bufferView: 0,
-    };
-
-    expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfDraco,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        draco: draco,
-        spz: spz,
-        attributeSemantic: "POSITION",
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getVertexBufferCacheKey throws if bufferViewId, draco, and spz are defined", function () {
-    const draco =
-      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
-    const spz = {
-      bufferView: 0,
-    };
-
-    expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfDraco,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        bufferViewId: 0,
-        draco: draco,
-        spz: spz,
-        attributeSemantic: "POSITION",
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getVertexBufferCacheKey throws if both draco is defined and attributeSemantic is undefined", function () {
-    const draco =
-      gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
-
-    expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfDraco,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        draco: draco,
-        attributeSemantic: undefined,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getIndexBufferCacheKey throws if both loadBuffer and loadTypedArray are false", function () {
-    expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
-        gltf: gltfUncompressed,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        bufferViewId: 0,
-        loadBuffer: false,
-        loadTypedArray: false,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getIndexBufferCacheKey works from buffer view", function () {
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+  it("getIndexDataCacheKey works from buffer view", function () {
+    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfUncompressed,
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-buffer-context-01234",
+      "index-data:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36",
     );
   });
 
-  it("getIndexBufferCacheKey works from draco", function () {
+  it("getIndexDataCacheKey works from draco", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
 
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfDraco,
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
       draco: draco,
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-range-0-100-draco-buffer-context-01234",
+      "index-data:https://example.com/resources/external.bin-range-0-100-draco",
     );
   });
 
-  it("getIndexBufferCacheKey works with loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
-      gltf: gltfUncompressed,
-      accessorId: 2,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-      loadTypedArray: true,
-    });
-
-    expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-typed-array",
-    );
-  });
-
-  it("getIndexBufferCacheKey works with loadBuffer and loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
-      gltf: gltfUncompressed,
-      accessorId: 2,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-      loadBuffer: true,
-      loadTypedArray: true,
-    });
-
-    expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-buffer-context-01234-typed-array",
-    );
-  });
-
-  it("getIndexBufferCacheKey throws if gltf is undefined", function () {
+  it("getIndexDataCacheKey throws if gltf is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: undefined,
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: baseResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       });
     }).toThrowDeveloperError();
   });
 
-  it("getIndexBufferCacheKey throws if gltfResource is undefined", function () {
+  it("getIndexDataCacheKey throws if gltfResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: gltfUncompressed,
         accessorId: 2,
         gltfResource: undefined,
         baseResource: baseResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       });
     }).toThrowDeveloperError();
   });
 
-  it("getIndexBufferCacheKey throws if baseResource is undefined", function () {
+  it("getIndexDataCacheKey throws if baseResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: gltfUncompressed,
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: undefined,
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getIndexBufferCacheKey works", function () {
+    const indexDataLoader = {
+      cacheKey:
+        "index-data:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36",
+    };
+    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+      indexDataLoader: indexDataLoader,
+      frameState: mockFrameState,
+    });
+
+    expect(cacheKey).toBe(
+      "index-buffer:index-data:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-context-01234",
+    );
+  });
+
+  it("getIndexBufferCacheKey throws if indexDataLoader is undefined", function () {
+    expect(function () {
+      ResourceCacheKey.getIndexBufferCacheKey({
+        indexDataLoader: undefined,
         frameState: mockFrameState,
-        loadBuffer: true,
       });
     }).toThrowDeveloperError();
   });
@@ -998,26 +926,10 @@ describe("ResourceCacheKey", function () {
   it("getIndexBufferCacheKey throws if frameState is undefined", function () {
     expect(function () {
       ResourceCacheKey.getIndexBufferCacheKey({
-        gltf: gltfUncompressed,
-        accessorId: 2,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
+        indexDataLoader: {
+          cacheKey: "index-data:https://example.com/resources/external.bin",
+        },
         frameState: undefined,
-        loadBuffer: true,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getIndexBufferCacheKey throws if both loadBuffer and loadTypedArray are false", function () {
-    expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
-        gltf: gltfUncompressed,
-        accessorId: 2,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        loadBuffer: false,
-        loadTypedArray: false,
       });
     }).toThrowDeveloperError();
   });
