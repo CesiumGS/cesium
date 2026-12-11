@@ -58,11 +58,9 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  *         new Cesium.SymbologyLayer({
  *           name: "halos",
  *           zIndex: -1,
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 12 })],
  *         }),
  *         new Cesium.SymbologyLayer({
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [
  *             new Cesium.CircleSymbolizer({ radius: 6, color: Cesium.Color.LIME }),
  *           ],
@@ -74,11 +72,9 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  *         new Cesium.SymbologyLayer({
  *           name: "halos",
  *           zIndex: -1,
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 10 })],
  *         }),
  *         new Cesium.SymbologyLayer({
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 4 })],
  *         }),
  *       ],
@@ -293,10 +289,10 @@ function createLevelPrimitives(
       symbolizersByRule,
       matchRule,
       firstRuleMatchesAll && symbolizersByRule.has(0),
-      blendOption,
     );
     if (defined(primitive)) {
-      primitive.zIndex = zIndex;
+      primitive._zIndex = zIndex;
+      primitive._blendOption = blendOption;
       primitives.push(primitive);
     }
   }
