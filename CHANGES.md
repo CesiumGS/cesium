@@ -2,11 +2,18 @@
 
 ## 1.149 - 2027-01-04
 
+### @cesium/core
+
+#### Fixes :wrench:
+
+- Fixed `HermitePolynomialApproximation.interpolateOrderZero` dropping higher-order terms from every component when one component, such as a constant one, has fewer nonzero divided differences. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
+
 ### @cesium/engine
 
 #### Breaking Changes :mega:
 
 - glTF models listing `KHR_blend` in `extensionsRequired` now fail to load. Its blend functions have been ignored since CesiumJS 1.97. [#14114](https://github.com/CesiumGS/cesium/pull/14114)
+- `SymbologyLayer.blendOption` now defaults to `BlendOption.OPAQUE_AND_TRANSLUCENT`, which draws each feature opaque or translucent according to its alpha. The experimental `CircleVectorPrimitive.blendOption` was removed; set `blendOption` on a `SymbologyLayer` instead. [#14177](https://github.com/CesiumGS/cesium/pull/14177)
 
 #### Additions :tada:
 
@@ -17,11 +24,13 @@
 
 #### Fixes :wrench:
 
+- Fixed `Scene.pickPosition` re-executing stale rendering commands with `Scene.pickTranslucentDepth` enabled, which could cause errors when those commands used destroyed resources. [#13979](https://github.com/CesiumGS/cesium/pull/13979)
 - Fixed 3D Tiles replacement refinement so that empty tiles no longer block a parent tile from refining. This was previously limited to vector tilesets. [#12683](https://github.com/CesiumGS/cesium/issues/12683)
 - Fixed camera controllers continuing to move with leftover inertia after being re-enabled, and `HybridScreenSpacePanCameraController.enabled` not enabling or disabling the map and elevator controllers it switches between. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `ScreenSpaceZoomCameraController.usePointerPosition` having no effect and zooming in the wrong direction when nothing is picked near the ellipsoid surface. Fixed `ScreenSpaceTiltOrbitCameraController` misbehaving with damping enabled when `orbitMagnitude` or `tiltMagnitude` is negative; negative values now reverse the orbit or tilt direction. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
+- Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
 - Fixed `Model.prototype.destroy` not destroying its `ModelImagery`, which kept draped imagery texture coordinate buffers alive after the model was destroyed. [#14135](https://github.com/CesiumGS/cesium/issues/14135) [#14174](https://github.com/CesiumGS/cesium/pull/14174)
 
 ## 1.148.1 - 2026-12-02
@@ -35,6 +44,7 @@
 - Added experimental `VectorStyle`, `VectorStyleRule`, and `CircleSymbolizer` for styling vector data with rules written in the 3D Tiles Styling language. [#14058](https://github.com/CesiumGS/cesium/pull/14058)
 - Added experimental `SymbologyLayer`, `SymbologyLayerCollection`, and `VectorPrimitiveGroup`. A `VectorStyleRule` draws its features with one or more symbology layers, ordered across the style by `SymbologyLayer.zIndex`, and `VectorStyle.createPrimitives` returns a `VectorPrimitiveGroup`. [#14120](https://github.com/CesiumGS/cesium/pull/14120)
 - Added experimental `VectorStyle.compile`, which draws a feature layer from a tileset, `MVTDataProvider`, or `GeoJsonFeatureLayerProvider` with the style. [#14122](https://github.com/CesiumGS/cesium/pull/14122)
+- `SymbologyLayer.zIndex` now offsets the depth of a layer, so it is drawn above coincident geometry with a lower zIndex, including that of other styles. [#14145](https://github.com/CesiumGS/cesium/pull/14145)
 
 #### Deprecated :hourglass_flowing_sand:
 

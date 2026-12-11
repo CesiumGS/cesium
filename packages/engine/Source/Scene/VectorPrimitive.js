@@ -1,7 +1,14 @@
 // @ts-check
 
-import { Check, DeveloperError, defined, destroyObject } from "@cesium/core";
+import {
+  Cartesian2,
+  Check,
+  DeveloperError,
+  defined,
+  destroyObject,
+} from "@cesium/core";
 import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
+import BlendOption from "./BlendOption.js";
 
 /** @import FrameState from "./FrameState.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
@@ -47,6 +54,20 @@ class VectorPrimitive {
      * @default true
      */
     this.show = options.show ?? true;
+
+    /**
+     * The {@link SymbologyLayer#zIndex} of the layer drawn by the vector primitive.
+     * @type {number}
+     * @ignore
+     */
+    this._zIndex = 0;
+
+    /**
+     * The {@link SymbologyLayer#blendOption} of the layer drawn by the vector primitive.
+     * @type {BlendOption}
+     * @ignore
+     */
+    this._blendOption = BlendOption.OPAQUE_AND_TRANSLUCENT;
 
     /**
      * @type {{destroy: Function}|undefined}
@@ -144,6 +165,22 @@ class VectorPrimitive {
    */
   static _evaluate(value, primitive) {
     return typeof value === "function" ? value(primitive) : value;
+  }
+
+  /**
+   * Offsets the logarithmic depth written by a fragment shader toward the
+   * camera by the zIndex of a vector primitive.
+   *
+   * @param {{_zIndex: number}} style
+   * @param {string[]} fragmentDefines
+   * @param {Record<string, function(): *>} uniformMap
+   * @ignore
+   */
+  static _addDepthOffset(style, fragmentDefines, uniformMap) {
+    const depthOffset = new Cartesian2();
+    fragmentDefines.push("POLYGON_OFFSET");
+    uniformMap.u_polygonOffset = () =>
+      Cartesian2.fromElements(-style._zIndex, -style._zIndex, depthOffset);
   }
 
   /**

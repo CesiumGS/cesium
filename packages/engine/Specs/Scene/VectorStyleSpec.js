@@ -108,12 +108,15 @@ describe(
       expect(primitives.map((primitive) => primitive.radius)).toEqual([
         1, 2, 4, 3, 5,
       ]);
-      expect(primitives.map((primitive) => primitive.blendOption)).toEqual([
-        BlendOption.TRANSLUCENT,
-        BlendOption.TRANSLUCENT,
-        BlendOption.TRANSLUCENT,
+      expect(primitives.map((primitive) => primitive._blendOption)).toEqual([
+        BlendOption.OPAQUE_AND_TRANSLUCENT,
+        BlendOption.OPAQUE_AND_TRANSLUCENT,
+        BlendOption.OPAQUE_AND_TRANSLUCENT,
         BlendOption.OPAQUE,
-        BlendOption.TRANSLUCENT,
+        BlendOption.OPAQUE_AND_TRANSLUCENT,
+      ]);
+      expect(primitives.map((primitive) => primitive._zIndex)).toEqual([
+        0, 0, 0, 1, 1,
       ]);
       expect(primitives.every((p) => p.collection === collection)).toBe(true);
 

@@ -24,8 +24,8 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  * it matches; features that match no rule are not drawn. The
  * {@link SymbologyLayer} instances of all rules are drawn in order of
  * {@link SymbologyLayer#zIndex}, then declaration order within a rule, which
- * decides which layer is on top where layers are drawn at the same depth.
- * Expressions read the
+ * decides which layer is on top where layers are drawn at the same or nearly
+ * the same depth. Expressions read the
  * properties of each primitive's {@link BufferPrimitive#pickObject}, such as a
  * {@link Cesium3DTileFeature}.
  *
@@ -58,11 +58,9 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  *         new Cesium.SymbologyLayer({
  *           name: "halos",
  *           zIndex: -1,
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 12 })],
  *         }),
  *         new Cesium.SymbologyLayer({
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [
  *             new Cesium.CircleSymbolizer({ radius: 6, color: Cesium.Color.LIME }),
  *           ],
@@ -74,11 +72,9 @@ import VectorPrimitiveGroup from "./VectorPrimitiveGroup.js";
  *         new Cesium.SymbologyLayer({
  *           name: "halos",
  *           zIndex: -1,
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 10 })],
  *         }),
  *         new Cesium.SymbologyLayer({
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [new Cesium.CircleSymbolizer({ radius: 4 })],
  *         }),
  *       ],
@@ -184,6 +180,7 @@ class VectorStyle {
             collection,
             layersByRule,
             template.blendOption,
+            template.zIndex,
             matchRule,
             rules[0]?.condition === true,
           ),
@@ -251,6 +248,7 @@ class VectorStyle {
  * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
  * @param {Map<number, SymbologyLayer>} layersByRule
  * @param {BlendOption} blendOption
+ * @param {number} zIndex
  * @param {function(*): number} matchRule
  * @param {boolean} firstRuleMatchesAll
  * @returns {VectorPrimitive[]}
@@ -260,6 +258,7 @@ function createLevelPrimitives(
   collection,
   layersByRule,
   blendOption,
+  zIndex,
   matchRule,
   firstRuleMatchesAll,
 ) {
@@ -290,9 +289,10 @@ function createLevelPrimitives(
       symbolizersByRule,
       matchRule,
       firstRuleMatchesAll && symbolizersByRule.has(0),
-      blendOption,
     );
     if (defined(primitive)) {
+      primitive._zIndex = zIndex;
+      primitive._blendOption = blendOption;
       primitives.push(primitive);
     }
   }
