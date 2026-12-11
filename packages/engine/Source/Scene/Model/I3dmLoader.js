@@ -64,7 +64,6 @@ class I3dmLoader extends ResourceLoader {
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.X] The forward-axis of the glTF model.
-   * @param {boolean} [options.loadAttributesAsTypedArray=false] Load all attributes as typed arrays instead of GPU buffers. If the attributes are interleaved in the glTF they will be de-interleaved in the typed array.
    * @param {boolean} [options.enablePick=false]  If <code>true</code>, load the positions buffer, any instanced attribute buffers, and index buffer as typed arrays for CPU-enabled picking in WebGL1.
    * @param {boolean} [options.loadIndicesForWireframe=false] Load the index buffer as a typed array so wireframe indices can be created for WebGL1.
    * @param {boolean} [options.loadPrimitiveOutline=true] If true, load outlines from the {@link https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/CESIUM_primitive_outline|CESIUM_primitive_outline} extension. This can be set false to avoid post-processing geometry at load time.
@@ -83,8 +82,6 @@ class I3dmLoader extends ResourceLoader {
     const incrementallyLoadTextures = options.incrementallyLoadTextures ?? true;
     const upAxis = options.upAxis ?? Axis.Y;
     const forwardAxis = options.forwardAxis ?? Axis.X;
-    const loadAttributesAsTypedArray =
-      options.loadAttributesAsTypedArray ?? false;
     const loadIndicesForWireframe = options.loadIndicesForWireframe ?? false;
     const loadPrimitiveOutline = options.loadPrimitiveOutline ?? true;
     const enablePick = options.enablePick ?? false;
@@ -105,7 +102,6 @@ class I3dmLoader extends ResourceLoader {
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
-    this._loadAttributesAsTypedArray = loadAttributesAsTypedArray;
     this._loadIndicesForWireframe = loadIndicesForWireframe;
     this._loadPrimitiveOutline = loadPrimitiveOutline;
     this._enablePick = enablePick;
@@ -224,7 +220,6 @@ class I3dmLoader extends ResourceLoader {
       forwardAxis: this._forwardAxis,
       releaseGltfJson: this._releaseGltfJson,
       incrementallyLoadTextures: this._incrementallyLoadTextures,
-      loadAttributesAsTypedArray: this._loadAttributesAsTypedArray,
       enablePick: this._enablePick,
       loadIndicesForWireframe: this._loadIndicesForWireframe,
       loadPrimitiveOutline: this._loadPrimitiveOutline,
@@ -259,6 +254,19 @@ class I3dmLoader extends ResourceLoader {
           return;
         }
 
+        const components = gltfLoader.components;
+
+        // Combine the RTC_CENTER transform from the i3dm and the CESIUM_RTC
+        // transform from the glTF. In practice CESIUM_RTC is not set for
+        // instanced models but multiply the transforms just in case.
+        components.transform = Matrix4.multiplyTransformation(
+          this._transform,
+          components.transform,
+          components.transform,
+        );
+        createStructuralMetadata(this, components);
+        this._components = components;
+
         this._state = I3dmLoaderState.PROCESSING;
         return this;
       })
@@ -291,20 +299,7 @@ class I3dmLoader extends ResourceLoader {
       return false;
     }
 
-    const components = gltfLoader.components;
-
-    // Combine the RTC_CENTER transform from the i3dm and the CESIUM_RTC
-    // transform from the glTF. In practice CESIUM_RTC is not set for
-    // instanced models but multiply the transforms just in case.
-    components.transform = Matrix4.multiplyTransformation(
-      this._transform,
-      components.transform,
-      components.transform,
-    );
-
-    createInstances(this, components, frameState);
-    createStructuralMetadata(this, components);
-    this._components = components;
+    createInstances(this, this._components, frameState);
 
     // Now that we have the parsed components, we can release the array buffer
     this._arrayBuffer = undefined;

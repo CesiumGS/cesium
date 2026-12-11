@@ -52,6 +52,14 @@ class GltfImageLoader extends ResourceLoader {
     this._uri = uri;
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
+    if (defined(bufferViewId)) {
+      this._bufferViewLoader = resourceCache.getBufferViewLoader({
+        gltf: gltf,
+        bufferViewId: bufferViewId,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    }
     this._image = undefined;
     this._ktx2Buffer = undefined;
     this._state = ResourceLoaderState.UNLOADED;
@@ -134,15 +142,8 @@ class GltfImageLoader extends ResourceLoader {
 
 async function loadFromBufferView(imageLoader) {
   imageLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = imageLoader._resourceCache;
   try {
-    const bufferViewLoader = resourceCache.getBufferViewLoader({
-      gltf: imageLoader._gltf,
-      bufferViewId: imageLoader._bufferViewId,
-      gltfResource: imageLoader._gltfResource,
-      baseResource: imageLoader._baseResource,
-    });
-    imageLoader._bufferViewLoader = bufferViewLoader;
+    const bufferViewLoader = imageLoader._bufferViewLoader;
     await bufferViewLoader.load();
 
     if (imageLoader.isDestroyed()) {

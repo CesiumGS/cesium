@@ -1556,20 +1556,27 @@ GaussianSplatPrimitive.transformTile = function (tile) {
     Math.abs(determinant - 1.0) <= RIGID_TRANSFORM_EPSILON;
   Quaternion.fromRotationMatrix(scratchMatrix3, scratchTransformQuat);
   Quaternion.normalize(scratchTransformQuat, scratchTransformQuat);
-  const attributePositions = ModelUtility.getAttributeBySemantic(
-    gltfPrimitive,
-    VertexAttributeSemantic.POSITION,
-  ).typedArray;
+  const content = tile.content;
+  const attributePositions = content.getTypedArray(
+    ModelUtility.getAttributeBySemantic(
+      gltfPrimitive,
+      VertexAttributeSemantic.POSITION,
+    ),
+  );
 
-  const attributeRotations = ModelUtility.getAttributeBySemantic(
-    gltfPrimitive,
-    VertexAttributeSemantic.ROTATION,
-  ).typedArray;
+  const attributeRotations = content.getTypedArray(
+    ModelUtility.getAttributeBySemantic(
+      gltfPrimitive,
+      VertexAttributeSemantic.ROTATION,
+    ),
+  );
 
-  const attributeScales = ModelUtility.getAttributeBySemantic(
-    gltfPrimitive,
-    VertexAttributeSemantic.SCALE,
-  ).typedArray;
+  const attributeScales = content.getTypedArray(
+    ModelUtility.getAttributeBySemantic(
+      gltfPrimitive,
+      VertexAttributeSemantic.SCALE,
+    ),
+  );
 
   const position = scratchTransformPosition;
   const rotation = scratchTransformRotation;
@@ -2120,20 +2127,18 @@ GaussianSplatPrimitive.prototype.update = function (frameState) {
       const aggregateAttributeValues = (
         key,
         componentDatatype,
-        getAttributeCallback,
+        getValuesCallback,
         numberOfComponents,
       ) => {
         let aggregate;
         let offset = 0;
         let requiredLength = 0;
         for (const tile of tiles) {
-          const attribute = getAttributeCallback(tile.content);
+          const content = tile.content;
+          const buffer = getValuesCallback(content);
           const componentsPerAttribute = defined(numberOfComponents)
             ? numberOfComponents
-            : AttributeType.getNumberOfComponents(attribute.type);
-          const buffer = defined(attribute.typedArray)
-            ? attribute.typedArray
-            : attribute;
+            : buffer.length / content.pointsLength;
           requiredLength += buffer.length;
           if (!defined(aggregate)) {
             aggregate = acquireAggregateScratchBuffer(
@@ -2150,11 +2155,7 @@ GaussianSplatPrimitive.prototype.update = function (frameState) {
         }
 
         for (const tile of tiles) {
-          const content = tile.content;
-          const attribute = getAttributeCallback(content);
-          const buffer = defined(attribute.typedArray)
-            ? attribute.typedArray
-            : attribute;
+          const buffer = getValuesCallback(tile.content);
           aggregate.set(buffer, offset);
           offset += buffer.length;
         }
@@ -2240,9 +2241,11 @@ GaussianSplatPrimitive.prototype.update = function (frameState) {
         "colors",
         ComponentDatatype.UNSIGNED_BYTE,
         (content) =>
-          ModelUtility.getAttributeBySemantic(
-            content.gltfPrimitive,
-            VertexAttributeSemantic.COLOR,
+          content.getTypedArray(
+            ModelUtility.getAttributeBySemantic(
+              content.gltfPrimitive,
+              VertexAttributeSemantic.COLOR,
+            ),
           ),
       );
 

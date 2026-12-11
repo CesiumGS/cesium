@@ -65,15 +65,24 @@ describe(
 
     const buffers = [];
 
-    function expectOutlineCoordinates(primitive, outlineCoordinatesPlan) {
+    function expectOutlineCoordinates(
+      primitive,
+      outlineCoordinatesPlan,
+      buffersGenerated,
+    ) {
       expect(outlineCoordinatesPlan.loadBuffer).toBe(true);
       expect(outlineCoordinatesPlan.loadTypedArray).toBe(false);
 
       const attribute = outlineCoordinatesPlan.attribute;
       expect(attribute.name).toBe("_OUTLINE_COORDINATES");
-      expect(attribute.buffer).toBeDefined();
-      buffers.push(attribute.buffer);
-      expect(attribute.typedArray).not.toBeDefined();
+      if (buffersGenerated) {
+        expect(attribute.buffer).toBeDefined();
+        buffers.push(attribute.buffer);
+        expect(attribute.typedArray).not.toBeDefined();
+      } else {
+        expect(attribute.buffer).not.toBeDefined();
+        expect(attribute.typedArray.length).toBe(15);
+      }
       expect(attribute.type).toBe(AttributeType.VEC3);
       expect(attribute.normalized).toBe(false);
       expect(attribute.count).toBe(5);
@@ -140,29 +149,7 @@ describe(
       expect(loadPlan.indicesPlan).not.toBeDefined();
     });
 
-    it("postProcess does nothing if there are no outlines", function () {
-      const loadPlan = mockLoadPlan();
-      const [positionPlan] = loadPlan.attributePlans;
-      const indicesPlan = loadPlan.indicesPlan;
-
-      // loadPlan.needsOutlines was not set to true, so postProcess should do
-      // nothing
-      positionPlan.loadBuffer = true;
-      indicesPlan.loadBuffer = true;
-      loadPlan.postProcess(context);
-
-      // No attribute is created for the outline coordinates
-      expect(loadPlan.attributePlans.length).toBe(1);
-      const [outputPositionPlan] = loadPlan.attributePlans;
-      expect(outputPositionPlan).toBe(positionPlan);
-
-      // Normally the loaders will have already created buffers, but this
-      // is intentionally not done here so an undefined buffer means a no-op
-      expect(positionPlan.attribute.buffer).not.toBeDefined();
-      expect(indicesPlan.indices.buffer).not.toBeDefined();
-    });
-
-    it("postProcess processes CESIUM_primitive_outline as a buffer", function () {
+    it("generates outlines and their buffers", function () {
       const loadPlan = mockLoadPlan();
       const [positionPlan] = loadPlan.attributePlans;
       const indicesPlan = loadPlan.indicesPlan;
@@ -172,14 +159,19 @@ describe(
 
       positionPlan.loadBuffer = true;
       indicesPlan.loadBuffer = true;
-      loadPlan.postProcess(context);
+      loadPlan.generateOutlines();
+      loadPlan.generateBuffers(context);
 
       // A new attribute is created for the outline coordinates
       expect(loadPlan.attributePlans.length).toBe(2);
       const [outputPositionPlan, outlineCoordinatesPlan] =
         loadPlan.attributePlans;
       expect(outputPositionPlan).toBe(positionPlan);
-      expectOutlineCoordinates(loadPlan.primitive, outlineCoordinatesPlan);
+      expectOutlineCoordinates(
+        loadPlan.primitive,
+        outlineCoordinatesPlan,
+        true,
+      );
 
       const attribute = positionPlan.attribute;
       expect(attribute.buffer).toBeDefined();
@@ -192,7 +184,7 @@ describe(
       expect(indices.typedArray).not.toBeDefined();
     });
 
-    it("postProcess processes CESIUM_primitive_outline as typed arrays", function () {
+    it("generates outlines as typed arrays without a context", function () {
       const loadPlan = mockLoadPlan();
       const [positionPlan] = loadPlan.attributePlans;
       const indicesPlan = loadPlan.indicesPlan;
@@ -203,16 +195,18 @@ describe(
       loadPlan.needsOutlines = true;
       loadPlan.outlineIndices = mockOutlineIndices;
 
-      positionPlan.loadTypedArray = true;
-      indicesPlan.loadTypedArray = true;
-      loadPlan.postProcess(context);
+      loadPlan.generateOutlines();
 
       // A new attribute is created for the outline coordinates
       expect(loadPlan.attributePlans.length).toBe(2);
       const [outputPositionPlan, outlineCoordinatesPlan] =
         loadPlan.attributePlans;
       expect(outputPositionPlan).toBe(positionPlan);
-      expectOutlineCoordinates(loadPlan.primitive, outlineCoordinatesPlan);
+      expectOutlineCoordinates(
+        loadPlan.primitive,
+        outlineCoordinatesPlan,
+        false,
+      );
 
       const attribute = positionPlan.attribute;
       expect(attribute.buffer).not.toBeDefined();
@@ -238,7 +232,7 @@ describe(
       expect(indices.typedArray).toEqual(expectedIndices);
     });
 
-    it("postProcess processes CESIUM_primitive_outline as both a buffer and typed array", function () {
+    it("generates outlines and their buffers, keeping the typed arrays", function () {
       const loadPlan = mockLoadPlan();
       const [positionPlan] = loadPlan.attributePlans;
       const indicesPlan = loadPlan.indicesPlan;
@@ -253,14 +247,19 @@ describe(
       positionPlan.loadTypedArray = true;
       indicesPlan.loadBuffer = true;
       indicesPlan.loadTypedArray = true;
-      loadPlan.postProcess(context);
+      loadPlan.generateOutlines();
+      loadPlan.generateBuffers(context);
 
       // A new attribute is created for the outline coordinates
       expect(loadPlan.attributePlans.length).toBe(2);
       const [outputPositionPlan, outlineCoordinatesPlan] =
         loadPlan.attributePlans;
       expect(outputPositionPlan).toBe(positionPlan);
-      expectOutlineCoordinates(loadPlan.primitive, outlineCoordinatesPlan);
+      expectOutlineCoordinates(
+        loadPlan.primitive,
+        outlineCoordinatesPlan,
+        true,
+      );
 
       const attribute = positionPlan.attribute;
       expect(attribute.buffer).toBeDefined();

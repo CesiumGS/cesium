@@ -20,6 +20,7 @@ import MetadataType from "./MetadataType.js";
  *
  * @privateParam {object} options An object with the following properties:
  * @privateParam {ResourceLoader} [options.loader] The loader used to load the voxel content.
+ * @privateParam {Map<ModelComponents.Attribute, TypedArray>} [options.attributeValues] The packed values of the loader's attributes.
  * @privateParam {Int8Array[]|Uint8Array[]|Int16Array[]|Uint16Array[]|Int32Array[]|Uint32Array[]|Float32Array[]|Float64Array[]} [options.metadata] The metadata for this voxel content.
  *
  * @exception {DeveloperError} One of loader and metadata must be defined.
@@ -40,11 +41,11 @@ function VoxelContent(options) {
   }
   //>>includeEnd('debug');
 
-  const { loader, metadata } = options;
+  const { loader, attributeValues, metadata } = options;
 
   this._loader = loader;
+  this._attributeValues = attributeValues;
   this._metadata = metadata;
-  this._resourcesLoaded = false;
   this._ready = false;
 }
 
@@ -114,21 +115,48 @@ VoxelContent.fromGltf = async function (resource) {
   const loader = new GltfLoader({
     gltfResource: resource,
     releaseGltfJson: false,
-    loadAttributesAsTypedArray: true,
   });
 
+  let attributeValues;
   try {
-    // This loads the gltf JSON and ensures the gltf is valid
-    // Further resource loading is handled synchronously in loader.process()
-    // via voxelContent.update() as the frameState is needed
     await loader.load();
+    const { attributes } = loader.components.scene.nodes[0].primitives[0];
+    attributeValues = await loadAttributeValues(attributes);
   } catch (error) {
     loader.destroy();
     throw error;
   }
 
-  return new VoxelContent({ loader });
+  return new VoxelContent({ loader, attributeValues });
 };
+
+/**
+ * Loads the values of attributes into tightly packed typed arrays.
+ *
+ * @param {ModelComponents.Attribute[]} attributes The attributes to load
+ * @returns {Promise<Map<ModelComponents.Attribute, TypedArray>>} The packed values of each attribute
+ * @private
+ */
+async function loadAttributeValues(attributes) {
+  const attributeValues = new Map();
+  const promises = [];
+  for (let i = 0; i < attributes.length; i++) {
+    const attribute = attributes[i];
+    const vertexDataLoader = attribute.vertexDataLoader;
+    if (defined(vertexDataLoader)) {
+      promises.push(
+        vertexDataLoader.load().then(function () {
+          attributeValues.set(
+            attribute,
+            vertexDataLoader.getPackedTypedArray(attribute),
+          );
+        }),
+      );
+    }
+  }
+  await Promise.all(promises);
+  return attributeValues;
+}
 
 /**
  * Updates the content until all resources are ready for rendering.
@@ -151,31 +179,36 @@ VoxelContent.prototype.update = function (primitive, frameState) {
     return;
   }
 
-  if (this._resourcesLoaded) {
-    const { structuralMetadata, scene } = loader.components;
-    const { attributes } = scene.nodes[0].primitives[0];
-    this._metadata = processAttributes(
-      attributes,
-      structuralMetadata,
-      primitive,
-    );
-    this._ready = true;
-    return;
-  }
+  const { structuralMetadata, scene } = loader.components;
+  const { attributes } = scene.nodes[0].primitives[0];
+  this._metadata = processAttributes(
+    attributes,
+    this._attributeValues,
+    structuralMetadata,
+    primitive,
+  );
 
-  this._resourcesLoaded = loader.process(frameState);
+  this._attributeValues = undefined;
+  this._loader = loader.destroy();
+  this._ready = true;
 };
 
 /**
  * Processes the attributes from the glTF loader, reordering them into the order expected by the primitive.
  *
  * @param {ModelComponents.Attribute[]} attributes The attributes to process
+ * @param {Map<ModelComponents.Attribute, TypedArray>} attributeValues The packed values of each attribute
  * @param {StructuralMetadata} structuralMetadata Information from the glTF EXT_structural_metadata extension
  * @param {VoxelPrimitive} primitive The primitive for which this voxel content will be used.
  * @returns {Int8Array[]|Uint8Array[]|Int16Array[]|Uint16Array[]|Int32Array[]|Uint32Array[]|Float32Array[]|Float64Array[]} An array of typed arrays containing the attribute values
  * @private
  */
-function processAttributes(attributes, structuralMetadata, primitive) {
+function processAttributes(
+  attributes,
+  attributeValues,
+  structuralMetadata,
+  primitive,
+) {
   const { className, names, types, componentTypes } = primitive.provider;
   const propertyAttribute = structuralMetadata.propertyAttributes.find(
     (p) => p.class.id === className,
@@ -196,10 +229,11 @@ function processAttributes(attributes, structuralMetadata, primitive) {
     );
     const componentCount = MetadataType.getComponentCount(types[i]);
     const totalCount = attribute.count * componentCount;
+    const typedArray = attributeValues.get(attribute);
     data[i] = ComponentDatatype.createArrayBufferView(
       componentDatatype,
-      attribute.typedArray.buffer,
-      attribute.typedArray.byteOffset + attribute.byteOffset,
+      typedArray.buffer,
+      typedArray.byteOffset,
       totalCount,
     );
   }
