@@ -3224,6 +3224,8 @@ Model.prototype.destroy = function () {
     }
   }
 
+  this._modelImagery.destroy();
+
   this.destroyPipelineResources();
   this.destroyModelResources();
 
