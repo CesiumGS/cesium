@@ -30,9 +30,7 @@ import MeshPrimitiveGpmLocal from "./MeshPrimitiveGpmLocal.js";
  * @param {string} [options.extension] The <code>NGA_gpm_local</code> extension object.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {FrameState} options.frameState The frame state.
  * @param {string} [options.cacheKey] The cache key of the resource.
- * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
  *
  * @private
  */
@@ -42,27 +40,22 @@ function GltfMeshPrimitiveGpmLoader(options) {
   const extension = options.extension;
   const gltfResource = options.gltfResource;
   const baseResource = options.baseResource;
-  const frameState = options.frameState;
   const cacheKey = options.cacheKey;
-  const asynchronous = options.asynchronous ?? true;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.object("options.extension", extension);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.frameState", frameState);
   //>>includeEnd('debug');
 
   this._gltfResource = gltfResource;
   this._baseResource = baseResource;
   this._gltf = gltf;
   this._extension = extension;
-  this._frameState = frameState;
   this._cacheKey = cacheKey;
-  this._asynchronous = asynchronous;
-  this._textureLoaders = [];
-  this._textureIds = [];
+  this._textureReaders = {};
+  this._imageLoaders = [];
   this._meshPrimitiveGpmLocal = undefined;
   this._structuralMetadata = undefined;
   this._state = ResourceLoaderState.UNLOADED;
@@ -132,7 +125,40 @@ GltfMeshPrimitiveGpmLoader.prototype._loadResources = async function () {
 
     this._gltf = undefined; // No longer need to hold onto the glTF
 
-    this._state = ResourceLoaderState.LOADED;
+    // Convert the JSON representation of the `ppeTextures` that
+    // are found in the extension JSON into `PpeTexture` objects
+    const ppeTextures = [];
+    const extension = this._extension;
+    if (defined(extension.ppeTextures)) {
+      const ppeTexturesJson = extension.ppeTextures;
+      for (const ppeTextureJson of ppeTexturesJson) {
+        const traitsJson = ppeTextureJson.traits;
+        const traits = new PpeMetadata({
+          min: traitsJson.min,
+          max: traitsJson.max,
+          source: traitsJson.source,
+        });
+        const ppeTexture = new PpeTexture({
+          traits: traits,
+          noData: ppeTextureJson.noData,
+          offset: ppeTextureJson.offset,
+          scale: ppeTextureJson.scale,
+          index: ppeTextureJson.index,
+          texCoord: ppeTextureJson.texCoord,
+        });
+        ppeTextures.push(ppeTexture);
+      }
+    }
+    const meshPrimitiveGpmLocal = new MeshPrimitiveGpmLocal(ppeTextures);
+    this._meshPrimitiveGpmLocal = meshPrimitiveGpmLocal;
+
+    this._structuralMetadata =
+      GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata(
+        meshPrimitiveGpmLocal,
+        this._textureReaders,
+      );
+
+    this._state = ResourceLoaderState.READY;
     return this;
   } catch (error) {
     handleError(this, error);
@@ -184,10 +210,7 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
   const gltf = this._gltf;
   const gltfResource = this._gltfResource;
   const baseResource = this._baseResource;
-  const frameState = this._frameState;
-  const asynchronous = this._asynchronous;
 
-  // Load the textures
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
       const textureInfo = textureIds[textureId];
@@ -201,22 +224,14 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
         gltfResource: gltfResource,
         baseResource: baseResource,
       });
+      this._imageLoaders.push(imageLoader);
+
       const textureReader = GltfLoaderUtil.createModelTextureReader({
         gltf: gltf,
         textureInfo: textureInfo,
       });
-      const textureLoader = ResourceCache.getTextureLoader({
-        imageLoader: imageLoader,
-        textureReader: textureReader,
-        frameState: frameState,
-        asynchronous: asynchronous,
-      });
-
-      // The texture loader holds its own reference to the image loader
-      ResourceCache.unload(imageLoader);
-
-      this._textureLoaders.push(textureLoader);
-      this._textureIds.push(textureId);
+      textureReader.imageLoader = imageLoader;
+      this._textureReaders[textureId] = textureReader;
     }
   }
 };
@@ -389,12 +404,12 @@ GltfMeshPrimitiveGpmLoader._collectPpeTexturePropertyIdentifiers = function (
  * of the PPE textures.
  *
  * @param {MeshPrimitiveGpmLocal} meshPrimitiveGpmLocal The extension object
- * @param {object} textures The mapping from texture ID to texture objects
+ * @param {Object<string, ModelComponents.TextureReader>} textureReaders The mapping from glTF texture ID to the texture readers of those textures
  * @returns The `StructuralMetadata` object
  */
 GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata = function (
   meshPrimitiveGpmLocal,
-  textures,
+  textureReaders,
 ) {
   const propertyTextures = [];
   const ppeTexturesMetadataSchema =
@@ -424,7 +439,7 @@ GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata = function (
         name: ppeTexture.name,
         propertyTexture: ppeTextureAsPropertyTexture,
         class: metadataClass,
-        textures: textures,
+        textureReaders: textureReaders,
       }),
     );
   }
@@ -437,102 +452,13 @@ GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata = function (
   return structuralMetadata;
 };
 
-/**
- * Processes the resource until it becomes ready.
- *
- * @param {FrameState} frameState The frame state.
- * @private
- */
-GltfMeshPrimitiveGpmLoader.prototype.process = function (frameState) {
-  //>>includeStart('debug', pragmas.debug);
-  Check.typeOf.object("frameState", frameState);
-  //>>includeEnd('debug');
-
-  if (this._state === ResourceLoaderState.READY) {
-    return true;
-  }
-
-  if (this._state !== ResourceLoaderState.LOADED) {
-    return false;
-  }
-
-  // The standard process of loading textures
-  // (from GltfStructuralMetadataLoader)
-  const textureLoaders = this._textureLoaders;
-  const textureLoadersLength = textureLoaders.length;
-  let ready = true;
-  for (let i = 0; i < textureLoadersLength; ++i) {
-    const textureLoader = textureLoaders[i];
-    let textureReady;
-    try {
-      textureReady = textureLoader.process(frameState);
-    } catch (error) {
-      handleError(this, error);
-    }
-    ready = ready && textureReady;
-  }
-
-  if (!ready) {
-    return false;
-  }
-
-  // More of the standard process of loading textures
-  // (from GltfStructuralMetadataLoader)
-  const textures = {};
-  for (let i = 0; i < this._textureIds.length; ++i) {
-    const textureId = this._textureIds[i];
-    const textureLoader = textureLoaders[i];
-    if (!textureLoader.isDestroyed()) {
-      textures[textureId] = textureLoader.texture;
-    }
-  }
-
-  // Convert the JSON representation of the `ppeTextures` that
-  // are found in the extensjon JSON into `PpeTexture` objects
-  const ppeTextures = [];
-  const extension = this._extension;
-  if (defined(extension.ppeTextures)) {
-    const ppeTexturesJson = extension.ppeTextures;
-    for (const ppeTextureJson of ppeTexturesJson) {
-      const traitsJson = ppeTextureJson.traits;
-      const traits = new PpeMetadata({
-        min: traitsJson.min,
-        max: traitsJson.max,
-        source: traitsJson.source,
-      });
-      const ppeTexture = new PpeTexture({
-        traits: traits,
-        noData: ppeTextureJson.noData,
-        offset: ppeTextureJson.offset,
-        scale: ppeTextureJson.scale,
-        index: ppeTextureJson.index,
-        texCoord: ppeTextureJson.texCoord,
-      });
-      ppeTextures.push(ppeTexture);
-    }
-  }
-  const meshPrimitiveGpmLocal = new MeshPrimitiveGpmLocal(ppeTextures);
-  this._meshPrimitiveGpmLocal = meshPrimitiveGpmLocal;
-
-  const structuralMetadata =
-    GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata(
-      meshPrimitiveGpmLocal,
-      textures,
-    );
-  this._structuralMetadata = structuralMetadata;
-
-  this._state = ResourceLoaderState.READY;
-  return true;
-};
-
 GltfMeshPrimitiveGpmLoader.prototype._unloadTextures = function () {
-  const textureLoaders = this._textureLoaders;
-  const textureLoadersLength = textureLoaders.length;
-  for (let i = 0; i < textureLoadersLength; ++i) {
-    ResourceCache.unload(textureLoaders[i]);
+  const imageLoaders = this._imageLoaders;
+  for (let i = 0; i < imageLoaders.length; ++i) {
+    ResourceCache.unload(imageLoaders[i]);
   }
-  this._textureLoaders.length = 0;
-  this._textureIds.length = 0;
+  this._imageLoaders.length = 0;
+  this._textureReaders = {};
 };
 
 /**

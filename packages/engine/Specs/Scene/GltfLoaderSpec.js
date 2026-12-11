@@ -1415,6 +1415,9 @@ describe(
         expect(propertyTable.getProperty(255, "color")).toEqual(
           new Cartesian3(194, 194, 194),
         );
+        // One row of texels for the GPU-compatible color property
+        expect(propertyTable.texture.width).toBe(256);
+        expect(propertyTable.texture.height).toBe(1);
 
         const propertyTexture = structuralMetadata.getPropertyTexture(0);
         expect(propertyTexture.id).toEqual(0);

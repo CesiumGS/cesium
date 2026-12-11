@@ -13,7 +13,7 @@ import PropertyTextureProperty from "./PropertyTextureProperty.js";
  * @param {string|number} [options.id] A unique id to identify the property texture, useful for debugging. For <code>EXT_structural_metadata</code>, this is the array index in the property textures array, for <code>EXT_feature_metadata</code> this is the dictionary key in the property textures dictionary.
  * @param {object} options.propertyTexture The property texture JSON, following the EXT_structural_metadata schema.
  * @param {MetadataClass} options.class The class that properties conform to.
- * @param {Object<string, Texture>} options.textures An object mapping texture IDs to {@link Texture} objects.
+ * @param {Object<string, ModelComponents.TextureReader>} options.textureReaders An object mapping glTF texture IDs to the texture readers of those textures.
  *
  * @alias PropertyTexture
  * @constructor
@@ -25,12 +25,12 @@ function PropertyTexture(options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const propertyTexture = options.propertyTexture;
   const classDefinition = options.class;
-  const textures = options.textures;
+  const textureReaders = options.textureReaders;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.propertyTexture", propertyTexture);
   Check.typeOf.object("options.class", classDefinition);
-  Check.typeOf.object("options.textures", textures);
+  Check.typeOf.object("options.textureReaders", textureReaders);
   //>>includeEnd('debug');
 
   const extensions = propertyTexture.extensions;
@@ -43,7 +43,7 @@ function PropertyTexture(options) {
         properties[propertyId] = new PropertyTextureProperty({
           property: propertyTexture.properties[propertyId],
           classProperty: classDefinition.properties[propertyId],
-          textures: textures,
+          textureReaders: textureReaders,
         });
       }
     }

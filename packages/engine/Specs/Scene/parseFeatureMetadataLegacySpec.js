@@ -1,10 +1,8 @@
-import { PixelDatatype, PixelFormat } from "@cesium/core";
 import {
   MetadataSchema,
+  ModelComponents,
   parseFeatureMetadataLegacy,
-  Texture,
 } from "../../index.js";
-import createContext from "../../../../Specs/createContext.js";
 import MetadataTester from "../../../../Specs/MetadataTester.js";
 
 describe(
@@ -153,31 +151,14 @@ describe(
     });
 
     it("parses extension with feature textures", function () {
-      const context = createContext();
-      const texture0 = new Texture({
-        context: context,
-        pixelFormat: PixelFormat.RGBA,
-        pixelDatatype: PixelDatatype.UNSIGNED_BYTE,
-        source: {
-          arrayBufferView: new Uint8Array([1, 2, 3, 4]),
-          width: 1,
-          height: 1,
-        },
-      });
-      const texture1 = new Texture({
-        context: context,
-        pixelFormat: PixelFormat.LUMINANCE,
-        pixelDatatype: PixelDatatype.UNSIGNED_BYTE,
-        source: {
-          arrayBufferView: new Uint8Array([5]),
-          width: 1,
-          height: 1,
-        },
-      });
+      const textureReader0 = new ModelComponents.TextureReader();
+      textureReader0.imageLoader = {};
+      const textureReader1 = new ModelComponents.TextureReader();
+      textureReader1.imageLoader = {};
 
-      const textures = {
-        0: texture0,
-        1: texture1,
+      const textureReaders = {
+        0: textureReader0,
+        1: textureReader1,
       };
 
       const extension = {
@@ -220,7 +201,7 @@ describe(
       const metadata = parseFeatureMetadataLegacy({
         extension: extension,
         schema: MetadataSchema.fromJson(featureTexturesSchema),
-        textures: textures,
+        textureReaders: textureReaders,
       });
 
       const mapClass = metadata.schema.classes.map;
@@ -238,10 +219,9 @@ describe(
       expect(orthoTexture.class).toBe(orthoClass);
       expect(orthoTexture.id).toBe("orthoTexture");
       expect(orthoTexture.name).not.toBeDefined();
-
-      texture0.destroy();
-      texture1.destroy();
-      context.destroyForSpecs();
+      expect(
+        orthoTexture.getProperty("vegetation").textureReader.imageLoader,
+      ).toBe(textureReader1.imageLoader);
     });
 
     it("parses extension with statistics", function () {

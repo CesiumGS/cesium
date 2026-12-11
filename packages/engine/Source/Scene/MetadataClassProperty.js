@@ -1198,7 +1198,7 @@ MetadataClassProperty.valueTransformInPlace = function (
  *
  * @returns {number} The byte size of a single property element.
  *
- * @private
+ * @ignore
  */
 MetadataClassProperty.prototype.cpuBytesPerElement = function () {
   return bytesPerElement(this, this.valueType);

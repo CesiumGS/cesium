@@ -24,6 +24,7 @@ import Credit from "../Core/Credit.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import GltfStructuralMetadataLoader from "./GltfStructuralMetadataLoader.js";
+import createPropertyTableTexture from "./createPropertyTableTexture.js";
 import { isSpzSemantic } from "./GltfSpzLoader.js";
 import Axis from "./Axis.js";
 import GltfLoaderUtil from "./GltfLoaderUtil.js";
@@ -275,6 +276,9 @@ class GltfLoader extends ResourceLoader {
     this._geometryCallbacks = [];
     this._structuralMetadataLoader = undefined;
     this._meshPrimitiveGpmLoader = undefined;
+    // The structural metadata whose property table textures and property
+    // texture loaders were created
+    this._metadataWithGpuResources = [];
     this._loadResourcesPromise = undefined;
     this._resourcesLoaded = false;
     this._texturesLoaded = false;
@@ -641,38 +645,93 @@ function processLoaders(loader, frameState) {
     ready = ready && geometryReady;
   }
 
+  // Metadata textures are needed for the model to be ready, even when
+  // textures are loaded incrementally
+  const metadataLoaders = [
+    loader._structuralMetadataLoader,
+    loader._meshPrimitiveGpmLoader,
+  ];
+  for (const metadataLoader of metadataLoaders) {
+    if (!defined(metadataLoader)) {
+      continue;
+    }
+
+    const structuralMetadata = metadataLoader.structuralMetadata;
+    if (!defined(structuralMetadata)) {
+      // The metadata is still loading
+      ready = false;
+      continue;
+    }
+
+    if (!loader._metadataWithGpuResources.includes(structuralMetadata)) {
+      createMetadataGpuResources(loader, structuralMetadata, frameState);
+      loader._metadataWithGpuResources.push(structuralMetadata);
+      // The metadata's texture loaders are processed from the next frame
+      ready = false;
+    }
+  }
+
+  if (ready) {
+    setStructuralMetadata(loader);
+
+    // Geometry requires further processing
+    loader._state = GltfLoaderState.POST_PROCESSING;
+  }
+}
+
+function createMetadataGpuResources(loader, structuralMetadata, frameState) {
+  const propertyTables = structuralMetadata.propertyTables;
+  for (let i = 0; i < propertyTables.length; i++) {
+    const propertyTable = propertyTables[i];
+    propertyTable.texture = createPropertyTableTexture(
+      propertyTable,
+      frameState.context,
+    );
+  }
+
+  const propertyTextures = structuralMetadata.propertyTextures;
+  for (let i = 0; i < propertyTextures.length; i++) {
+    const properties = propertyTextures[i].properties;
+    for (const propertyId in properties) {
+      if (properties.hasOwnProperty(propertyId)) {
+        const textureReader = properties[propertyId].textureReader;
+        const textureLoader = ResourceCache.getTextureLoader({
+          imageLoader: textureReader.imageLoader,
+          textureReader: textureReader,
+          frameState: frameState,
+          asynchronous: loader._asynchronous,
+        });
+
+        const index = loader._geometryLoaders.length;
+        loader._geometryLoaders.push(textureLoader);
+        loader._geometryCallbacks[index] = () => {
+          textureReader.texture = textureLoader.texture;
+        };
+      }
+    }
+  }
+}
+
+function setStructuralMetadata(loader) {
   const structuralMetadataLoader = loader._structuralMetadataLoader;
   if (defined(structuralMetadataLoader)) {
-    const metadataReady = structuralMetadataLoader.process(frameState);
-    if (metadataReady) {
-      loader._components.structuralMetadata =
-        structuralMetadataLoader.structuralMetadata;
-    }
-    ready = ready && metadataReady;
+    loader._components.structuralMetadata =
+      structuralMetadataLoader.structuralMetadata;
   }
 
   const meshPrimitiveGpmLoader = loader._meshPrimitiveGpmLoader;
   if (defined(meshPrimitiveGpmLoader)) {
-    const metadataReady = meshPrimitiveGpmLoader.process(frameState);
-    if (metadataReady) {
-      if (defined(loader._components.structuralMetadata)) {
-        oneTimeWarning(
-          "structural-metadata-gpm",
-          "The model defines both the 'EXT_structural_metadata' extension and the " +
-            "'NGA_gpm_local' extension. The data from the 'EXT_structural_metadata' " +
-            "extension will be replaced with the data from the 'NGA_gpm_local' extension, " +
-            "and will no longer be available for styling and picking.",
-        );
-      }
-      loader._components.structuralMetadata =
-        meshPrimitiveGpmLoader.structuralMetadata;
+    if (defined(loader._components.structuralMetadata)) {
+      oneTimeWarning(
+        "structural-metadata-gpm",
+        "The model defines both the 'EXT_structural_metadata' extension and the " +
+          "'NGA_gpm_local' extension. The data from the 'EXT_structural_metadata' " +
+          "extension will be replaced with the data from the 'NGA_gpm_local' extension, " +
+          "and will no longer be available for styling and picking.",
+      );
     }
-    ready = ready && metadataReady;
-  }
-
-  if (ready) {
-    // Geometry requires further processing
-    loader._state = GltfLoaderState.POST_PROCESSING;
+    loader._components.structuralMetadata =
+      meshPrimitiveGpmLoader.structuralMetadata;
   }
 }
 
@@ -2984,33 +3043,24 @@ function loadSkins(loader, nodes) {
   return loadedSkins;
 }
 
-async function loadStructuralMetadata(
-  loader,
-  extension,
-  extensionLegacy,
-  frameState,
-) {
+async function loadStructuralMetadata(loader, extension, extensionLegacy) {
   const structuralMetadataLoader = new GltfStructuralMetadataLoader({
     gltf: loader.gltfJson,
     extension: extension,
     extensionLegacy: extensionLegacy,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
   });
   loader._structuralMetadataLoader = structuralMetadataLoader;
   return structuralMetadataLoader.load();
 }
 
-async function loadMeshPrimitiveGpm(loader, gltf, extension, frameState) {
+async function loadMeshPrimitiveGpm(loader, gltf, extension) {
   const meshPrimitiveGpmLoader = new GltfMeshPrimitiveGpmLoader({
     gltf: gltf,
     extension: extension,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
   });
   loader._meshPrimitiveGpmLoader = meshPrimitiveGpmLoader;
   return meshPrimitiveGpmLoader.load();
@@ -3237,7 +3287,6 @@ function parse(loader, frameState) {
       loader,
       structuralMetadataExtension,
       featureMetadataExtensionLegacy,
-      frameState,
     );
     loader._loaderPromises.push(promise);
   }
@@ -3264,7 +3313,6 @@ function parse(loader, frameState) {
                 loader,
                 gltf,
                 meshPrimitiveGpmExtension,
-                frameState,
               );
               loader._loaderPromises.push(promise);
             }
