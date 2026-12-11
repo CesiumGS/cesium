@@ -1,6 +1,7 @@
 import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
 import parseStructuralMetadata from "./parseStructuralMetadata.js";
 import parseFeatureMetadataLegacy from "./parseFeatureMetadataLegacy.js";
+import GltfLoaderUtil from "./GltfLoaderUtil.js";
 import ResourceCache from "./ResourceCache.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
@@ -22,7 +23,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
    * @param {string} [options.extensionLegacy] The legacy <code>EXT_feature_metadata</code> extension for backwards compatibility.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
-   * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
    * @param {FrameState} options.frameState The frame state.
    * @param {string} [options.cacheKey] The cache key of the resource.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
@@ -37,7 +37,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
       extensionLegacy,
       gltfResource,
       baseResource,
-      supportedImageFormats,
       frameState,
       cacheKey,
       asynchronous = true,
@@ -47,7 +46,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     Check.typeOf.object("options.gltf", gltf);
     Check.typeOf.object("options.gltfResource", gltfResource);
     Check.typeOf.object("options.baseResource", baseResource);
-    Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
     Check.typeOf.object("options.frameState", frameState);
 
     if (!defined(options.extension) && !defined(options.extensionLegacy)) {
@@ -62,7 +60,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     this._gltf = gltf;
     this._extension = extension;
     this._extensionLegacy = extensionLegacy;
-    this._supportedImageFormats = supportedImageFormats;
     this._frameState = frameState;
     this._cacheKey = cacheKey;
     this._asynchronous = asynchronous;
@@ -139,7 +136,12 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     let ready = true;
     for (let i = 0; i < textureLoadersLength; ++i) {
       const textureLoader = textureLoaders[i];
-      const textureReady = textureLoader.process(frameState);
+      let textureReady;
+      try {
+        textureReady = textureLoader.process(frameState);
+      } catch (error) {
+        handleError(this, error);
+      }
       ready = ready && textureReady;
     }
 
@@ -216,11 +218,11 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
 
 async function loadResources(loader) {
   try {
+    loadTextures(loader);
     const bufferViewsPromise = loadBufferViews(loader);
-    const texturesPromise = loadTextures(loader);
     const schemaPromise = loadSchema(loader);
 
-    await Promise.all([bufferViewsPromise, texturesPromise, schemaPromise]);
+    await Promise.all([bufferViewsPromise, schemaPromise]);
 
     if (loader.isDestroyed()) {
       return;
@@ -235,11 +237,15 @@ async function loadResources(loader) {
       return;
     }
 
-    loader.unload();
-    loader._state = ResourceLoaderState.FAILED;
-    const errorMessage = "Failed to load structural metadata";
-    throw loader.getError(errorMessage, error);
+    handleError(loader, error);
   }
+}
+
+function handleError(structuralMetadataLoader, error) {
+  structuralMetadataLoader.unload();
+  structuralMetadataLoader._state = ResourceLoaderState.FAILED;
+  const errorMessage = "Failed to load structural metadata";
+  throw structuralMetadataLoader.getError(errorMessage, error);
 }
 
 function gatherBufferViewIdsFromProperties(properties, bufferViewIdSet) {
@@ -420,30 +426,41 @@ function loadTextures(structuralMetadataLoader) {
   const gltf = structuralMetadataLoader._gltf;
   const gltfResource = structuralMetadataLoader._gltfResource;
   const baseResource = structuralMetadataLoader._baseResource;
-  const supportedImageFormats = structuralMetadataLoader._supportedImageFormats;
   const frameState = structuralMetadataLoader._frameState;
   const asynchronous = structuralMetadataLoader._asynchronous;
 
   // Load the textures
-  const texturePromises = [];
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
-      const textureLoader = ResourceCache.getTextureLoader({
+      const textureInfo = textureIds[textureId];
+      const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltf,
-        textureInfo: textureIds[textureId],
+        textureId: textureInfo.index,
+      });
+      const imageLoader = ResourceCache.getImageLoader({
+        gltf: gltf,
+        imageId: imageId,
         gltfResource: gltfResource,
         baseResource: baseResource,
-        supportedImageFormats: supportedImageFormats,
+      });
+      const textureReader = GltfLoaderUtil.createModelTextureReader({
+        gltf: gltf,
+        textureInfo: textureInfo,
+      });
+      const textureLoader = ResourceCache.getTextureLoader({
+        imageLoader: imageLoader,
+        textureReader: textureReader,
         frameState: frameState,
         asynchronous: asynchronous,
       });
+
+      // The texture loader holds its own reference to the image loader
+      ResourceCache.unload(imageLoader);
+
       structuralMetadataLoader._textureLoaders.push(textureLoader);
       structuralMetadataLoader._textureIds.push(textureId);
-      texturePromises.push(textureLoader.load());
     }
   }
-
-  return Promise.all(texturePromises);
 }
 
 async function loadSchema(structuralMetadataLoader) {

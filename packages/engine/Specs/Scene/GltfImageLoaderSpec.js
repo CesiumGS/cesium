@@ -1,14 +1,11 @@
 import { RuntimeError, clone } from "@cesium/core";
 import {
   BufferLoader,
-  CompressedTextureBuffer,
   GltfBufferViewLoader,
   GltfImageLoader,
-  FeatureDetection,
   Resource,
   ResourceCache,
 } from "../../index.js";
-import createContext from "../../../../Specs/createContext.js";
 import dataUriToBuffer from "../../../../Specs/dataUriToBuffer.js";
 
 describe(
@@ -34,7 +31,6 @@ describe(
     );
 
     let ktx2BasisBuffer;
-    let ktx2BasisMipmapBuffer;
 
     const gltfUri = "https://example.com/model.glb";
     const gltfResource = new Resource({
@@ -73,8 +69,6 @@ describe(
       ],
     };
 
-    let context;
-
     function getGltf(imageBuffer) {
       const clonedGltf = clone(gltf, true);
       clonedGltf.buffers[0].byteLength = imageBuffer.byteLength;
@@ -82,27 +76,11 @@ describe(
       return clonedGltf;
     }
 
-    beforeAll(function () {
-      context = createContext();
-      const ktx2BasisBufferPromise = Resource.fetchArrayBuffer({
+    beforeAll(async function () {
+      const arrayBuffer = await Resource.fetchArrayBuffer({
         url: "./Data/Images/Green4x4_ETC1S.ktx2",
-      }).then(function (arrayBuffer) {
-        ktx2BasisBuffer = new Uint8Array(arrayBuffer);
       });
-      const ktx2BasisMipmapBufferPromise = Resource.fetchArrayBuffer({
-        url: "./Data/Images/Green4x4Mipmap_ETC1S.ktx2",
-      }).then(function (arrayBuffer) {
-        ktx2BasisMipmapBuffer = new Uint8Array(arrayBuffer);
-      });
-
-      return Promise.all([
-        ktx2BasisBufferPromise,
-        ktx2BasisMipmapBufferPromise,
-      ]);
-    });
-
-    afterAll(function () {
-      context.destroyForSpecs();
+      ktx2BasisBuffer = new Uint8Array(arrayBuffer);
     });
 
     afterEach(function () {
@@ -255,21 +233,11 @@ describe(
       return loadsFromBufferView(jpgBuffer);
     });
 
-    it("loads WebP from buffer view", async function () {
-      await FeatureDetection.supportsWebP.initialize();
-
-      if (!FeatureDetection.supportsWebP()) {
-        return;
-      }
-
+    it("loads WebP from buffer view", function () {
       return loadsFromBufferView(webpBuffer);
     });
 
-    it("loads KTX2/Basis from buffer view", async function () {
-      if (!context.supportsBasis) {
-        return;
-      }
-
+    it("loads KTX2 bytes from buffer view", async function () {
       spyOn(BufferLoader, "_fetchArrayBuffer").and.returnValue(
         Promise.resolve(ktx2BasisBuffer),
       );
@@ -284,35 +252,8 @@ describe(
 
       await imageLoader.load();
 
-      expect(imageLoader.image instanceof CompressedTextureBuffer).toBe(true);
-      expect(imageLoader.image.width).toBe(4);
-      expect(imageLoader.image.height).toBe(4);
-      expect(imageLoader.mipLevels).toBeUndefined();
-    });
-
-    it("loads KTX2/Basis with mipmap from buffer view", async function () {
-      if (!context.supportsBasis) {
-        return;
-      }
-
-      spyOn(BufferLoader, "_fetchArrayBuffer").and.returnValue(
-        Promise.resolve(ktx2BasisMipmapBuffer),
-      );
-
-      const imageLoader = new GltfImageLoader({
-        resourceCache: ResourceCache,
-        gltf: getGltf(ktx2BasisMipmapBuffer),
-        imageId: 2,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-      });
-
-      await imageLoader.load();
-
-      expect(imageLoader.image).toBeInstanceOf(CompressedTextureBuffer);
-      expect(imageLoader.image.width).toBe(4);
-      expect(imageLoader.image.height).toBe(4);
-      expect(imageLoader.mipLevels.length).toBe(2);
+      expect(imageLoader.image).toBeUndefined();
+      expect(imageLoader.ktx2Buffer).toEqual(ktx2BasisBuffer);
     });
 
     it("loads from uri", async function () {
@@ -334,11 +275,7 @@ describe(
       expect(imageLoader.image.height).toBe(1);
     });
 
-    it("loads KTX2/Basis from uri ", async function () {
-      if (!context.supportsBasis) {
-        return;
-      }
-
+    it("loads KTX2 bytes from uri", async function () {
       const baseResource = new Resource({
         url: "./Data/Images/",
       });
@@ -356,10 +293,8 @@ describe(
 
       await imageLoader.load();
 
-      expect(imageLoader.image).toBeInstanceOf(CompressedTextureBuffer);
-      expect(imageLoader.image.width).toBe(4);
-      expect(imageLoader.image.height).toBe(4);
-      expect(imageLoader.mipLevels).toBeUndefined();
+      expect(imageLoader.image).toBeUndefined();
+      expect(imageLoader.ktx2Buffer).toEqual(ktx2BasisBuffer);
     });
 
     it("match the ktx2 url with the ktx2Regex", function () {

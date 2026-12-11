@@ -11,7 +11,6 @@ import {
   PrimitiveType,
   Quaternion,
   RuntimeError,
-  addAllToArray,
   defined,
   oneTimeWarning,
 } from "@cesium/core";
@@ -22,8 +21,6 @@ import {
 } from "@cesium/gltf";
 import ArticulationStageType from "../Core/ArticulationStageType.js";
 import Credit from "../Core/Credit.js";
-import FeatureDetection from "../Core/FeatureDetection.js";
-import Sampler from "../Renderer/Sampler.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import GltfStructuralMetadataLoader from "./GltfStructuralMetadataLoader.js";
@@ -36,7 +33,6 @@ import ModelComponents from "./ModelComponents.js";
 import PrimitiveLoadPlan from "./PrimitiveLoadPlan.js";
 import ResourceCache from "./ResourceCache.js";
 import ResourceLoader from "./ResourceLoader.js";
-import SupportedImageFormats from "./SupportedImageFormats.js";
 import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
 import GltfGpmLoader from "./Model/Extensions/Gpm/GltfGpmLoader.js";
 import GltfMeshPrimitiveGpmLoader from "./Model/Extensions/Gpm/GltfMeshPrimitiveGpmLoader.js";
@@ -271,8 +267,8 @@ class GltfLoader extends ResourceLoader {
     // Loaders that need to be processed before the glTF becomes ready
     this._loaderPromises = [];
     this._textureLoaders = [];
-    this._texturesPromises = [];
     this._textureCallbacks = [];
+    this._failedTextureLoaders = new Set();
     this._bufferViewLoaders = [];
     this._dataLoaders = [];
     this._geometryLoaders = [];
@@ -282,8 +278,6 @@ class GltfLoader extends ResourceLoader {
     this._loadResourcesPromise = undefined;
     this._resourcesLoaded = false;
     this._texturesLoaded = false;
-
-    this._supportedImageFormats = undefined;
 
     // In some cases where geometry post-processing is needed (like generating
     // outlines) new attributes are added that may have GPU resources attached.
@@ -423,8 +417,28 @@ class GltfLoader extends ResourceLoader {
 
     let ready = true;
     const textureLoaders = this._textureLoaders;
+    const failedTextureLoaders = this._failedTextureLoaders;
     for (let i = 0; i < textureLoaders.length; ++i) {
-      const textureReady = textureLoaders[i].process(frameState);
+      const textureLoader = textureLoaders[i];
+      if (failedTextureLoaders.has(textureLoader)) {
+        continue;
+      }
+
+      let textureReady;
+      try {
+        textureReady = textureLoader.process(frameState);
+      } catch (error) {
+        if (!this._incrementallyLoadTextures) {
+          throw error;
+        }
+
+        // Save the error so it can be thrown on the next process call, which
+        // continues loading the rest of the model
+        failedTextureLoaders.add(textureLoader);
+        this._textureErrors.push(error);
+        continue;
+      }
+
       if (textureReady && defined(this._textureCallbacks[i])) {
         this._textureCallbacks[i]();
         this._textureCallbacks[i] = undefined;
@@ -434,6 +448,11 @@ class GltfLoader extends ResourceLoader {
     }
 
     if (!ready) {
+      return false;
+    }
+
+    if (failedTextureLoaders.size > 0) {
+      this._textureState = GltfLoaderState.FAILED;
       return false;
     }
 
@@ -583,15 +602,6 @@ async function loadGltfJson(loader) {
 }
 
 async function loadResources(loader, frameState) {
-  if (!FeatureDetection.supportsWebP.initialized) {
-    await FeatureDetection.supportsWebP.initialize();
-  }
-
-  loader._supportedImageFormats = new SupportedImageFormats({
-    webp: FeatureDetection.supportsWebP(),
-    basis: frameState.context.supportsBasis,
-  });
-
   // Loaders that create GPU resources need to be processed every frame until they become
   // ready since the JobScheduler is not able to execute all jobs in a single
   // frame. Any promise failures are collected, and will be handled synchronously in process().
@@ -1578,34 +1588,6 @@ function loadIndices(
   return indicesPlan;
 }
 
-/**
- * Returns a copy of <code>sampler</code> with its minification and magnification
- * filters replaced. Undefined filters keep the value already on the sampler, and
- * every other property, in particular the wrap modes declared by the glTF, is
- * carried over unchanged.
- *
- * @param {Sampler} sampler The sampler created from the glTF.
- * @param {TextureMinificationFilter} [minificationFilter] The minification filter to apply instead of the one on <code>sampler</code>.
- * @param {TextureMagnificationFilter} [magnificationFilter] The magnification filter to apply instead of the one on <code>sampler</code>.
- * @returns {Sampler} A sampler using the given filters and the original wrap modes.
- *
- * @private
- */
-function overrideSamplerFilters(
-  sampler,
-  minificationFilter,
-  magnificationFilter,
-) {
-  return new Sampler({
-    wrapR: sampler.wrapR,
-    wrapS: sampler.wrapS,
-    wrapT: sampler.wrapT,
-    minificationFilter: minificationFilter ?? sampler.minificationFilter,
-    magnificationFilter: magnificationFilter ?? sampler.magnificationFilter,
-    maximumAnisotropy: sampler.maximumAnisotropy,
-  });
-}
-
 function loadTexture(
   loader,
   textureInfo,
@@ -1617,61 +1599,45 @@ function loadTexture(
   const imageId = GltfLoaderUtil.getImageIdFromTexture({
     gltf: gltf,
     textureId: textureInfo.index,
-    supportedImageFormats: loader._supportedImageFormats,
   });
 
   if (!defined(imageId)) {
     return undefined;
   }
 
-  const textureLoader = ResourceCache.getTextureLoader({
+  const textureReader = GltfLoaderUtil.createModelTextureReader({
     gltf: gltf,
     textureInfo: textureInfo,
+  });
+  textureReader.minFilter =
+    minificationFilterOverride ?? textureReader.minFilter;
+  textureReader.magFilter =
+    magnificationFilterOverride ?? textureReader.magFilter;
+
+  const imageLoader = ResourceCache.getImageLoader({
+    gltf: gltf,
+    imageId: imageId,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    supportedImageFormats: loader._supportedImageFormats,
+  });
+
+  const textureLoader = ResourceCache.getTextureLoader({
+    imageLoader: imageLoader,
+    textureReader: textureReader,
     frameState: frameState,
     asynchronous: loader._asynchronous,
   });
 
-  const textureReader = GltfLoaderUtil.createModelTextureReader({
-    textureInfo: textureInfo,
-  });
+  // The texture loader holds its own reference to the image loader
+  ResourceCache.unload(imageLoader);
 
   const index = loader._textureLoaders.length;
   loader._textureLoaders.push(textureLoader);
-  const promise = textureLoader.load().catch((error) => {
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    if (!loader._incrementallyLoadTextures) {
-      // If incrementallyLoadTextures is false, throw the error to ensure the loader state
-      // immediately is set to have failed
-      throw error;
-    }
-
-    // Otherwise, save the error so it can be thrown next
-    loader._textureState = GltfLoaderState.FAILED;
-    loader._textureErrors.push(error);
-  });
-  loader._texturesPromises.push(promise);
   // This can only execute once textureLoader.process() has run and returns true
   // Save this finish callback by the loader index so it can be called
   // in process().
   loader._textureCallbacks[index] = () => {
-    const texture = textureLoader.texture;
-    textureReader.texture = texture;
-    if (
-      defined(minificationFilterOverride) ||
-      defined(magnificationFilterOverride)
-    ) {
-      texture.sampler = overrideSamplerFilters(
-        texture.sampler,
-        minificationFilterOverride,
-        magnificationFilterOverride,
-      );
-    }
+    textureReader.texture = textureLoader.texture;
   };
 
   return textureReader;
@@ -3030,7 +2996,6 @@ async function loadStructuralMetadata(
     extensionLegacy: extensionLegacy,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    supportedImageFormats: loader._supportedImageFormats,
     frameState: frameState,
     asynchronous: loader._asynchronous,
   });
@@ -3044,7 +3009,6 @@ async function loadMeshPrimitiveGpm(loader, gltf, extension, frameState) {
     extension: extension,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    supportedImageFormats: loader._supportedImageFormats,
     frameState: frameState,
     asynchronous: loader._asynchronous,
   });
@@ -3310,17 +3274,7 @@ function parse(loader, frameState) {
     }
   }
 
-  // Gather promises and handle any errors
-  const readyPromises = [];
-  addAllToArray(readyPromises, loader._loaderPromises);
-
-  // When incrementallyLoadTextures is true, the errors are caught and thrown individually
-  // since it doesn't affect the overall loader state
-  if (!loader._incrementallyLoadTextures) {
-    addAllToArray(readyPromises, loader._texturesPromises);
-  }
-
-  return Promise.all(readyPromises);
+  return Promise.all(loader._loaderPromises);
 }
 
 function unloadTextures(loader) {
@@ -3331,6 +3285,7 @@ function unloadTextures(loader) {
       ResourceCache.unload(textureLoaders[i]);
   }
   loader._textureLoaders.length = 0;
+  loader._failedTextureLoaders.clear();
 }
 
 function unloadBufferViewLoaders(loader) {

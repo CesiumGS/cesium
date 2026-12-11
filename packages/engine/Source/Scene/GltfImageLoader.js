@@ -1,6 +1,5 @@
 import { Check, Frozen, RuntimeError, defined } from "@cesium/core";
 import loadImageFromTypedArray from "../Core/loadImageFromTypedArray.js";
-import loadKTX2 from "../Core/loadKTX2.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 
@@ -54,7 +53,7 @@ class GltfImageLoader extends ResourceLoader {
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
     this._image = undefined;
-    this._mipLevels = undefined;
+    this._ktx2Buffer = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
   }
@@ -72,10 +71,10 @@ class GltfImageLoader extends ResourceLoader {
   }
 
   /**
-   * The image.
+   * The decoded image. Undefined for a KTX2 file, which is held in {@link GltfImageLoader#ktx2Buffer}.
    *
    *
-   * @type {Image|ImageBitmap|CompressedTextureBuffer}
+   * @type {Image|ImageBitmap}
    * @readonly
    * @private
    */
@@ -84,15 +83,14 @@ class GltfImageLoader extends ResourceLoader {
   }
 
   /**
-   * The mip levels. Only defined for KTX2 files containing mip levels.
+   * The bytes of a KTX2 file, which are transcoded when a texture is created from them.
    *
-   *
-   * @type {Uint8Array[]}
+   * @type {Uint8Array}
    * @readonly
    * @private
    */
-  get mipLevels() {
-    return this._mipLevels;
+  get ktx2Buffer() {
+    return this._ktx2Buffer;
   }
 
   /**
@@ -129,26 +127,9 @@ class GltfImageLoader extends ResourceLoader {
     this._bufferViewLoader = undefined;
     this._uri = undefined; // Free in case the uri is a data uri
     this._image = undefined;
-    this._mipLevels = undefined;
+    this._ktx2Buffer = undefined;
     this._gltf = undefined;
   }
-}
-
-function getImageAndMipLevels(image) {
-  // Images transcoded from KTX2 can contain multiple mip levels:
-  // https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_texture_basisu
-  let mipLevels;
-  if (Array.isArray(image)) {
-    // highest detail mip should be level 0
-    mipLevels = image.slice(1, image.length).map(function (mipLevel) {
-      return mipLevel.bufferView;
-    });
-    image = image[0];
-  }
-  return {
-    image: image,
-    mipLevels: mipLevels,
-  };
 }
 
 async function loadFromBufferView(imageLoader) {
@@ -174,13 +155,10 @@ async function loadFromBufferView(imageLoader) {
       return;
     }
 
-    const imageAndMipLevels = getImageAndMipLevels(image);
-
     // Unload everything except the image
     imageLoader.unload();
 
-    imageLoader._image = imageAndMipLevels.image;
-    imageLoader._mipLevels = imageAndMipLevels.mipLevels;
+    setImage(imageLoader, image);
     imageLoader._state = ResourceLoaderState.READY;
 
     return imageLoader;
@@ -207,13 +185,10 @@ async function loadFromUri(imageLoader) {
       return;
     }
 
-    const imageAndMipLevels = getImageAndMipLevels(image);
-
     // Unload everything except the image
     imageLoader.unload();
 
-    imageLoader._image = imageAndMipLevels.image;
-    imageLoader._mipLevels = imageAndMipLevels.mipLevels;
+    setImage(imageLoader, image);
     imageLoader._state = ResourceLoaderState.READY;
 
     return imageLoader;
@@ -222,6 +197,14 @@ async function loadFromUri(imageLoader) {
       return;
     }
     return handleError(imageLoader, error, `Failed to load image: ${uri}`);
+  }
+}
+
+function setImage(imageLoader, image) {
+  if (image instanceof Uint8Array) {
+    imageLoader._ktx2Buffer = image;
+  } else {
+    imageLoader._image = image;
   }
 }
 
@@ -265,14 +248,8 @@ function getMimeTypeFromTypedArray(typedArray) {
 async function loadImageFromBufferTypedArray(typedArray) {
   const mimeType = getMimeTypeFromTypedArray(typedArray);
   if (mimeType === "image/ktx2") {
-    // Need to make a copy of the embedded KTX2 buffer otherwise the underlying
-    // ArrayBuffer may be accessed on both the worker and the main thread and
-    // throw an error like "Cannot perform Construct on a detached ArrayBuffer".
-    // Look into SharedArrayBuffer at some point to get around this.
-    const ktxBuffer = new Uint8Array(typedArray);
-
-    // Resolves to a CompressedTextureBuffer
-    return loadKTX2(ktxBuffer);
+    // Copy the embedded KTX2 file so the buffer view's ArrayBuffer can be freed
+    return new Uint8Array(typedArray);
   }
   // Resolves to an Image or ImageBitmap
   return GltfImageLoader._loadImageFromTypedArray({
@@ -285,11 +262,11 @@ async function loadImageFromBufferTypedArray(typedArray) {
 
 const ktx2Regex = /(^data:image\/ktx2)|(\.ktx2$)/i;
 
-function loadImageFromUri(resource) {
+async function loadImageFromUri(resource) {
   const uri = resource.getUrlComponent(false, true);
   if (ktx2Regex.test(uri)) {
-    // Resolves to a CompressedTextureBuffer
-    return loadKTX2(resource);
+    const arrayBuffer = await resource.fetchArrayBuffer();
+    return new Uint8Array(arrayBuffer);
   }
   // Resolves to an ImageBitmap or Image
   return resource.fetchImage({
