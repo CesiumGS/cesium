@@ -1,13 +1,14 @@
 import ForEach from "./ForEach.js";
 
 /** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { Gltf08 } from "./Gltf08.js"; */
 
 /**
  * Adds extras._pipeline to each buffer in the glTF asset, to hold the buffer's data.
  * This stage runs before updateVersion and handles both glTF 1.0 and glTF 2.0 assets.
  *
- * @param {Gltf1 | Gltf2} gltf A javascript object containing a glTF asset.
- * @returns {Gltf1 | Gltf2} The glTF asset with the added pipeline extras.
+ * @param {Gltf08 | Gltf1 | Gltf2} gltf A javascript object containing a glTF asset.
+ * @returns {Gltf08 | Gltf1 | Gltf2} The glTF asset with the added pipeline extras.
  *
  * @internal
  */

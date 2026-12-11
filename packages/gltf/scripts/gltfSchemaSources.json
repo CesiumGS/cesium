@@ -34,6 +34,20 @@
         ]
       }
     },
+    "3DTILES_shape_ellipsoid_region": {
+      "repository": "CesiumGS/glTF",
+      "branch": "3d-tiles-2.0",
+      "commit": "e68efc9086f60743c331a2c757a1ffadcdb5d532",
+      "schemaDirectory": "extensions/2.1/Vendor/3DTILES_shape_ellipsoid_region/schema",
+      "core": [
+        "2.1"
+      ],
+      "extends": {
+        "shape.3DTILES_shape_ellipsoid_region.schema.json": [
+          "shape"
+        ]
+      }
+    },
     "3DTILES_subtree": {
       "repository": "CesiumGS/glTF",
       "branch": "3d-tiles-2.0",

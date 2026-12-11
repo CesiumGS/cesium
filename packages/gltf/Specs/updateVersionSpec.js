@@ -10,6 +10,7 @@ import {
   updateVersion,
 } from "../index.js";
 import ForEach from "../Source/ForEach.js";
+import readAccessorPacked from "../Source/readAccessorPacked.js";
 
 const gltf1Techniques = "./Data/Models/glTF-1.0/box/box.gltf";
 const gltf1TechniquesTextured =
@@ -77,17 +78,17 @@ async function loadGltf(url) {
 describe("updateVersion", function () {
   it("treats a glTF with no version as 1.0 and updates it to 2.0", function () {
     const gltf = {};
-    updateVersion(gltf);
-    expect(gltf.asset.version).toEqual("2.0");
+    const updatedGltf = updateVersion(gltf);
+    expect(updatedGltf.asset.version).toEqual("2.0");
   });
 
   it("updates empty glTF with version from 0.8 to 2.0", function () {
     const gltf = {
       version: "0.8",
     };
-    updateVersion(gltf);
-    expect(gltf.version).toBeUndefined();
-    expect(gltf.asset.version).toEqual("2.0");
+    const updatedGltf = updateVersion(gltf);
+    expect(updatedGltf.version).toBeUndefined();
+    expect(updatedGltf.asset.version).toEqual("2.0");
   });
 
   it("updates empty glTF with version 1.0 to 2.0", function () {
@@ -96,8 +97,8 @@ describe("updateVersion", function () {
         version: "1.0",
       },
     };
-    updateVersion(gltf);
-    expect(gltf.asset.version).toEqual("2.0");
+    const updatedGltf = updateVersion(gltf);
+    expect(updatedGltf.asset.version).toEqual("2.0");
   });
 
   it("updates a glTF with non-standard version to 2.0", function () {
@@ -106,8 +107,8 @@ describe("updateVersion", function () {
         version: "1.0.1",
       },
     };
-    updateVersion(gltf);
-    expect(gltf.asset.version).toEqual("2.0");
+    const updatedGltf = updateVersion(gltf);
+    expect(updatedGltf.asset.version).toEqual("2.0");
   });
 
   it("does not update a glTF with an unknown version", function () {
@@ -116,8 +117,8 @@ describe("updateVersion", function () {
         version: "3.0",
       },
     };
-    updateVersion(gltf);
-    expect(gltf.asset.version).toEqual("3.0");
+    const updatedGltf = updateVersion(gltf);
+    expect(updatedGltf.asset.version).toEqual("3.0");
   });
 
   it("updates glTF from 0.8 to 2.0", function () {
@@ -340,25 +341,25 @@ describe("updateVersion", function () {
       },
     };
 
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
     // Asset updates: version set to 2.0, profile removed
-    expect(gltf.asset.version).toEqual("2.0");
-    expect(gltf.asset.profile).toBeUndefined();
+    expect(updatedGltf.asset.version).toEqual("2.0");
+    expect(updatedGltf.asset.profile).toBeUndefined();
 
     // Top-level version removed
-    expect(gltf.version).toBeUndefined();
+    expect(updatedGltf.version).toBeUndefined();
 
     // allExtensions renamed to extensionsUsed
-    expect(gltf.extensionsUsed).toEqual(["extension"]);
-    expect(gltf.allExtensions).toBeUndefined();
+    expect(updatedGltf.extensionsUsed).toEqual(["extension"]);
+    expect(updatedGltf.allExtensions).toBeUndefined();
 
-    // gltf.lights removed
-    expect(gltf.lights).toBeUndefined();
-    expect(gltf.extensions).toBeUndefined();
+    // updatedGltf.lights removed
+    expect(updatedGltf.lights).toBeUndefined();
+    expect(updatedGltf.extensions).toBeUndefined();
 
     // material.instanceTechnique and technique pass converted to a PBR material
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.instanceTechnique).toBeUndefined();
     expect(material.technique).toBeUndefined();
     expect(material.values).toBeUndefined();
@@ -367,26 +368,28 @@ describe("updateVersion", function () {
     ]);
     expect(material.alphaMode).toBe("BLEND");
     expect(material.doubleSided).toBe(true);
-    expect(gltf.techniques).toBeUndefined();
+    expect(updatedGltf.techniques).toBeUndefined();
 
     // primitive.primitive renamed to primitive.mode
-    const primitive = gltf.meshes[0].primitives[0];
+    const primitive = updatedGltf.meshes[0].primitives[0];
     expect(primitive.primitive).toBeUndefined();
     expect(primitive.mode).toEqual(WebGLConstants.TRIANGLES);
 
     // node.instanceSkin is split into node.skin, node.mesh, and skin.skeleton
-    const node = getNodeByName(gltf, "node");
-    const skeleton = getNodeByName(gltf, "skeleton");
+    const node = getNodeByName(updatedGltf, "node");
+    const skeleton = getNodeByName(updatedGltf, "skeleton");
     expect(node.instanceSkin).toBeUndefined();
     expect(node.mesh).toBe(0);
     expect(node.skin).toBe(0);
-    expect(gltf.skins[0].skeleton).toBe(gltf.nodes.indexOf(skeleton));
+    expect(updatedGltf.skins[0].skeleton).toBe(
+      updatedGltf.nodes.indexOf(skeleton),
+    );
 
     // Node rotation converted from axis-angle to quaternion
     expect(node.rotation).toEqual([0.0, 0.0, 0.0, 1.0]);
 
     // Animation rotations converted from axis-angle to quaternion
-    const { source } = gltf.buffers[0].extras._pipeline;
+    const { source } = updatedGltf.buffers[0].extras._pipeline;
     expect(source).toEqual(expectedBuffer);
   });
 
@@ -715,23 +718,23 @@ describe("updateVersion", function () {
       glExtensionsUsed: ["OES_element_index_uint"],
     };
 
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
     // Asset updates: version set to 2.0, profile removed
-    expect(gltf.asset.version).toEqual("2.0");
-    expect(gltf.asset.profile).toBeUndefined();
+    expect(updatedGltf.asset.version).toEqual("2.0");
+    expect(updatedGltf.asset.profile).toBeUndefined();
 
     // Extensions used become extensions required
-    const extensionsUsed = gltf.extensionsUsed;
+    const extensionsUsed = updatedGltf.extensionsUsed;
     expect(extensionsUsed).toEqual([
       "WEB3D_quantized_attributes",
       "UNKOWN_EXTENSION",
     ]);
-    const extensionsRequired = gltf.extensionsRequired;
+    const extensionsRequired = updatedGltf.extensionsRequired;
     expect(extensionsRequired).toEqual(["WEB3D_quantized_attributes"]);
 
     // animation.parameters removed
-    const animation = gltf.animations[0];
+    const animation = updatedGltf.animations[0];
     const sampler = animation.samplers[0];
     expect(sampler.name).toBeUndefined();
     expect(sampler.input).toEqual(2);
@@ -739,18 +742,20 @@ describe("updateVersion", function () {
     expect(animation.parameters).toBeUndefined();
 
     // Empty arrays removed
-    expect(gltf.samplers).toBeUndefined();
-    expect(getNodeByName(gltf, "nodeWithoutChildren").children).toBeUndefined();
+    expect(updatedGltf.samplers).toBeUndefined();
+    expect(
+      getNodeByName(updatedGltf, "nodeWithoutChildren").children,
+    ).toBeUndefined();
 
     // Empty nodes removed
-    expect(getNodeByName(gltf, "nonEmptyNodeParent")).toBeDefined();
-    expect(getNodeByName(gltf, "emptyNodeParent")).toBeUndefined();
-    expect(getNodeByName(gltf, "emptyNode")).toBeUndefined();
-    expect(getNodeByName(gltf, "lightNode")).toBeDefined();
-    expect(gltf.scenes[0].nodes.length).toBe(2);
+    expect(getNodeByName(updatedGltf, "nonEmptyNodeParent")).toBeDefined();
+    expect(getNodeByName(updatedGltf, "emptyNodeParent")).toBeUndefined();
+    expect(getNodeByName(updatedGltf, "emptyNode")).toBeUndefined();
+    expect(getNodeByName(updatedGltf, "lightNode")).toBeDefined();
+    expect(updatedGltf.scenes[0].nodes.length).toBe(2);
 
     // Technique converted to a PBR material, using uniform names to find the base color
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.technique).toBeUndefined();
     expect(material.values).toBeUndefined();
     expect(material.extensions).toBeUndefined();
@@ -759,13 +764,13 @@ describe("updateVersion", function () {
     ]);
     expect(material.doubleSided).toBeUndefined();
     expect(material.alphaMode).toBe("BLEND");
-    expect(gltf.techniques).toBeUndefined();
-    expect(gltf.programs).toBeUndefined();
-    expect(gltf.shaders).toBeUndefined();
-    expect(gltf.extensions).toBeUndefined();
+    expect(updatedGltf.techniques).toBeUndefined();
+    expect(updatedGltf.programs).toBeUndefined();
+    expect(updatedGltf.shaders).toBeUndefined();
+    expect(updatedGltf.extensions).toBeUndefined();
 
     // TEXCOORD and COLOR are now TEXCOORD_0 and COLOR_0
-    const primitive = gltf.meshes[0].primitives[0];
+    const primitive = updatedGltf.meshes[0].primitives[0];
     expect(primitive.attributes.TEXCOORD).toBeUndefined();
     expect(primitive.attributes.TEXCOORD_0).toEqual(6);
     expect(primitive.attributes.COLOR).toBeUndefined();
@@ -783,24 +788,26 @@ describe("updateVersion", function () {
     expect(primitive.attributes._TEMPERATURE).toEqual(10);
 
     // JOINTS_0 has converted component type
-    expect(gltf.accessors[8].componentType).toBe(WebGLConstants.UNSIGNED_SHORT);
+    expect(updatedGltf.accessors[8].componentType).toBe(
+      WebGLConstants.UNSIGNED_SHORT,
+    );
 
     // Clamp camera parameters
-    const camera = gltf.cameras[0];
+    const camera = updatedGltf.cameras[0];
     expect(camera.perspective.aspectRatio).toBeUndefined();
     expect(camera.perspective.yfov).toEqual(1.0);
 
     // Sets byteLength for buffers and bufferViews
-    const buffer = gltf.buffers[0];
+    const buffer = updatedGltf.buffers[0];
     expect(buffer.type).toBeUndefined();
     expect(buffer.byteLength).toEqual(source.byteLength);
 
-    const bufferView = getBufferViewByName(gltf, "bufferView");
+    const bufferView = getBufferViewByName(updatedGltf, "bufferView");
     expect(bufferView.byteLength).toEqual(12);
 
     // Min and max are added to all POSITION accessors
-    ForEach.accessorWithSemantic(gltf, "POSITION", (accessorId) => {
-      const accessor = gltf.accessors[accessorId];
+    ForEach.accessorWithSemantic(updatedGltf, "POSITION", (accessorId) => {
+      const accessor = updatedGltf.accessors[accessorId];
       expect(accessor.min.length).toEqual(
         numberOfComponentsForType(accessor.type),
       );
@@ -810,9 +817,9 @@ describe("updateVersion", function () {
     });
 
     // Min and max are added to all animation sampler input accessors
-    ForEach.animation(gltf, (animation) => {
+    ForEach.animation(updatedGltf, (animation) => {
       ForEach.animationSampler(animation, (sampler) => {
-        const accessor = gltf.accessors[sampler.input];
+        const accessor = updatedGltf.accessors[sampler.input];
         expect(accessor.min.length).toEqual(
           numberOfComponentsForType(accessor.type),
         );
@@ -823,11 +830,15 @@ describe("updateVersion", function () {
     });
 
     // byteStride moved from accessor to bufferView
-    const positionAccessor = gltf.accessors[primitive.attributes.POSITION];
-    const normalAccessor = gltf.accessors[primitive.attributes.NORMAL];
-    const texcoordAccessor = gltf.accessors[primitive.attributes.TEXCOORD_0];
-    const positionBufferView = gltf.bufferViews[positionAccessor.bufferView];
-    const texcoordBufferView = gltf.bufferViews[texcoordAccessor.bufferView];
+    const positionAccessor =
+      updatedGltf.accessors[primitive.attributes.POSITION];
+    const normalAccessor = updatedGltf.accessors[primitive.attributes.NORMAL];
+    const texcoordAccessor =
+      updatedGltf.accessors[primitive.attributes.TEXCOORD_0];
+    const positionBufferView =
+      updatedGltf.bufferViews[positionAccessor.bufferView];
+    const texcoordBufferView =
+      updatedGltf.bufferViews[texcoordAccessor.bufferView];
     expect(positionAccessor.bufferView).toBe(1);
     expect(normalAccessor.bufferView).toBe(2);
     expect(texcoordAccessor.bufferView).toBe(2);
@@ -842,7 +853,7 @@ describe("updateVersion", function () {
     expect(texcoordAccessor.byteStride).toBeUndefined();
 
     // glExtensionsUsed removed
-    expect(gltf.glExtensionsUsed).toBeUndefined();
+    expect(updatedGltf.glExtensionsUsed).toBeUndefined();
   });
 
   function createTechniqueGltf(states) {
@@ -864,35 +875,38 @@ describe("updateVersion", function () {
   }
 
   it("sets material.doubleSided if a glTF 1.0 technique does not enable CULL_FACE", function () {
-    let gltf = createTechniqueGltf({
-      enable: [WebGLConstants.DEPTH_TEST, WebGLConstants.CULL_FACE],
-    });
-    updateVersion(gltf);
-    expect(gltf.materials[0].doubleSided).toBeUndefined();
+    let updatedGltf = updateVersion(
+      createTechniqueGltf({
+        enable: [WebGLConstants.DEPTH_TEST, WebGLConstants.CULL_FACE],
+      }),
+    );
+    expect(updatedGltf.materials[0].doubleSided).toBeUndefined();
 
-    gltf = createTechniqueGltf({
-      enable: [WebGLConstants.DEPTH_TEST],
-    });
-    updateVersion(gltf);
-    expect(gltf.materials[0].doubleSided).toBe(true);
+    updatedGltf = updateVersion(
+      createTechniqueGltf({
+        enable: [WebGLConstants.DEPTH_TEST],
+      }),
+    );
+    expect(updatedGltf.materials[0].doubleSided).toBe(true);
 
-    gltf = createTechniqueGltf(undefined);
-    updateVersion(gltf);
-    expect(gltf.materials[0].doubleSided).toBeUndefined();
+    updatedGltf = updateVersion(createTechniqueGltf(undefined));
+    expect(updatedGltf.materials[0].doubleSided).toBeUndefined();
   });
 
   it("sets material.alphaMode if a glTF 1.0 technique enables BLEND", function () {
-    let gltf = createTechniqueGltf({
-      enable: [WebGLConstants.DEPTH_TEST, WebGLConstants.BLEND],
-    });
-    updateVersion(gltf);
-    expect(gltf.materials[0].alphaMode).toBe("BLEND");
+    let updatedGltf = updateVersion(
+      createTechniqueGltf({
+        enable: [WebGLConstants.DEPTH_TEST, WebGLConstants.BLEND],
+      }),
+    );
+    expect(updatedGltf.materials[0].alphaMode).toBe("BLEND");
 
-    gltf = createTechniqueGltf({
-      enable: [WebGLConstants.DEPTH_TEST],
-    });
-    updateVersion(gltf);
-    expect(gltf.materials[0].alphaMode).toBeUndefined();
+    updatedGltf = updateVersion(
+      createTechniqueGltf({
+        enable: [WebGLConstants.DEPTH_TEST],
+      }),
+    );
+    expect(updatedGltf.materials[0].alphaMode).toBeUndefined();
   });
 
   it("chooses the base color texture of a glTF 1.0 technique in material value order", function () {
@@ -922,8 +936,10 @@ describe("updateVersion", function () {
         diffuseTexture: {},
       },
     };
-    updateVersion(gltf);
-    expect(gltf.materials[0].pbrMetallicRoughness.baseColorTexture).toEqual({
+    const updatedGltf = updateVersion(gltf);
+    expect(
+      updatedGltf.materials[0].pbrMetallicRoughness.baseColorTexture,
+    ).toEqual({
       index: 1,
     });
   });
@@ -968,25 +984,148 @@ describe("updateVersion", function () {
       },
     };
 
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const image = gltf.images[0];
-    const imageBufferView = gltf.bufferViews[image.bufferView];
+    const image = updatedGltf.images[0];
+    const imageBufferView = updatedGltf.bufferViews[image.bufferView];
     expect(imageBufferView.byteOffset).toBe(12);
     expect(imageBufferView.byteLength).toBe(68);
 
-    const accessor = gltf.accessors[0];
+    const accessor = updatedGltf.accessors[0];
     expect(accessor.bufferView).not.toBe(image.bufferView);
-    const accessorBufferView = gltf.bufferViews[accessor.bufferView];
+    const accessorBufferView = updatedGltf.bufferViews[accessor.bufferView];
     expect(accessorBufferView.byteOffset).toBe(12);
     expect(accessorBufferView.byteLength).toBe(4);
   });
 
+  it("puts interleaved glTF 1.0 vertex attributes in one buffer view", function () {
+    const gltf = {
+      asset: {
+        version: "1.0",
+      },
+      buffers: {
+        buffer: {
+          byteLength: 72,
+          extras: {
+            _pipeline: {
+              source: new Uint8Array(new Float32Array(18).buffer),
+            },
+          },
+        },
+      },
+      bufferViews: {
+        bufferView: {
+          buffer: "buffer",
+          byteOffset: 0,
+        },
+      },
+      accessors: {
+        accessorPosition: {
+          bufferView: "bufferView",
+          byteOffset: 0,
+          byteStride: 24,
+          componentType: WebGLConstants.FLOAT,
+          count: 3,
+          type: "VEC3",
+        },
+        accessorNormal: {
+          bufferView: "bufferView",
+          byteOffset: 12,
+          byteStride: 24,
+          componentType: WebGLConstants.FLOAT,
+          count: 3,
+          type: "VEC3",
+        },
+      },
+      meshes: {
+        mesh: {
+          primitives: [
+            {
+              attributes: {
+                POSITION: "accessorPosition",
+                NORMAL: "accessorNormal",
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    const updatedGltf = updateVersion(gltf);
+
+    expect(updatedGltf.bufferViews.length).toBe(1);
+    expect(updatedGltf.accessors[0].bufferView).toBe(0);
+    expect(updatedGltf.accessors[1].bufferView).toBe(0);
+    expect(updatedGltf.bufferViews[0].byteStride).toBe(24);
+    expect(updatedGltf.bufferViews[0].byteLength).toBe(72);
+  });
+
+  it("keeps the values of a strided accessor in a glTF 1.0 buffer view with vertex attributes", function () {
+    const values = new Float32Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    const gltf = {
+      asset: {
+        version: "1.0",
+      },
+      buffers: {
+        buffer: {
+          byteLength: 48,
+          extras: {
+            _pipeline: {
+              source: new Uint8Array(values.buffer),
+            },
+          },
+        },
+      },
+      bufferViews: {
+        bufferView: {
+          buffer: "buffer",
+          byteOffset: 0,
+        },
+      },
+      accessors: {
+        accessorPosition: {
+          bufferView: "bufferView",
+          byteOffset: 0,
+          byteStride: 12,
+          componentType: WebGLConstants.FLOAT,
+          count: 3,
+          type: "VEC3",
+        },
+        // Every other float, starting at float 9: [9, 11]
+        accessorStrided: {
+          bufferView: "bufferView",
+          byteOffset: 36,
+          byteStride: 8,
+          componentType: WebGLConstants.FLOAT,
+          count: 2,
+          type: "SCALAR",
+        },
+      },
+      meshes: {
+        mesh: {
+          primitives: [
+            {
+              attributes: {
+                POSITION: "accessorPosition",
+              },
+            },
+          ],
+        },
+      },
+    };
+
+    const updatedGltf = updateVersion(gltf);
+
+    expect(readAccessorPacked(updatedGltf, updatedGltf.accessors[1])).toEqual([
+      9, 11,
+    ]);
+  });
+
   it("updates glTF 1.0 techniques to PBR materials", async function () {
     const gltf = await loadGltf(gltf1Techniques);
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.pbrMetallicRoughness.roughnessFactor).toBe(1.0);
     expect(material.pbrMetallicRoughness.metallicFactor).toBe(0.0);
     expect(
@@ -1000,16 +1139,16 @@ describe("updateVersion", function () {
     expect(material.pbrMetallicRoughness.baseColorFactor[2]).toBe(0.0);
     expect(material.pbrMetallicRoughness.baseColorFactor[3]).toBe(1.0);
 
-    expect(gltf.extensionsRequired).toBeUndefined();
-    expect(gltf.extensionsUsed).toBeUndefined();
+    expect(updatedGltf.extensionsRequired).toBeUndefined();
+    expect(updatedGltf.extensionsUsed).toBeUndefined();
     expect(material.extensions).toBeUndefined();
   });
 
   it("updates glTF 1.0 techniques with textures to PBR materials", async function () {
     const gltf = await loadGltf(gltf1TechniquesTextured);
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.pbrMetallicRoughness.roughnessFactor).toBe(1.0);
     expect(material.pbrMetallicRoughness.metallicFactor).toBe(0.0);
     expect(material.pbrMetallicRoughness.baseColorTexture.index).toBe(0);
@@ -1017,9 +1156,9 @@ describe("updateVersion", function () {
 
   it("updates glTF 1.0 with KHR_materials_common to PBR materials", async function () {
     const gltf = await loadGltf(gltf1MaterialsCommon);
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.pbrMetallicRoughness.roughnessFactor).toBe(1.0);
     expect(material.pbrMetallicRoughness.metallicFactor).toBe(0.0);
     expect(
@@ -1035,16 +1174,16 @@ describe("updateVersion", function () {
     expect(material.doubleSided).toBe(false);
     expect(material.alphaMode).toBe("OPAQUE");
 
-    expect(gltf.extensionsRequired).toBeUndefined();
-    expect(gltf.extensionsUsed).toBeUndefined();
+    expect(updatedGltf.extensionsRequired).toBeUndefined();
+    expect(updatedGltf.extensionsUsed).toBeUndefined();
     expect(material.extensions).toBeUndefined();
   });
 
   it("updates glTF 1.0 with KHR_materials_common with textures to PBR materials", async function () {
     const gltf = await loadGltf(gltf1MaterialsCommonTextured);
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.pbrMetallicRoughness.roughnessFactor).toBe(1.0);
     expect(material.pbrMetallicRoughness.metallicFactor).toBe(0.0);
     expect(material.pbrMetallicRoughness.baseColorTexture.index).toBe(0);
@@ -1058,11 +1197,11 @@ describe("updateVersion", function () {
     const materialsCommon =
       gltf.materials["Effect-Red"].extensions.KHR_materials_common;
     materialsCommon.technique = "CONSTANT";
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.extensions.KHR_materials_unlit).toBeDefined();
-    expect(gltf.extensionsUsed.indexOf("KHR_materials_unlit") !== -1);
+    expect(updatedGltf.extensionsUsed.indexOf("KHR_materials_unlit") !== -1);
   });
 
   it("updates glTF 1.0 with KHR_materials_common with CONSTANT technique to PBR materials using emissive as the base color texture when diffuse is not present", async function () {
@@ -1075,12 +1214,12 @@ describe("updateVersion", function () {
     materialsCommon.values.emission = materialsCommon.values.diffuse;
     delete materialsCommon.values.diffuse;
     materialsCommon.technique = "CONSTANT";
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.pbrMetallicRoughness.baseColorTexture).toBeDefined();
     expect(material.extensions.KHR_materials_unlit).toBeDefined();
-    expect(gltf.extensionsUsed.indexOf("KHR_materials_unlit") !== -1);
+    expect(updatedGltf.extensionsUsed.indexOf("KHR_materials_unlit") !== -1);
   });
 
   it("updates glTF 1.0 with KHR_materials_common with other values to PBR materials", async function () {
@@ -1095,9 +1234,9 @@ describe("updateVersion", function () {
     materialsCommon.values.emission = [0.2, 0.2, 0.2, 1.0];
     materialsCommon.values.transparency = 0.5;
 
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.emissiveFactor).toEqual([0.2, 0.2, 0.2]);
     expect(material.doubleSided).toBe(true);
     expect(material.alphaMode).toBe("BLEND");
@@ -1106,25 +1245,25 @@ describe("updateVersion", function () {
 
   it("updates glTF 2.0 with KHR_techniques_webgl to PBR materials", async function () {
     const gltf = await loadGltf(gltf2TechniquesTextured);
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    const material = gltf.materials[0];
+    const material = updatedGltf.materials[0];
     expect(material.pbrMetallicRoughness.roughnessFactor).toBe(1.0);
     expect(material.pbrMetallicRoughness.metallicFactor).toBe(0.0);
     expect(material.pbrMetallicRoughness.baseColorTexture.index).toBe(0);
 
-    expect(gltf.extensionsRequired).toBeUndefined();
-    expect(gltf.extensionsUsed).toBeUndefined();
+    expect(updatedGltf.extensionsRequired).toBeUndefined();
+    expect(updatedGltf.extensionsUsed).toBeUndefined();
     expect(material.extensions).toBeUndefined();
   });
 
   it("keeps the version of glTF 2.1 with KHR_techniques_webgl and converts it to PBR materials", async function () {
     const gltf = await loadGltf(gltf2TechniquesTextured);
     gltf.asset.version = "2.1";
-    updateVersion(gltf);
+    const updatedGltf = updateVersion(gltf);
 
-    expect(gltf.asset.version).toEqual("2.1");
-    const material = gltf.materials[0];
+    expect(updatedGltf.asset.version).toEqual("2.1");
+    const material = updatedGltf.materials[0];
     expect(material.pbrMetallicRoughness.baseColorTexture.index).toBe(0);
     expect(material.extensions).toBeUndefined();
   });

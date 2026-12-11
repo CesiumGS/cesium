@@ -6,4 +6,4 @@
  *
  * @private
  */
-export type ForEachNamedHandler = (value: any, name: string) => any;
+export type ForEachNamedHandler<T> = (value: T, name: string) => unknown;
