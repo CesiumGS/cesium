@@ -1165,123 +1165,126 @@ function createShaders(pointCloud, frameState, style) {
   }
 }
 
-function decodeDraco(pointCloud, context) {
+function decodeDraco(pointCloud) {
   if (pointCloud._decodingState === DecodingState.READY) {
     return false;
   }
   if (pointCloud._decodingState === DecodingState.NEEDS_DECODE) {
-    const parsedContent = pointCloud._parsedContent;
-    const draco = parsedContent.draco;
-    const decodePromise = DracoLoader.decodePointCloud(draco, context);
-    if (defined(decodePromise)) {
-      pointCloud._decodingState = DecodingState.DECODING;
-      decodePromise
-        .then(function (result) {
-          pointCloud._decodingState = DecodingState.READY;
-          const decodedPositions = defined(result.POSITION)
-            ? result.POSITION.array
-            : undefined;
-          const decodedRgb = defined(result.RGB) ? result.RGB.array : undefined;
-          const decodedRgba = defined(result.RGBA)
-            ? result.RGBA.array
-            : undefined;
-          const decodedNormals = defined(result.NORMAL)
-            ? result.NORMAL.array
-            : undefined;
-          const decodedBatchIds = defined(result.BATCH_ID)
-            ? result.BATCH_ID.array
-            : undefined;
-          const isQuantizedDraco =
-            defined(decodedPositions) &&
-            defined(result.POSITION.data.quantization);
-          const isOctEncodedDraco =
-            defined(decodedNormals) && defined(result.NORMAL.data.quantization);
-          if (isQuantizedDraco) {
-            // Draco quantization range == quantized volume scale - size in meters of the quantized volume
-            // Internal quantized range is the range of values of the quantized data, e.g. 255 for 8-bit, 1023 for 10-bit, etc
-            const quantization = result.POSITION.data.quantization;
-            const range = quantization.range;
-            pointCloud._quantizedVolumeScale = Cartesian3.fromElements(
-              range,
-              range,
-              range,
-            );
-            pointCloud._quantizedVolumeOffset = Cartesian3.unpack(
-              quantization.minValues,
-            );
-            pointCloud._quantizedRange =
-              (1 << quantization.quantizationBits) - 1.0;
-            pointCloud._isQuantizedDraco = true;
-          }
-          if (isOctEncodedDraco) {
-            pointCloud._octEncodedRange =
-              (1 << result.NORMAL.data.quantization.quantizationBits) - 1.0;
-            pointCloud._isOctEncodedDraco = true;
-          }
-          let styleableProperties = parsedContent.styleableProperties;
-          const batchTableProperties = draco.batchTableProperties;
-          for (const name in batchTableProperties) {
-            if (batchTableProperties.hasOwnProperty(name)) {
-              const property = result[name];
-              if (!defined(styleableProperties)) {
-                styleableProperties = {};
-              }
-              styleableProperties[name] = {
-                typedArray: property.array,
-                componentCount: property.data.componentsPerAttribute,
-              };
-            }
-          }
-
-          if (defined(decodedPositions)) {
-            parsedContent.positions = {
-              typedArray: decodedPositions,
-            };
-          }
-
-          const decodedColors = decodedRgba ?? decodedRgb;
-          if (defined(decodedColors)) {
-            parsedContent.colors = {
-              typedArray: decodedColors,
-            };
-          }
-
-          if (defined(decodedNormals)) {
-            parsedContent.normals = {
-              typedArray: decodedNormals,
-            };
-          }
-
-          if (defined(decodedBatchIds)) {
-            parsedContent.batchIds = {
-              typedArray: decodedBatchIds,
-            };
-          }
-
-          parsedContent.styleableProperties = styleableProperties;
-        })
-        .catch(function (error) {
-          pointCloud._decodingState = DecodingState.FAILED;
-          pointCloud._error = error;
-        });
-    }
+    pointCloud._decodingState = DecodingState.DECODING;
+    decodeDracoAttributes(pointCloud);
   }
   return true;
+}
+
+/**
+ * Decodes the Draco-compressed point cloud, and stores the decoded attributes
+ * in the parsed content.
+ *
+ * @param {PointCloud} pointCloud The point cloud.
+ * @private
+ */
+async function decodeDracoAttributes(pointCloud) {
+  const parsedContent = pointCloud._parsedContent;
+  const draco = parsedContent.draco;
+  try {
+    const result = await DracoLoader.decodePointCloud(draco, () =>
+      pointCloud.isDestroyed(),
+    );
+    pointCloud._decodingState = DecodingState.READY;
+    const decodedPositions = defined(result.POSITION)
+      ? result.POSITION.array
+      : undefined;
+    const decodedRgb = defined(result.RGB) ? result.RGB.array : undefined;
+    const decodedRgba = defined(result.RGBA) ? result.RGBA.array : undefined;
+    const decodedNormals = defined(result.NORMAL)
+      ? result.NORMAL.array
+      : undefined;
+    const decodedBatchIds = defined(result.BATCH_ID)
+      ? result.BATCH_ID.array
+      : undefined;
+    const isQuantizedDraco =
+      defined(decodedPositions) && defined(result.POSITION.data.quantization);
+    const isOctEncodedDraco =
+      defined(decodedNormals) && defined(result.NORMAL.data.quantization);
+    if (isQuantizedDraco) {
+      // Draco quantization range == quantized volume scale - size in meters of the quantized volume
+      // Internal quantized range is the range of values of the quantized data, e.g. 255 for 8-bit, 1023 for 10-bit, etc
+      const quantization = result.POSITION.data.quantization;
+      const range = quantization.range;
+      pointCloud._quantizedVolumeScale = Cartesian3.fromElements(
+        range,
+        range,
+        range,
+      );
+      pointCloud._quantizedVolumeOffset = Cartesian3.unpack(
+        quantization.minValues,
+      );
+      pointCloud._quantizedRange = (1 << quantization.quantizationBits) - 1.0;
+      pointCloud._isQuantizedDraco = true;
+    }
+    if (isOctEncodedDraco) {
+      pointCloud._octEncodedRange =
+        (1 << result.NORMAL.data.quantization.quantizationBits) - 1.0;
+      pointCloud._isOctEncodedDraco = true;
+    }
+    let styleableProperties = parsedContent.styleableProperties;
+    const batchTableProperties = draco.batchTableProperties;
+    for (const name in batchTableProperties) {
+      if (batchTableProperties.hasOwnProperty(name)) {
+        const property = result[name];
+        if (!defined(styleableProperties)) {
+          styleableProperties = {};
+        }
+        styleableProperties[name] = {
+          typedArray: property.array,
+          componentCount: property.data.componentsPerAttribute,
+        };
+      }
+    }
+
+    if (defined(decodedPositions)) {
+      parsedContent.positions = {
+        typedArray: decodedPositions,
+      };
+    }
+
+    const decodedColors = decodedRgba ?? decodedRgb;
+    if (defined(decodedColors)) {
+      parsedContent.colors = {
+        typedArray: decodedColors,
+      };
+    }
+
+    if (defined(decodedNormals)) {
+      parsedContent.normals = {
+        typedArray: decodedNormals,
+      };
+    }
+
+    if (defined(decodedBatchIds)) {
+      parsedContent.batchIds = {
+        typedArray: decodedBatchIds,
+      };
+    }
+
+    parsedContent.styleableProperties = styleableProperties;
+  } catch (error) {
+    pointCloud._decodingState = DecodingState.FAILED;
+    pointCloud._error = error;
+  }
 }
 
 const scratchComputedTranslation = new Cartesian4();
 const scratchScale = new Cartesian3();
 
 PointCloud.prototype.update = function (frameState) {
-  const context = frameState.context;
-
   if (defined(this._error)) {
     const error = this._error;
     this._error = undefined;
     throw error;
   }
 
-  const decoding = decodeDraco(this, context);
+  const decoding = decodeDraco(this);
   if (decoding) {
     return;
   }
