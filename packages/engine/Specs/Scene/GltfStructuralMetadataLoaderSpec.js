@@ -292,7 +292,6 @@ describe(
       expect(colorImageLoader).toBe(
         intensityProperty.textureReader.imageLoader,
       );
-      expect(colorProperty.textureReader.texture).toBeUndefined();
 
       const vegetationImageLoader =
         vegetationProperty.textureReader.imageLoader;

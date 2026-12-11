@@ -1,12 +1,10 @@
-import { Matrix3, PixelDatatype, PixelFormat } from "@cesium/core";
+import { Matrix3 } from "@cesium/core";
 import {
   GltfLoaderUtil,
-  Texture,
   TextureWrap,
   TextureMagnificationFilter,
   TextureMinificationFilter,
 } from "../../index.js";
-import createContext from "../../../../Specs/createContext.js";
 
 describe(
   "Scene/GltfLoaderUtil",
@@ -120,7 +118,6 @@ describe(
         textureInfo: textureInfo,
       });
 
-      expect(modelTexture.texture).toBeUndefined();
       expect(modelTexture.texCoord).toBe(0);
       expect(modelTexture.transform).toBeUndefined();
       expect(modelTexture.channels).toBeUndefined();
@@ -231,20 +228,7 @@ describe(
       expect(modelTexture.transform).toEqual(expectedTransform);
     });
 
-    it("createModelTextureReader creates texture", function () {
-      const context = createContext();
-
-      const texture = new Texture({
-        context: context,
-        pixelFormat: PixelFormat.RGBA,
-        pixelDatatype: PixelDatatype.UNSIGNED_BYTE,
-        source: {
-          arrayBufferView: new Uint8Array([1, 2, 3, 4]),
-          width: 1,
-          height: 1,
-        },
-      });
-
+    it("createModelTextureReader creates texture reader with channels", function () {
       const textureInfo = {
         index: 0,
         texCoord: 1,
@@ -253,16 +237,11 @@ describe(
       const modelTexture = GltfLoaderUtil.createModelTextureReader({
         textureInfo: textureInfo,
         channels: "r",
-        texture: texture,
       });
 
-      expect(modelTexture.texture).toBe(texture);
       expect(modelTexture.texCoord).toBe(1);
       expect(modelTexture.transform).toBeUndefined();
       expect(modelTexture.channels).toBe("r");
-
-      texture.destroy();
-      context.destroyForSpecs();
     });
 
     it("createModelTextureReader throws if textureInfo is undefined", function () {

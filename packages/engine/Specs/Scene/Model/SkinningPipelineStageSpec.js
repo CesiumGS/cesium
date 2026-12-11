@@ -9,7 +9,6 @@ import {
   SkinningPipelineStage,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
 
 describe(
@@ -53,7 +52,6 @@ describe(
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
       await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
       return gltfLoader;
     }
 

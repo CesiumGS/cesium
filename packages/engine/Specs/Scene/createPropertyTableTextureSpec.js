@@ -21,6 +21,7 @@ describe(
 
     let context;
     let structuralMetadata;
+    const textures = [];
     const maximumTextureSize = ContextLimits.maximumTextureSize;
 
     beforeEach(function () {
@@ -28,6 +29,11 @@ describe(
     });
 
     afterEach(function () {
+      for (const texture of textures) {
+        texture.destroy();
+      }
+      textures.length = 0;
+
       if (defined(structuralMetadata)) {
         structuralMetadata.destroy();
         structuralMetadata = undefined;
@@ -89,7 +95,7 @@ describe(
       expect(table).toBeDefined();
 
       const texture = createPropertyTableTexture(table, context);
-      table.texture = texture;
+      textures.push(texture);
       expect(texture).toBeDefined();
       expect(texture.pixelFormat).toBe(PixelFormat.RGBA);
       expect(texture.pixelDatatype).toBe(PixelDatatype.UNSIGNED_BYTE);
@@ -160,7 +166,7 @@ describe(
 
       const table = structuralMetadata.getPropertyTable(0);
       const texture = createPropertyTableTexture(table, context);
-      table.texture = texture;
+      textures.push(texture);
       expect(texture).toBeDefined();
 
       expect(createdTextureOptions).toBeDefined();
@@ -322,7 +328,7 @@ describe(
 
       const table = structuralMetadata.getPropertyTable(0);
       const texture = createPropertyTableTexture(table, context);
-      table.texture = texture;
+      textures.push(texture);
       expect(texture).toBeDefined();
       expect(texture.width).toBe(3);
       expect(texture.height).toBe(2);
@@ -409,7 +415,7 @@ describe(
 
       const table = structuralMetadata.getPropertyTable(0);
       const texture = createPropertyTableTexture(table, context);
-      table.texture = texture;
+      textures.push(texture);
       expect(texture).toBeDefined();
 
       const packed = createdTextureOptions.source.arrayBufferView;
@@ -488,7 +494,7 @@ describe(
 
       const table = structuralMetadata.getPropertyTable(0);
       const texture = createPropertyTableTexture(table, context);
-      table.texture = texture;
+      textures.push(texture);
       expect(texture).toBeDefined();
 
       // textureWidth = min(8, 4) = 4

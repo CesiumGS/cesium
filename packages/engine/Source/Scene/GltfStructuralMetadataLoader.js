@@ -118,10 +118,8 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     }
     this._schemaLoader = undefined;
 
-    if (defined(this._structuralMetadata)) {
-      this._structuralMetadata.destroy();
-    }
-
+    // The structural metadata belongs to the component tree, which outlives
+    // this loader
     this._structuralMetadata = undefined;
   }
 }

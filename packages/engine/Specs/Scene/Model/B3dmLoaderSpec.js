@@ -8,7 +8,6 @@ import {
 } from "../../../index.js";
 import Cesium3DTilesTester from "../../../../../Specs/Cesium3DTilesTester.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/Model/B3dmLoader",
@@ -57,7 +56,6 @@ describe(
       });
       b3dmLoaders.push(loader);
       await loader.load();
-      await waitForLoaderProcess(loader, scene);
       return loader;
     }
 
