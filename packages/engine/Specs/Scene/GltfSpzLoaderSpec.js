@@ -1,3 +1,4 @@
+import { RuntimeError } from "@cesium/core";
 import GltfSpzLoader, {
   estimateSpzMemoryBytes,
   getSpzInfoFromGltf,
@@ -84,5 +85,75 @@ describe("Scene/GltfSpzLoader", function () {
       baseResource: baseResource,
     });
     expect(loader.decodedData.gcloud.numPoints).toBe(1);
+  });
+
+  it("load rejects if the SPZ data can't be decoded", async function () {
+    const bufferViewLoader = {
+      typedArray: new Uint8Array([1, 2, 3, 4]),
+      load: jasmine.createSpy("load").and.returnValue(Promise.resolve()),
+    };
+    const resourceCache = function () {};
+    resourceCache.getBufferViewLoader = jasmine
+      .createSpy("getBufferViewLoader")
+      .and.returnValue(bufferViewLoader);
+    resourceCache.unload = jasmine.createSpy("unload");
+
+    const loader = new GltfSpzLoader({
+      resourceCache: resourceCache,
+      gltf: {},
+      primitive: {},
+      spz: {
+        bufferView: 0,
+      },
+      gltfResource: {},
+      baseResource: {},
+    });
+
+    await expectAsync(loader.load()).toBeRejectedWithError(
+      RuntimeError,
+      /^Failed to load SPZ\n/,
+    );
+    expect(resourceCache.unload).toHaveBeenCalledWith(bufferViewLoader);
+  });
+
+  it("load rejects oversized SPZ data before decoding", async function () {
+    // Invalid SPZ bytes, so a decode attempt would fail with a different error
+    const bufferViewLoader = {
+      typedArray: new Uint8Array([1, 2, 3, 4]),
+      load: jasmine.createSpy("load").and.returnValue(Promise.resolve()),
+    };
+    const resourceCache = function () {};
+    resourceCache.getBufferViewLoader = jasmine
+      .createSpy("getBufferViewLoader")
+      .and.returnValue(bufferViewLoader);
+    resourceCache.unload = jasmine.createSpy("unload");
+
+    const loader = new GltfSpzLoader({
+      resourceCache: resourceCache,
+      gltf: {
+        accessors: [
+          {
+            count: 4913000,
+          },
+        ],
+      },
+      primitive: {
+        attributes: {
+          POSITION: 0,
+          _SH_DEGREE_3_COEF_0: 1,
+        },
+      },
+      spz: {
+        bufferView: 0,
+      },
+      gltfResource: {},
+      baseResource: {},
+    });
+
+    await expectAsync(loader.load()).toBeRejectedWithError(
+      RuntimeError,
+      /^Failed to load SPZ\nSPZ data too large to decode: /,
+    );
+    expect(resourceCache.unload).toHaveBeenCalledWith(bufferViewLoader);
   });
 });
