@@ -6,7 +6,7 @@ import {
   oneTimeWarning,
 } from "@cesium/core";
 import Resource from "../Core/Resource.js";
-import GltfLoader from "./GltfLoader.js";
+import GltfSource from "./GltfSource.js";
 import Axis from "./Axis.js";
 import GaussianSplatPrimitive from "./GaussianSplatPrimitive.js";
 import ModelUtility from "./Model/ModelUtility.js";
@@ -479,7 +479,7 @@ class GaussianSplat3DTileContent {
       loaderOptions.gltfResource = Resource.createIfNeeded(gltf);
     }
 
-    const loader = new GltfLoader(loaderOptions);
+    const loader = new GltfSource(loaderOptions);
 
     let attributeValues;
     try {
@@ -489,7 +489,7 @@ class GaussianSplat3DTileContent {
       const { attributes } = loader.components.scene.nodes[0].primitives[0];
       attributeValues = await loadAttributeValues(attributes);
     } catch (error) {
-      loader.destroy();
+      loader.unload();
       throw new RuntimeError(`Failed to load glTF: ${error.message}`);
     }
 
@@ -535,7 +535,8 @@ class GaussianSplat3DTileContent {
 
     this.gltfPrimitive = loader.components.scene.nodes[0].primitives[0];
     this.worldTransform = loader.components.scene.nodes[0].matrix;
-    this._loader = loader.destroy();
+    loader.unload();
+    this._loader = undefined;
     this._ready = true;
 
     // SPZ decode produces Float32Array attributes for these semantics, so
@@ -591,7 +592,7 @@ class GaussianSplat3DTileContent {
             data = new Uint32Array(values);
           } else if (defined(attr) && defined(attr.constant)) {
             // Per glTF 2.0, an accessor without a bufferView is zero-filled.
-            // GltfLoader represents it as a constant (non-SPZ semantics are
+            // GltfSource represents it as a constant (non-SPZ semantics are
             // not routed through SPZ decoding), so expand it per splat.
             data = new Uint32Array(this.pointsLength).fill(attr.constant);
           } else {
@@ -751,7 +752,7 @@ class GaussianSplat3DTileContent {
     this._lastSplatTransform = undefined;
 
     if (defined(this._loader)) {
-      this._loader.destroy();
+      this._loader.unload();
       this._loader = undefined;
     }
 

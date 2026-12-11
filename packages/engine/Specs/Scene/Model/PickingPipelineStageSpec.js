@@ -1,6 +1,6 @@
 import { combine, defined } from "@cesium/core";
 import {
-  GltfLoader,
+  GltfSource,
   ModelStatistics,
   ModelType,
   PickingPipelineStage,
@@ -23,7 +23,7 @@ describe(
     const mockIdObject = {};
 
     let scene;
-    const gltfLoaders = [];
+    const gltfSources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -34,14 +34,14 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const gltfSourcesLength = gltfSources.length;
+      for (let i = 0; i < gltfSourcesLength; ++i) {
+        const gltfSource = gltfSources[i];
+        if (!gltfSource.isUnloaded()) {
+          gltfSource.unload();
         }
       }
-      gltfLoaders.length = 0;
+      gltfSources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -57,10 +57,10 @@ describe(
     }
 
     async function loadGltf(gltfPath, options) {
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      return gltfLoader;
+      const gltfSource = new GltfSource(getOptions(gltfPath, options));
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
+      return gltfSource;
     }
 
     function mockRenderResources() {
@@ -132,8 +132,8 @@ describe(
       };
       renderResources.model.pickObject = customPickObject;
 
-      return loadGltf(boxVertexColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxVertexColors).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[0].primitives[0];
 
         const frameState = scene.frameState;
@@ -172,8 +172,8 @@ describe(
         tileset: {},
       };
 
-      return loadGltf(boxVertexColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxVertexColors).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[0].primitives[0];
 
         const frameState = scene.frameState;
@@ -205,8 +205,8 @@ describe(
     it("sets the picking variables in render resources for models", function () {
       const renderResources = mockRenderResources();
 
-      return loadGltf(boxVertexColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxVertexColors).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[0].primitives[0];
 
         const frameState = scene.frameState;
@@ -239,8 +239,8 @@ describe(
       const renderResources = mockRenderResources();
       renderResources.model.id = mockIdObject;
 
-      return loadGltf(boxVertexColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxVertexColors).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[0].primitives[0];
 
         const frameState = scene.frameState;
@@ -277,8 +277,8 @@ describe(
         featureIds: [{}, {}],
       };
 
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstanced).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[0].primitives[0];
         renderResources.runtimeNode.node = components.nodes[0];
 
@@ -344,8 +344,8 @@ describe(
       renderResources.model.featureIdLabel = "featureId_0";
       renderResources.model.featureTables = [mockModelFeatureTable];
 
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(microcosm).then(function (gltfSource) {
+        const components = gltfSource.components;
         const primitive = components.nodes[0].primitives[0];
 
         const frameState = scene.frameState;

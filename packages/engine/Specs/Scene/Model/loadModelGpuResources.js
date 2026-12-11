@@ -6,7 +6,7 @@ import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
  * unloads the source as the models do, and processes the GPU resources until
  * they're ready.
  *
- * @param {GltfLoader} loader The model source.
+ * @param {GltfSource} loader The model source.
  * @param {Scene} scene The scene whose frame state the GPU resources are processed with.
  * @param {object} [options] The options of the {@link ModelGpuResources}, such as <code>projectTo2D</code>, <code>enablePick</code>, <code>enableDebugWireframe</code>, and <code>classificationType</code>.
  * @returns {Promise<ModelGpuResources>} The GPU resources.

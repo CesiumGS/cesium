@@ -6,7 +6,7 @@ import {
   defined,
 } from "@cesium/core";
 import {
-  GltfLoader,
+  GltfSource,
   MetadataPipelineStage,
   ModelStatistics,
   Resource,
@@ -69,11 +69,11 @@ describe(
     });
 
     async function loadGltf(gltfPath) {
-      const gltfLoader = new GltfLoader({
+      const gltfSource = new GltfSource({
         gltfResource: new Resource({ url: gltfPath }),
         incrementallyLoadTextures: false,
       });
-      const gpuResources = await loadModelGpuResources(gltfLoader, scene);
+      const gpuResources = await loadModelGpuResources(gltfSource, scene);
       loadedGpuResources.push(gpuResources);
       return gpuResources;
     }

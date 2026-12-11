@@ -40,17 +40,6 @@ class ResourceLoader {
   unload() {}
 
   /**
-   * Processes the resource until it becomes ready.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @returns {boolean} true once all resourced are ready.
-   * @private
-   */
-  process(frameState) {
-    return false;
-  }
-
-  /**
    * Constructs a {@link RuntimeError} from an errorMessage and an error.
    *
    * @param {string} errorMessage The error message.

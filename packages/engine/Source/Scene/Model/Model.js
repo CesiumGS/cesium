@@ -24,7 +24,7 @@ import ClippingPolygonCollection from "../ClippingPolygonCollection.js";
 import DynamicEnvironmentMapManager from "../DynamicEnvironmentMapManager.js";
 import ColorBlendMode from "../ColorBlendMode.js";
 import EdgeDisplayMode from "../EdgeDisplayMode.js";
-import GltfLoader from "../GltfLoader.js";
+import GltfSource from "../GltfSource.js";
 import HeightReference, {
   isHeightReferenceRelative,
 } from "../HeightReference.js";
@@ -35,7 +35,7 @@ import SceneTransforms from "../SceneTransforms.js";
 import ShadowMode from "../ShadowMode.js";
 import SplitDirection from "../SplitDirection.js";
 import B3dmLoader from "./B3dmLoader.js";
-import GeoJsonLoader from "./GeoJsonLoader.js";
+import GeoJsonSource from "./GeoJsonSource.js";
 import I3dmLoader from "./I3dmLoader.js";
 import ModelAnimationCollection from "./ModelAnimationCollection.js";
 import ModelFeatureTable from "./ModelFeatureTable.js";
@@ -44,7 +44,7 @@ import ModelSceneGraph from "./ModelSceneGraph.js";
 import ModelStatistics from "./ModelStatistics.js";
 import ModelType from "./ModelType.js";
 import ModelUtility from "./ModelUtility.js";
-import PntsLoader from "./PntsLoader.js";
+import PntsSource from "./PntsSource.js";
 import StyleCommandsNeeded from "./StyleCommandsNeeded.js";
 import pickModel from "./pickModel.js";
 import ModelImagery from "./ModelImagery.js";
@@ -506,7 +506,7 @@ function Model(options) {
   // Credits to be added from the Resource (if it is an IonResource)
   this._resourceCredits = [];
 
-  // Credits parsed from the glTF by GltfLoader.
+  // Credits parsed from the glTF by GltfSource.
   this._gltfCredits = [];
 
   this._showCreditsOnScreen = options.showCreditsOnScreen ?? false;
@@ -3469,7 +3469,7 @@ Model.fromGltfAsync = async function (options) {
     loaderOptions.gltfResource = Resource.createIfNeeded(gltf);
   }
 
-  const loader = new GltfLoader(loaderOptions);
+  const loader = new GltfSource(loaderOptions);
 
   const is3DTiles = defined(options.content);
   const type = is3DTiles ? ModelType.TILE_GLTF : ModelType.GLTF;
@@ -3481,7 +3481,7 @@ Model.fromGltfAsync = async function (options) {
     // resources are created in the model's update() as the frameState is needed
     await loader.load();
   } catch (error) {
-    loader.destroy();
+    loader.unload();
     throw ModelUtility.getError("model", resource, error);
   }
 
@@ -3541,7 +3541,7 @@ Model.fromB3dm = async function (options) {
     const model = new Model(modelOptions);
     return model;
   } catch (error) {
-    loader.destroy();
+    loader.unload();
     throw error;
   }
 };
@@ -3554,7 +3554,7 @@ Model.fromPnts = async function (options) {
     arrayBuffer: options.arrayBuffer,
     byteOffset: options.byteOffset,
   };
-  const loader = new PntsLoader(loaderOptions);
+  const loader = new PntsSource(loaderOptions);
 
   try {
     await loader.load();
@@ -3567,7 +3567,7 @@ Model.fromPnts = async function (options) {
     const model = new Model(modelOptions);
     return model;
   } catch (error) {
-    loader.destroy();
+    loader.unload();
     throw error;
   }
 };
@@ -3600,7 +3600,7 @@ Model.fromI3dm = async function (options) {
     const model = new Model(modelOptions);
     return model;
   } catch (error) {
-    loader.destroy();
+    loader.unload();
     throw error;
   }
 };
@@ -3612,7 +3612,7 @@ Model.fromGeoJson = async function (options) {
   const loaderOptions = {
     geoJson: options.geoJson,
   };
-  const loader = new GeoJsonLoader(loaderOptions);
+  const loader = new GeoJsonSource(loaderOptions);
 
   try {
     await loader.load();
@@ -3625,7 +3625,7 @@ Model.fromGeoJson = async function (options) {
     const model = new Model(modelOptions);
     return model;
   } catch (error) {
-    loader.destroy();
+    loader.unload();
     throw error;
   }
 };

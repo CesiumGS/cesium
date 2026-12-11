@@ -1,7 +1,7 @@
 import { Cartesian3, Math as CesiumMath, Matrix4, combine } from "@cesium/core";
 import {
   Axis,
-  GltfLoader,
+  GltfSource,
   I3dmLoader,
   InstanceAttributeSemantic,
   InstancingPipelineStage,
@@ -133,9 +133,9 @@ describe(
     }
 
     async function loadGltf(gltfPath, options) {
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
+      const gltfSource = new GltfSource(getOptions(gltfPath, options));
       const gpuResources = await loadModelGpuResources(
-        gltfLoader,
+        gltfSource,
         scene,
         options,
       );

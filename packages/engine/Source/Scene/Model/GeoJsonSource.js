@@ -17,7 +17,6 @@ import JsonMetadataTable from "../JsonMetadataTable.js";
 import MetadataSchema from "../MetadataSchema.js";
 import ModelComponents from "../ModelComponents.js";
 import PropertyTable from "../PropertyTable.js";
-import ResourceLoader from "../ResourceLoader.js";
 import StructuralMetadata from "../StructuralMetadata.js";
 import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 
@@ -30,19 +29,18 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
  *   <li>Only WGS84 geographic coordinates are supported.</li>
  * </ul>
  * <p>
- * Implements the {@link ResourceLoader} interface.
+ * Implements the {@link ModelSource} interface.
  * </p>
  *
+ * @implements {ModelSource}
  * @private
  */
-class GeoJsonLoader extends ResourceLoader {
+class GeoJsonSource {
   /**
    * @param {object} options Object with the following properties:
    * @param {object} options.geoJson The GeoJson object.
    */
   constructor(options) {
-    super();
-
     options = options ?? Frozen.EMPTY_OBJECT;
 
     //>>includeStart('debug', pragmas.debug);
@@ -52,18 +50,6 @@ class GeoJsonLoader extends ResourceLoader {
     this._geoJson = options.geoJson;
     this._components = undefined;
     this._unloaded = false;
-  }
-
-  /**
-   * The cache key of the resource.
-   *
-   *
-   * @type {string}
-   * @readonly
-   * @private
-   */
-  get cacheKey() {
-    return undefined;
   }
 
   /**
@@ -90,8 +76,19 @@ class GeoJsonLoader extends ResourceLoader {
   }
 
   /**
+   * The loader of the glTF JSON, which GeoJSON has none of.
+   *
+   * @type {undefined}
+   * @readonly
+   * @private
+   */
+  get gltfJsonLoader() {
+    return undefined;
+  }
+
+  /**
    * Loads the resource.
-   * @returns {Promise<GeoJsonLoader>} A promise which resolves to the loader when the resource loading is completed.
+   * @returns {Promise<GeoJsonSource>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
   async load() {
@@ -673,4 +670,4 @@ function parse(geoJson) {
   return components;
 }
 
-export default GeoJsonLoader;
+export default GeoJsonSource;
