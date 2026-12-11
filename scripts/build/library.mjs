@@ -22,7 +22,7 @@
 // bundled into the package; the build fails naming it instead.
 import { readFileSync } from "node:fs";
 import { builtinModules } from "node:module";
-import { join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { build } from "vite";
 import { basisTranscoderEsm } from "./basisTranscoderEsm.ts";
 import { skyPackGuard } from "./vitePluginSkyPack.ts";
@@ -170,6 +170,7 @@ export async function buildLibrary(packageDir, options = {}) {
   const outDir = options.outDir ?? join(dir, "dist");
   const entries = entriesOf(dir);
   const src = join(dir, "src");
+  const srcMarker = `${basename(dirname(dir))}/${basename(dir)}/src/`;
   const result = await build({
     configFile: false,
     root: dir,
@@ -204,7 +205,21 @@ export async function buildLibrary(packageDir, options = {}) {
           format: "es",
           preserveModules: true,
           preserveModulesRoot: src,
-          entryFileNames: "[name].js",
+          // The module's path under src/. Under Vite 8.0.16 (rolldown 1.0.3),
+          // preserveModulesRoot didn't take effect once the graph held a
+          // module outside src/ (the `?url` stubs of @cesium/runtime-wasm,
+          // found on Windows), and every module landed under
+          // dist/packages/<name>/src/. Strip that prefix here, so the layout
+          // is the same either way (the entries' exports, checkBundle).
+          entryFileNames: (chunk) => {
+            const at = chunk.name.indexOf(srcMarker);
+            if (at < 0) {
+              return "[name].js";
+            }
+            // A module with a query (`x.ts?worker&url`) is named by its file.
+            const [file, query] = chunk.name.slice(at + srcMarker.length).split("?");
+            return `${query === undefined ? file : file.replace(/\.[cm]?[jt]sx?$/, "")}.js`;
+          },
           assetFileNames: ASSETS.assetFileNames,
         },
       },

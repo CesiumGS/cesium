@@ -18,6 +18,26 @@ export interface CurvilinearScale {
   readonly range?: readonly [number, number];
 }
 
+/** A view's own reading of a scale (`View.setParameter`), by the scale it reads for. */
+const boundScales = new WeakMap<CurvilinearScale, CurvilinearScale>();
+
+/** @internal Records that `bound` is a view's own reading of `source`. */
+export function bindScale(
+  bound: CurvilinearScale,
+  source: CurvilinearScale,
+): void {
+  boundScales.set(bound, source);
+}
+
+/**
+ * @internal The scale `scale` reads for: the world's parameter behind a
+ * view's own reading of it, else `scale` itself. What keys on a world's
+ * parameter (its GPU weight, whether a view overrides it) keys on this.
+ */
+export function sourceScale(scale: CurvilinearScale): CurvilinearScale {
+  return boundScales.get(scale) ?? scale;
+}
+
 /**
  * The marker of a curvilinear map that scales heights above a reference ellipsoid
  * (docs/design/geometry-through-placement-review.md, increment 4): `forward(p) = p + (factor − 1)·h·n̂`, with `h`

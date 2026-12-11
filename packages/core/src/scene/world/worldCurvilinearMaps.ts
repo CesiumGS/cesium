@@ -49,6 +49,7 @@
 // (later).
 import {
   curvilinearScaleOf,
+  sourceScale,
   withFrozenScales,
   withScalesAt,
   withoutScales,
@@ -1609,9 +1610,11 @@ export class WorldCurvilinearMaps {
         return undefined;
       }
     }
-    return this.world.scene.parameters.has(step.curvilinearMap.scale!)
-      ? step.curvilinearMap.scale
-      : undefined;
+    // The first view's route may read its own value (`View.setParameter`):
+    // the weight is the world's parameter behind it, so every view's draws
+    // share it and a view's override is seen (`#overridden`).
+    const scale = sourceScale(step.curvilinearMap.scale!);
+    return this.world.scene.parameters.has(scale) ? scale : undefined;
   }
 
   /**

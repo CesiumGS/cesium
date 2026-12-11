@@ -316,6 +316,16 @@ export const assembly: Scene = {
     const markers = [createMarker(host), createMarker(host)];
     const fill = () => {
       host.graph.refresh();
+      // The last pick in the Assembly node follows t: its own point through
+      // its explode node now.
+      if (last) {
+        const now = host.queries.pointIn(
+          { frame: last.frame, position: last.local },
+          last.frame.parent!,
+          last.view,
+        );
+        placed.textContent = `${Array.from(now.position, (x) => x.toFixed(3)).join(", ")} m`;
+      }
       const [a, b] = ends;
       if (!a || !b) {
         lengths.true.textContent =
@@ -338,16 +348,23 @@ export const assembly: Scene = {
         ),
       );
       lengths.assembly.textContent = mm(inAssembly.distance);
-      lengths.drawn.textContent =
-        a.view === b.view
-          ? mm(
-              Math.hypot(
-                b.drawn[0]! - a.drawn[0]!,
-                b.drawn[1]! - a.drawn[1]!,
-                b.drawn[2]! - a.drawn[2]!,
-              ),
-            )
-          : "–";
+      // Where each end is drawn now: its own point carried to the view's
+      // render space through its explode node at the current t, so this
+      // follows the slider as the Assembly node's distance does.
+      const drawnNow = (e: End) =>
+        host.queries.pointIn(
+          { frame: e.frame, position: e.local },
+          host.itrf,
+          e.view,
+        ).position;
+      if (a.view === b.view) {
+        const [pa, pb] = [drawnNow(a), drawnNow(b)];
+        lengths.drawn.textContent = mm(
+          Math.hypot(pb[0]! - pa[0]!, pb[1]! - pa[1]!, pb[2]! - pa[2]!),
+        );
+      } else {
+        lengths.drawn.textContent = "–";
+      }
     };
     const stopPicks = host.onPick(({ pick, view: v, frame }: ScenePick) => {
       const i = frame ? frames.indexOf(frame) : -1;

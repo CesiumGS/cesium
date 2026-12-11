@@ -3,6 +3,7 @@
 import { shownWorld } from "./shownWorld.ts";
 import type { FrameKey } from "../camera/frameResolver.ts";
 import {
+  bindScale,
   routeForward,
   withFrozenScales,
   type Route,
@@ -294,6 +295,7 @@ function boundCurvilinearMap(
         return scale.range;
       },
     } satisfies CurvilinearScale;
+    bindScale(own, scale);
     view.anchorState.viewScales.set(scale, own);
   }
   return Object.create(curvilinearMap, {

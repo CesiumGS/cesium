@@ -583,6 +583,32 @@ describe("the acceptance world", () => {
       }),
     ).toThrow(/billboard/);
   });
+
+  it("keeps terrain's weight the world's parameter when the first view sets its own value", () => {
+    const s = setup();
+    const { world, earth } = s;
+    const asset = terrainAsset();
+    const center = asset.draws[0]!.matrix;
+    const tile = world.addDraw({
+      mesh: world.addMesh(meshOf(asset)),
+      parent: earth,
+      origin: Float64Array.of(center[12]!, center[13]!, center[14]!),
+    });
+    world.setDrawGeometricError(tile, 5);
+    world.setDrawHeightNormal(tile, heightNormalInfo(asset)!);
+    // The view's route is made before any draw: set its own value first, so
+    // the anchor is made from the view's own reading of the parameter.
+    s.view.setParameter(s.scale, 0.3);
+    s.step();
+    s.step();
+    expect(world.curvilinearMaps.status(tile)).toMatchObject({ exact: true });
+    const weight = drawTerms(world, tile)!.at(-1)!.weight;
+    // One weight for every view: the world's parameter (1), never this
+    // view's 0.3 written in as a constant for all of them.
+    expect(weight.factors.map((f) => f.parameter)).toEqual([s.scale]);
+    expect(weightOf(weight)).toBeCloseTo(K - 1, 12);
+    s.view.setParameter(s.scale, undefined);
+  });
 });
 
 describe("curvilinearAt", () => {
