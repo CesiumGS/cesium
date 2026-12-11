@@ -212,7 +212,8 @@ const paddedMinScratch = new Cartesian3();
 const transformedMaxScratch = new Cartesian3();
 const transformedMinScratch = new Cartesian3();
 const cornerScratch = new Cartesian3();
-const inverseNodeTransformScratch = new Matrix4();
+const centerScratch = new Cartesian3();
+const nodeOriginScratch = new Cartesian3();
 
 function transformBox(min, max, matrix, resultMin, resultMax) {
   Cartesian3.fromElements(
@@ -312,16 +313,31 @@ ModelUtility.getPositionMinMax = function (
     );
 
     if (defined(instancingNodeTransform)) {
-      // The bounds are returned in the primitive's coordinates.
-      transformBox(
+      // A sphere about the primitive's origin keeps the bounds without inverting the node transform, which may be singular.
+      const center = Cartesian3.midpoint(
         positionMin,
         positionMax,
-        Matrix4.inverse(instancingNodeTransform, inverseNodeTransformScratch),
-        transformedMinScratch,
+        centerScratch,
+      );
+      const nodeOrigin = Matrix4.getTranslation(
+        instancingNodeTransform,
+        nodeOriginScratch,
+      );
+      const maximumScale = Matrix4.getMaximumScale(instancingNodeTransform);
+      const radius =
+        maximumScale > 0.0
+          ? (Cartesian3.distance(nodeOrigin, center) +
+              0.5 * Cartesian3.distance(positionMin, positionMax)) /
+            maximumScale
+          : 0.0;
+      const halfSize = radius / Math.sqrt(3.0);
+      positionMax = Cartesian3.fromElements(
+        halfSize,
+        halfSize,
+        halfSize,
         transformedMaxScratch,
       );
-      positionMin = transformedMinScratch;
-      positionMax = transformedMaxScratch;
+      positionMin = Cartesian3.negate(positionMax, transformedMinScratch);
     }
   }
 

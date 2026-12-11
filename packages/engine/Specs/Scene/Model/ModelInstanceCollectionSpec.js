@@ -254,6 +254,29 @@ describe(
       expect({ scene, time }).notToRender(background);
     });
 
+    it("loads a glTF with a zero-scale node", async function () {
+      const gltf = await Resource.fetchJson(boxWithOffsetUrl);
+      gltf.nodes[0].scale = [1.0, 0.0, 1.0];
+      delete gltf.nodes[0].matrix;
+
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: `data:model/gltf+json;base64,${btoa(JSON.stringify(gltf))}`,
+        instances: [
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+          },
+        ],
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      expect(collection.ready).toBe(true);
+    });
+
     it("applies the glTF transform inside each instance", async function () {
       const modelMatrix =
         FixedFrameTransforms.eastNorthUpToFixedFrame(positionA);

@@ -275,13 +275,45 @@ describe("Scene/Model/ModelUtility", function () {
       Matrix4.fromTranslation(new Cartesian3(5, 0, 0)),
     );
 
-    const radius = Math.sqrt(5.5 * 5.5 + 0.5);
+    const padding = Math.sqrt(5.5 * 5.5 + 0.5);
+    const halfSize = (5.0 + padding * Math.sqrt(3.0)) / Math.sqrt(3.0);
     expect(minMax.min).toEqualEpsilon(
-      new Cartesian3(-radius - 5, -radius, -radius),
+      new Cartesian3(-halfSize, -halfSize, -halfSize),
       CesiumMath.EPSILON14,
     );
     expect(minMax.max).toEqualEpsilon(
-      new Cartesian3(radius - 5, radius, radius),
+      new Cartesian3(halfSize, halfSize, halfSize),
+      CesiumMath.EPSILON14,
+    );
+  });
+
+  it("getPositionMinMax bounds world-space instances with a zero-scale node", function () {
+    const attributes = [
+      {
+        semantic: "POSITION",
+        max: new Cartesian3(0.5, 0.5, 0.5),
+        min: new Cartesian3(-0.5, -0.5, -0.5),
+      },
+    ];
+    const mockPrimitive = {
+      attributes: attributes,
+    };
+
+    const minMax = ModelUtility.getPositionMinMax(
+      mockPrimitive,
+      new Cartesian3(0, 0, 0),
+      new Cartesian3(0, 0, 0),
+      1.0,
+      Matrix4.fromScale(new Cartesian3(1.0, 0.0, 1.0)),
+    );
+
+    const halfSize = Math.sqrt(0.5);
+    expect(minMax.min).toEqualEpsilon(
+      new Cartesian3(-halfSize, -halfSize, -halfSize),
+      CesiumMath.EPSILON14,
+    );
+    expect(minMax.max).toEqualEpsilon(
+      new Cartesian3(halfSize, halfSize, halfSize),
       CesiumMath.EPSILON14,
     );
   });
