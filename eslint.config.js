@@ -135,6 +135,24 @@ export default [
     },
   },
   {
+    // The core rule reports parameter names in function types as unused.
+    // The core rule also reports interfaces and namespaces that share a name.
+    files: [
+      "packages/*/Source/**/*.ts",
+      "packages/gltf/SchemaTypes/**/*.ts",
+      "packages/gltf/gltf.entry.d.ts",
+    ],
+    rules: {
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { vars: "all", args: "none", caughtErrors: "none" },
+      ],
+      "no-redeclare": "off",
+      "@typescript-eslint/no-redeclare": "error",
+    },
+  },
+  {
     files: ["**/*.js"],
     plugins: { jsdoc },
     settings: {
