@@ -2,7 +2,6 @@
 
 import { Color } from "@cesium/core";
 import VectorPrimitive from "./VectorPrimitive.js";
-import BlendOption from "./BlendOption.js";
 import renderBufferPointCollection from "./renderBufferPointCollection.js";
 
 /** @import FrameState from "./FrameState.js"; */
@@ -18,14 +17,14 @@ import renderBufferPointCollection from "./renderBufferPointCollection.js";
  * @property {Color|function(BufferPoint): Color} [outlineColor=Color.BLACK] Outline color of each circle.
  * @property {number|function(BufferPoint): number} [outlineWidth=0.0] Outline width of each circle, in pixels.
  * @property {function(BufferPoint): boolean} [filter] Whether each point is drawn. Points hidden with {@link BufferPrimitive#show} are never drawn. Callbacks are not evaluated for points that are not drawn.
- * @property {BlendOption} [blendOption=BlendOption.TRANSLUCENT] Determines how the circles are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}.
  * @property {boolean} [show=true] Whether the vector primitive is drawn.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
 /**
  * Draws the points of a {@link BufferPointCollection} as screen-space circles
- * with a fill and an outline.
+ * with a fill and an outline. Fully opaque fragments are drawn opaque and the
+ * others translucent.
  *
  * <p>Each visual property is either one value for every point, or a callback
  * returning the value for a given point. The point passed to a callback is
@@ -80,14 +79,6 @@ class CircleVectorPrimitive extends VectorPrimitive {
     this.outlineColor = cloneColor(options.outlineColor ?? Color.BLACK);
     this.outlineWidth = options.outlineWidth ?? 0.0;
     this.filter = options.filter;
-
-    /**
-     * Determines how the circles are blended with the scene. Must be
-     * {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}.
-     * @type {BlendOption}
-     * @default BlendOption.TRANSLUCENT
-     */
-    this.blendOption = options.blendOption ?? BlendOption.TRANSLUCENT;
   }
 
   /**

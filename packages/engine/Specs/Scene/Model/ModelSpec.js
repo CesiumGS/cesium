@@ -41,6 +41,7 @@ import {
   JobScheduler,
   Model,
   ModelFeature,
+  ModelPrimitive,
   ModelSceneGraph,
   ModelUtility,
   Pass,
@@ -884,6 +885,121 @@ describe(
         expect(rgba[0]).toBeLessThan(50);
         expect(rgba[1]).toBeLessThan(50);
         expect(rgba[2]).toBeLessThan(50);
+      });
+    });
+
+    it("renders custom shader reading a property table with a padded buffer view", async function () {
+      if (!scene.context.webgl2) {
+        return;
+      }
+
+      // 3 VEC3 float32 positions (36 bytes) + 3 UINT16 values (6 bytes) stored
+      // in an 8-byte-padded bufferView.
+      const buffer = new ArrayBuffer(48);
+      new Float32Array(buffer, 0, 9).set([
+        -0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.01, 0.0, 0.0,
+      ]);
+      new Uint16Array(buffer, 40, 4).set([40000, 40000, 40000, 0]);
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(buffer)));
+
+      const gltf = {
+        asset: { version: "2.0" },
+        extensionsUsed: ["EXT_mesh_features", "EXT_structural_metadata"],
+        scenes: [{ nodes: [0] }],
+        nodes: [{ mesh: 0 }],
+        meshes: [
+          {
+            primitives: [
+              {
+                mode: 0,
+                attributes: { POSITION: 0 },
+                extensions: {
+                  EXT_mesh_features: {
+                    featureIds: [{ featureCount: 3, propertyTable: 0 }],
+                  },
+                },
+              },
+            ],
+          },
+        ],
+        accessors: [
+          {
+            bufferView: 0,
+            componentType: 5126,
+            count: 3,
+            type: "VEC3",
+            min: [-0.01, 0.0, 0.0],
+            max: [0.01, 0.0, 0.0],
+          },
+        ],
+        bufferViews: [
+          { buffer: 0, byteOffset: 0, byteLength: 36, target: 34962 },
+          { buffer: 0, byteOffset: 40, byteLength: 8 },
+        ],
+        buffers: [
+          {
+            byteLength: 48,
+            uri: `data:application/octet-stream;base64,${base64}`,
+          },
+        ],
+        extensions: {
+          EXT_structural_metadata: {
+            schema: {
+              id: "padded_schema",
+              classes: {
+                point: {
+                  properties: {
+                    intensity: { type: "SCALAR", componentType: "UINT16" },
+                  },
+                },
+              },
+            },
+            propertyTables: [
+              {
+                name: "points",
+                class: "point",
+                count: 3,
+                properties: {
+                  intensity: { values: 1 },
+                },
+              },
+            ],
+          },
+        },
+      };
+
+      const customShader = new CustomShader({
+        vertexShaderText: `
+          void vertexMain(VertexInput vsInput, inout czm_modelVertexOutput vsOutput)
+          {
+            vsOutput.pointSize = 16.0;
+          }
+        `,
+        fragmentShaderText: `
+          void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material)
+          {
+            material.diffuse = (fsInput.metadata.intensity == 40000u)
+              ? vec3(0.0, 1.0, 0.0)
+              : vec3(1.0, 0.0, 0.0);
+          }
+        `,
+      });
+
+      await loadAndZoomToModelAsync(
+        {
+          gltf: gltf,
+          customShader: customShader,
+        },
+        scene,
+      );
+
+      expect({
+        scene: scene,
+        time: defaultDate,
+      }).toRenderAndCall(function (rgba) {
+        expect(rgba[0]).toEqual(0);
+        expect(rgba[1]).toBeGreaterThan(200);
+        expect(rgba[2]).toEqual(0);
       });
     });
 
@@ -4666,6 +4782,335 @@ describe(
         // The model's bounding sphere doesn't account for animations,
         // so the camera will not account for the node's new transform.
         verifyRender(model, false);
+      });
+    });
+
+    describe("nodes", function () {
+      it("nodes throws when model is not ready", async function () {
+        const model = await Model.fromGltfAsync({
+          gltf: boxArticulationsUrl,
+        });
+
+        expect(function () {
+          return model.nodes;
+        }).toThrowDeveloperError();
+      });
+
+      it("rootNodes throws when model is not ready", async function () {
+        const model = await Model.fromGltfAsync({
+          gltf: boxArticulationsUrl,
+        });
+
+        expect(function () {
+          return model.rootNodes;
+        }).toThrowDeveloperError();
+      });
+
+      it("exposes every node, including unnamed nodes", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: dracoCesiumManUrl },
+          scene,
+        );
+        const nodes = model.nodes;
+
+        // CesiumMan's nodes are all unnamed.
+        expect(nodes.length).toBe(22);
+        for (let i = 0; i < nodes.length; i++) {
+          expect(nodes[i].id).toBe(i);
+          expect(nodes[i].name).toBeUndefined();
+        }
+      });
+
+      it("builds the node hierarchy with parent and children", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: dracoCesiumManUrl },
+          scene,
+        );
+        const rootNodes = model.rootNodes;
+        expect(rootNodes.length).toBe(1);
+        expect(rootNodes[0].parent).toBeUndefined();
+
+        // Walking from the roots reaches every node exactly once, and each
+        // child points back to its parent.
+        const visited = new Set();
+        const stack = [...rootNodes];
+        while (stack.length > 0) {
+          const node = stack.pop();
+          expect(visited.has(node)).toBe(false);
+          visited.add(node);
+          for (const child of node.children) {
+            expect(child.parent).toBe(node);
+            stack.push(child);
+          }
+        }
+        expect(visited.size).toBe(model.nodes.length);
+      });
+
+      it("exposes multiple root nodes in scene order", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxUnlitUrl },
+          scene,
+        );
+        const rootNodes = model.rootNodes;
+
+        expect(rootNodes.length).toBe(2);
+        expect(rootNodes[0].name).toBe("Orange Object");
+        expect(rootNodes[1].name).toBe("Blue Object");
+        expect(rootNodes[0].parent).toBeUndefined();
+        expect(rootNodes[1].parent).toBeUndefined();
+      });
+
+      it("getNode returns the same instance as nodes", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+
+        const node = model.getNode("Root");
+        expect(node).toBe(model.nodes[node.id]);
+      });
+
+      it("node arrays are frozen", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: dracoCesiumManUrl },
+          scene,
+        );
+
+        expect(Object.isFrozen(model.nodes)).toBe(true);
+        expect(Object.isFrozen(model.rootNodes)).toBe(true);
+        for (const node of model.nodes) {
+          expect(Object.isFrozen(node.children)).toBe(true);
+        }
+      });
+
+      function expectedWorldMatrix(model, node) {
+        // Composes the current local matrices, independent of cached values.
+        let expected = Matrix4.clone(node.matrix);
+        for (let n = node.parent; defined(n); n = n.parent) {
+          expected = Matrix4.multiply(n.matrix, expected, new Matrix4());
+        }
+        return Matrix4.multiply(
+          model.sceneGraph.computedModelMatrix,
+          expected,
+          new Matrix4(),
+        );
+      }
+
+      it("computeWorldMatrix returns the node's world transform", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const node = model.getNode("Mesh");
+
+        model.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(10.0, 20.0, 30.0),
+          new Matrix4(),
+        );
+        node.parent.matrix = Matrix4.fromTranslation(
+          new Cartesian3(1.0, 2.0, 3.0),
+          new Matrix4(),
+        );
+        node.matrix = Matrix4.fromTranslation(
+          new Cartesian3(4.0, 5.0, 6.0),
+          new Matrix4(),
+        );
+        scene.renderForSpecs();
+
+        const result = new Matrix4();
+        const returned = node.computeWorldMatrix(result);
+        expect(returned).toBe(result);
+        expect(returned).toEqualEpsilon(
+          expectedWorldMatrix(model, node),
+          CesiumMath.EPSILON14,
+        );
+      });
+
+      it("computeWorldMatrix reflects a node matrix change after the next update", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const node = model.getNode("Mesh");
+        const before = node.computeWorldMatrix(new Matrix4());
+
+        node.matrix = Matrix4.fromTranslation(
+          new Cartesian3(1.0, 2.0, 3.0),
+          new Matrix4(),
+        );
+        expect(node.computeWorldMatrix(new Matrix4())).toEqual(before);
+
+        scene.renderForSpecs();
+        const result = node.computeWorldMatrix(new Matrix4());
+        expect(result).not.toEqual(before);
+        expect(result).toEqualEpsilon(
+          expectedWorldMatrix(model, node),
+          CesiumMath.EPSILON14,
+        );
+      });
+
+      it("computeWorldMatrix reflects an ancestor matrix change after the next update", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const node = model.getNode("Mesh");
+        const parent = node.parent;
+        expect(parent).toBeDefined();
+        const before = node.computeWorldMatrix(new Matrix4());
+
+        parent.matrix = Matrix4.fromTranslation(
+          new Cartesian3(4.0, 5.0, 6.0),
+          new Matrix4(),
+        );
+        expect(node.computeWorldMatrix(new Matrix4())).toEqual(before);
+
+        scene.renderForSpecs();
+        const result = node.computeWorldMatrix(new Matrix4());
+        expect(result).not.toEqual(before);
+        expect(result).toEqualEpsilon(
+          expectedWorldMatrix(model, node),
+          CesiumMath.EPSILON14,
+        );
+      });
+
+      it("computeWorldMatrix reflects a model matrix change after the next update", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const node = model.getNode("Mesh");
+        const before = node.computeWorldMatrix(new Matrix4());
+
+        model.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(10.0, 20.0, 30.0),
+          new Matrix4(),
+        );
+        expect(node.computeWorldMatrix(new Matrix4())).toEqual(before);
+
+        scene.renderForSpecs();
+        const result = node.computeWorldMatrix(new Matrix4());
+        expect(result).not.toEqual(before);
+        expect(result).toEqualEpsilon(
+          expectedWorldMatrix(model, node),
+          CesiumMath.EPSILON14,
+        );
+      });
+
+      it("computeWorldMatrix restores the original transform when matrix is undefined", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const node = model.getNode("Mesh");
+        const before = node.computeWorldMatrix(new Matrix4());
+
+        node.matrix = Matrix4.fromTranslation(
+          new Cartesian3(1.0, 2.0, 3.0),
+          new Matrix4(),
+        );
+        scene.renderForSpecs();
+        expect(node.computeWorldMatrix(new Matrix4())).not.toEqual(before);
+
+        node.matrix = undefined;
+        scene.renderForSpecs();
+        expect(node.computeWorldMatrix(new Matrix4())).toEqualEpsilon(
+          before,
+          CesiumMath.EPSILON14,
+        );
+      });
+    });
+
+    describe("primitives", function () {
+      it("exposes a node's primitives", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+
+        // In BoxArticulations, "Mesh" owns the geometry and "Root" is a
+        // transform-only parent.
+        const meshNode = model.getNode("Mesh");
+        expect(meshNode.primitives.length).toBe(1);
+        expect(meshNode.primitives[0]).toBeInstanceOf(ModelPrimitive);
+        expect(meshNode.primitives[0].node).toBe(meshNode);
+
+        const rootNode = model.getNode("Root");
+        expect(rootNode.primitives.length).toBe(0);
+      });
+
+      it("hiding a primitive hides only that primitive", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { gltf: boxArticulationsUrl },
+          scene,
+        );
+        const primitive = model.getNode("Mesh").primitives[0];
+        expect(primitive.show).toBe(true);
+        verifyRender(model, true);
+
+        primitive.show = false;
+        verifyRender(model, false);
+
+        primitive.show = true;
+        verifyRender(model, true);
+      });
+
+      it("hiding one primitive of a node leaves its siblings visible", async function () {
+        // MorphPrimitivesTest's "mesh" node owns two primitives.
+        const model = await loadAndZoomToModelAsync(
+          { url: morphPrimitivesTestUrl },
+          scene,
+        );
+        const node = model.getNode("mesh");
+        expect(node.primitives.length).toBe(2);
+        const [first, second] = node.primitives;
+
+        const commandList = scene.frameState.commandList;
+        function isDrawn(primitive) {
+          const command =
+            primitive._runtimePrimitive.drawCommand._originalCommand.command;
+          return commandList.includes(command);
+        }
+
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(true);
+        expect(isDrawn(second)).toBe(true);
+
+        first.show = false;
+        scene.renderForSpecs();
+        expect(first.show).toBe(false);
+        expect(second.show).toBe(true);
+        expect(node.show).toBe(true);
+        expect(isDrawn(first)).toBe(false);
+        expect(isDrawn(second)).toBe(true);
+
+        second.show = false;
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(false);
+        expect(isDrawn(second)).toBe(false);
+        expect(commandList.length).toBe(0);
+
+        first.show = true;
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(true);
+        expect(isDrawn(second)).toBe(false);
+
+        second.show = true;
+        scene.renderForSpecs();
+        expect(isDrawn(first)).toBe(true);
+        expect(isDrawn(second)).toBe(true);
+      });
+
+      it("primitives arrays are frozen", async function () {
+        const model = await loadAndZoomToModelAsync(
+          { url: morphPrimitivesTestUrl },
+          scene,
+        );
+
+        expect(model.getNode("mesh").primitives.length).toBe(2);
+        for (const node of model.nodes) {
+          expect(Object.isFrozen(node.primitives)).toBe(true);
+        }
       });
     });
 
