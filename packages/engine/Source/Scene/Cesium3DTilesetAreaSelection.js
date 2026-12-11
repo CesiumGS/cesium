@@ -14,158 +14,45 @@ import {
 } from "@cesium/core";
 /** @import Cesium3DTile from "./Cesium3DTile.js"; */
 
-/**
- * Creates an empty box for {@link computeBox}.
- *
- * @returns {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} The box.
- * @private
- */
-function createBox() {
-  return {
-    center: new Cartesian3(),
-    axes: [new Cartesian3(), new Cartesian3(), new Cartesian3()],
-    halfLengths: [0.0, 0.0, 0.0],
-  };
-}
+const scratchColumns = [new Cartesian3(), new Cartesian3(), new Cartesian3()];
+const scratchNormal = new Cartesian3();
 
 /**
- * Splits an oriented bounding box into its center, three unit axes, and the
- * half length along each axis. A box with one zero-length axis is flat: that
- * axis becomes the normal of the other two, with a half length of 0. A box
- * that is flat in more than one direction is a line or a point. An area
- * throws for it. A tile keeps zero axes, which the tests never separate on,
- * so the test stays conservative.
+ * Checks that a box area is flat in at most one direction. A box with more
+ * than one zero-length axis, or with one zero-length axis and the other two
+ * parallel, is a line or a point.
  *
- * @param {OrientedBoundingBox} obb The box.
- * @param {boolean} isArea Whether the box is an area. An area throws when it is flat in more than one direction.
- * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} result The box to store the result in.
- * @returns {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} The box.
+ * @param {OrientedBoundingBox} box The box.
  * @exception {DeveloperError} options.area must not be flat in more than one direction.
  * @private
  */
-function computeBox(obb, isArea, result) {
-  Cartesian3.clone(obb.center, result.center);
-
+function checkBoxArea(box) {
   let flatIndex = -1;
   let flatCount = 0;
   for (let i = 0; i < 3; ++i) {
-    const axis = Matrix3.getColumn(obb.halfAxes, i, result.axes[i]);
-    const length = Cartesian3.magnitude(axis);
-    if (length < CesiumMath.EPSILON10) {
-      Cartesian3.clone(Cartesian3.ZERO, axis);
-      result.halfLengths[i] = 0.0;
+    const column = Matrix3.getColumn(box.halfAxes, i, scratchColumns[i]);
+    if (Cartesian3.magnitude(column) < CesiumMath.EPSILON10) {
       flatIndex = i;
       ++flatCount;
-    } else {
-      Cartesian3.divideByScalar(axis, length, axis);
-      result.halfLengths[i] = length;
     }
   }
 
   if (flatCount === 1) {
-    // A flat box: the flat axis is perpendicular to the other two
-    const normal = Cartesian3.cross(
-      result.axes[(flatIndex + 1) % 3],
-      result.axes[(flatIndex + 2) % 3],
-      result.axes[flatIndex],
-    );
-    const length = Cartesian3.magnitude(normal);
-    if (length < CesiumMath.EPSILON10) {
+    const first = scratchColumns[(flatIndex + 1) % 3];
+    const second = scratchColumns[(flatIndex + 2) % 3];
+    const normal = Cartesian3.cross(first, second, scratchNormal);
+    const lengths = Cartesian3.magnitude(first) * Cartesian3.magnitude(second);
+    if (Cartesian3.magnitude(normal) < CesiumMath.EPSILON10 * lengths) {
       // The other two axes are parallel, so the box is a line
-      Cartesian3.clone(Cartesian3.ZERO, normal);
       flatCount = 2;
-    } else {
-      Cartesian3.divideByScalar(normal, length, normal);
     }
   }
 
-  if (isArea && flatCount > 1) {
+  if (flatCount > 1) {
     throw new DeveloperError(
       "options.area must not be flat in more than one direction.",
     );
   }
-  return result;
-}
-
-const scratchOffset = new Cartesian3();
-const scratchAxis = new Cartesian3();
-const scratchTileBox = createBox();
-
-/**
- * Computes the squared distance from a point to a box. It is 0 when the point
- * is inside.
- *
- * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} box The box.
- * @param {Cartesian3} point The point.
- * @returns {number} The squared distance.
- * @private
- */
-function boxDistanceSquaredTo(box, point) {
-  const offset = Cartesian3.subtract(point, box.center, scratchOffset);
-  let distanceSquared = 0.0;
-  for (let i = 0; i < 3; ++i) {
-    const excess =
-      Math.abs(Cartesian3.dot(offset, box.axes[i])) - box.halfLengths[i];
-    if (excess > 0.0) {
-      distanceSquared += excess * excess;
-    }
-  }
-  return distanceSquared;
-}
-
-/**
- * Whether an axis separates two boxes: their projections onto it do not
- * overlap. The axis does not need to be a unit vector. An axis of about zero
- * length, from parallel edges or a zero axis, never separates.
- *
- * @param {Cartesian3} axis The axis.
- * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} a The first box.
- * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} b The second box.
- * @param {Cartesian3} offset The center of b minus the center of a.
- * @returns {boolean} Whether the axis separates the boxes.
- * @private
- */
-function separates(axis, a, b, offset) {
-  if (Cartesian3.magnitudeSquared(axis) < CesiumMath.EPSILON12) {
-    return false;
-  }
-  let radius = 0.0;
-  for (let i = 0; i < 3; ++i) {
-    radius += a.halfLengths[i] * Math.abs(Cartesian3.dot(a.axes[i], axis));
-    radius += b.halfLengths[i] * Math.abs(Cartesian3.dot(b.axes[i], axis));
-  }
-  return Math.abs(Cartesian3.dot(offset, axis)) > radius;
-}
-
-/**
- * Whether two boxes intersect, by the separating axis test: the boxes are
- * apart exactly when one of the 3 face normals of either box, or one of the 9
- * cross products of an axis of each, separates them.
- *
- * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} a The first box.
- * @param {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}} b The second box.
- * @returns {boolean} Whether the boxes intersect.
- * @private
- */
-function boxesIntersect(a, b) {
-  const offset = Cartesian3.subtract(b.center, a.center, scratchOffset);
-  for (let i = 0; i < 3; ++i) {
-    if (
-      separates(a.axes[i], a, b, offset) ||
-      separates(b.axes[i], a, b, offset)
-    ) {
-      return false;
-    }
-  }
-  for (let i = 0; i < 3; ++i) {
-    for (let j = 0; j < 3; ++j) {
-      const axis = Cartesian3.cross(a.axes[i], b.axes[j], scratchAxis);
-      if (separates(axis, a, b, offset)) {
-        return false;
-      }
-    }
-  }
-  return true;
 }
 
 /**
@@ -395,23 +282,22 @@ class Cesium3DTilesetAreaSelection {
      */
     this._sphere = undefined;
     /**
-     * @type {{center: Cartesian3, axes: Cartesian3[], halfLengths: number[]}|undefined}
+     * @type {OrientedBoundingBox|undefined}
      * @private
      */
     this._box = undefined;
     if (storedArea instanceof BoundingSphere) {
       this._sphere = storedArea;
+    } else if (storedArea instanceof OrientedBoundingBox) {
+      checkBoxArea(storedArea);
+      this._box = storedArea;
     } else {
-      const obb =
-        storedArea instanceof OrientedBoundingBox
-          ? storedArea
-          : OrientedBoundingBox.fromRectangle(
-              storedArea.rectangle,
-              storedArea.minimumHeight,
-              storedArea.maximumHeight,
-              Ellipsoid.default,
-            );
-      this._box = computeBox(obb, true, createBox());
+      this._box = OrientedBoundingBox.fromRectangle(
+        storedArea.rectangle,
+        storedArea.minimumHeight,
+        storedArea.maximumHeight,
+        Ellipsoid.default,
+      );
     }
   }
 
@@ -569,22 +455,16 @@ class Cesium3DTilesetAreaSelection {
 
     const sphere = this._sphere;
     if (defined(sphere)) {
-      const distanceSquared =
-        testVolume instanceof BoundingSphere
-          ? BoundingSphere.distanceSquaredTo(testVolume, sphere.center)
-          : boxDistanceSquaredTo(
-              computeBox(testVolume, false, scratchTileBox),
-              sphere.center,
-            );
+      const distanceSquared = testVolume.distanceSquaredTo(sphere.center);
       return distanceSquared < sphere.radius * sphere.radius;
     }
 
     const box = this._box;
     if (testVolume instanceof BoundingSphere) {
       const radius = testVolume.radius;
-      return boxDistanceSquaredTo(box, testVolume.center) < radius * radius;
+      return box.distanceSquaredTo(testVolume.center) < radius * radius;
     }
-    return boxesIntersect(box, computeBox(testVolume, false, scratchTileBox));
+    return box.intersectOrientedBoundingBox(testVolume);
   }
 
   /**
