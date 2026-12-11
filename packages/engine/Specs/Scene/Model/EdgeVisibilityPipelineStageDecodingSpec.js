@@ -121,6 +121,13 @@ describe("Scene/Model/EdgeVisibilityPipelineStage", function () {
     return primitive;
   }
 
+  // Hand-built primitives keep their buffers and typed arrays on their
+  // attributes and indices
+  const mockGpuResources = {
+    getVertexBuffer: (attribute) => attribute.buffer,
+    getTypedArray: (attributeOrIndices) => attributeOrIndices.typedArray,
+  };
+
   function createMockRenderResources(primitive) {
     const shaderBuilder = new ShaderBuilder();
 
@@ -132,6 +139,7 @@ describe("Scene/Model/EdgeVisibilityPipelineStage", function () {
       },
       model: {
         _pipelineResources: [],
+        gpuResources: mockGpuResources,
       },
     };
   }

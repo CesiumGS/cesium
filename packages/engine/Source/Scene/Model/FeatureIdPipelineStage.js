@@ -355,8 +355,12 @@ function processTexture(
   const uniformName = `u_featureIdTexture_${index}`;
   const uniformMap = renderResources.uniformMap;
   const textureReader = featureIdTexture.textureReader;
+  const gpuResources = renderResources.model.gpuResources;
   uniformMap[uniformName] = function () {
-    return textureReader.texture ?? frameState.context.defaultTexture;
+    return (
+      gpuResources.getTexture(textureReader) ??
+      frameState.context.defaultTexture
+    );
   };
 
   const channels = textureReader.channels;

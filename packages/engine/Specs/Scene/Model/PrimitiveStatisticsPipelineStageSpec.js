@@ -7,7 +7,7 @@ import {
   ResourceCache,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/PrimitiveStatisticsPipelineStage",
@@ -81,32 +81,32 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
-    function mockModel(components) {
+    function mockModel(gpuResources) {
       return {
-        structuralMetadata: components.structuralMetadata,
+        structuralMetadata: gpuResources.components.structuralMetadata,
+        gpuResources: gpuResources,
       };
     }
 
-    function mockRenderResources(components) {
+    function mockRenderResources(gpuResources) {
       return {
         model: {
           statistics: new ModelStatistics(),
-          structuralMetadata: components.structuralMetadata,
+          structuralMetadata: gpuResources.components.structuralMetadata,
+          gpuResources: gpuResources,
         },
         runtimePrimitive: {},
       };
     }
 
     it("counts memory for a model", function () {
-      return loadGltf(boxTextured).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxTextured).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
-        const renderResources = mockRenderResources(components);
+        const renderResources = mockRenderResources(gpuResources);
 
         PrimitiveStatisticsPipelineStage.process(renderResources, primitive);
 
@@ -116,19 +116,26 @@ describe(
         let expectedGeometryLength = 0;
 
         // Positions and normals share a buffer
-        expectedGeometryLength += attributes[0].buffer.sizeInBytes;
+        expectedGeometryLength += gpuResources.getVertexBuffer(
+          attributes[0],
+        ).sizeInBytes;
 
         // Texture coordinates
-        expectedGeometryLength += attributes[2].buffer.sizeInBytes;
+        expectedGeometryLength += gpuResources.getVertexBuffer(
+          attributes[2],
+        ).sizeInBytes;
 
         // Indices
-        expectedGeometryLength += primitive.indices.buffer.sizeInBytes;
+        expectedGeometryLength += gpuResources.getIndexBuffer(
+          primitive.indices,
+        ).sizeInBytes;
 
         const material = primitive.material;
         const metallicRoughness = material.metallicRoughness;
 
-        const expectedTexturesLength =
-          metallicRoughness.baseColorTexture.texture.sizeInBytes;
+        const expectedTexturesLength = gpuResources.getTexture(
+          metallicRoughness.baseColorTexture,
+        ).sizeInBytes;
 
         expect(statistics.pointsLength).toBe(0);
         expect(statistics.trianglesLength).toBe(12);
@@ -139,10 +146,10 @@ describe(
     });
 
     it("counts a shared property table once for multiple primitives", async function () {
-      const gltfLoader = await loadGltf(buildingsMetadata);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(buildingsMetadata);
+      const components = gpuResources.components;
       const primitive = components.nodes[1].primitives[0];
-      const renderResources = mockRenderResources(components);
+      const renderResources = mockRenderResources(gpuResources);
 
       PrimitiveStatisticsPipelineStage.process(renderResources, primitive);
       PrimitiveStatisticsPipelineStage.process(renderResources, primitive);
@@ -153,12 +160,16 @@ describe(
     });
 
     it("_countGeometry computes memory usage for a triangle mesh", function () {
-      return loadGltf(boxTextured).then(function (gltfLoader) {
+      return loadGltf(boxTextured).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
 
-        PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+        PrimitiveStatisticsPipelineStage._countGeometry(
+          statistics,
+          primitive,
+          gpuResources,
+        );
 
         expect(statistics.pointsLength).toBe(0);
         // 6 faces * 2 triangles
@@ -168,25 +179,35 @@ describe(
         let expectedLength = 0;
 
         // Positions and normals share a buffer
-        expectedLength += attributes[0].buffer.sizeInBytes;
+        expectedLength += gpuResources.getVertexBuffer(
+          attributes[0],
+        ).sizeInBytes;
 
         // Texture coordinates
-        expectedLength += attributes[2].buffer.sizeInBytes;
+        expectedLength += gpuResources.getVertexBuffer(
+          attributes[2],
+        ).sizeInBytes;
 
         // Indices
-        expectedLength += primitive.indices.buffer.sizeInBytes;
+        expectedLength += gpuResources.getIndexBuffer(
+          primitive.indices,
+        ).sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
     });
 
     it("_countGeometry computes memory usage for triangle mesh without indices", function () {
-      return loadGltf(triangleWithoutIndices).then(function (gltfLoader) {
+      return loadGltf(triangleWithoutIndices).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
 
-        PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+        PrimitiveStatisticsPipelineStage._countGeometry(
+          statistics,
+          primitive,
+          gpuResources,
+        );
 
         expect(statistics.pointsLength).toBe(0);
         // 1 triangle
@@ -196,7 +217,9 @@ describe(
         let expectedLength = 0;
 
         // Positions
-        expectedLength += attributes[0].buffer.sizeInBytes;
+        expectedLength += gpuResources.getVertexBuffer(
+          attributes[0],
+        ).sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
@@ -209,12 +232,16 @@ describe(
         loadIndicesForWireframe: true,
       };
 
-      return loadGltf(boxTextured, options).then(function (gltfLoader) {
+      return loadGltf(boxTextured, options).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
 
-        PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+        PrimitiveStatisticsPipelineStage._countGeometry(
+          statistics,
+          primitive,
+          gpuResources,
+        );
 
         expect(statistics.pointsLength).toBe(0);
         // 6 faces * 2 triangles
@@ -227,51 +254,68 @@ describe(
         let expectedLength = 0;
 
         // Normals and positions share a buffer view, so they share a buffer
-        expect(positionAttribute.buffer).toBe(normalAttribute.buffer);
-        expectedLength += normalAttribute.buffer.sizeInBytes;
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBe(
+          gpuResources.getVertexBuffer(normalAttribute),
+        );
+        expectedLength +=
+          gpuResources.getVertexBuffer(normalAttribute).sizeInBytes;
 
         // A CPU copy of the positions is made. It's a view into a copy of the
         // buffer view, which also holds the normals, so the whole copy is
         // counted.
-        expect(normalAttribute.typedArray).toBeUndefined();
-        const positionsArrayBuffer = positionAttribute.typedArray.buffer;
-        expect(positionsArrayBuffer.byteLength).toBeGreaterThan(
-          positionAttribute.typedArray.byteLength,
+        expect(gpuResources.getTypedArray(normalAttribute)).toBeUndefined();
+        const positions = gpuResources.getTypedArray(positionAttribute);
+        expect(positions.buffer.byteLength).toBeGreaterThan(
+          positions.byteLength,
         );
-        expectedLength += positionsArrayBuffer.byteLength;
+        expectedLength += positions.buffer.byteLength;
 
         // Texture coordinates
-        expectedLength += texCoordAttribute.buffer.sizeInBytes;
+        expectedLength +=
+          gpuResources.getVertexBuffer(texCoordAttribute).sizeInBytes;
 
         // indices
-        expectedLength += 2 * primitive.indices.buffer.sizeInBytes;
+        expectedLength +=
+          2 * gpuResources.getIndexBuffer(primitive.indices).sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
     });
 
     it("_countGeometry counts shared geometry once", async function () {
-      const gltfLoader = await loadGltf(boxTextured, {
+      const gpuResources = await loadGltf(boxTextured, {
         loadAttributesFor2D: true,
       });
       const statistics = new ModelStatistics();
-      const primitive = gltfLoader.components.nodes[1].primitives[0];
-      expect(primitive.attributes[1].typedArray).toBeDefined();
+      const primitive = gpuResources.components.nodes[1].primitives[0];
+      expect(gpuResources.getTypedArray(primitive.attributes[1])).toBeDefined();
 
-      PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+      PrimitiveStatisticsPipelineStage._countGeometry(
+        statistics,
+        primitive,
+        gpuResources,
+      );
       const expectedLength = statistics.geometryByteLength;
-      PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+      PrimitiveStatisticsPipelineStage._countGeometry(
+        statistics,
+        primitive,
+        gpuResources,
+      );
 
       expect(statistics.geometryByteLength).toBe(expectedLength);
     });
 
     it("_countGeometry computes memory usage for point cloud", function () {
-      return loadGltf(pointCloudRGB).then(function (gltfLoader) {
+      return loadGltf(pointCloudRGB).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
 
-        PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+        PrimitiveStatisticsPipelineStage._countGeometry(
+          statistics,
+          primitive,
+          gpuResources,
+        );
 
         expect(statistics.pointsLength).toBe(2500);
         expect(statistics.trianglesLength).toBe(0);
@@ -280,19 +324,25 @@ describe(
         let expectedLength = 0;
 
         // Positions and colors share a buffer
-        expectedLength += attributes[0].buffer.sizeInBytes;
+        expectedLength += gpuResources.getVertexBuffer(
+          attributes[0],
+        ).sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
     });
 
     it("_countGeometry computes memory usage for triangle strip", function () {
-      return loadGltf(triangleStrip).then(function (gltfLoader) {
+      return loadGltf(triangleStrip).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
 
-        PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+        PrimitiveStatisticsPipelineStage._countGeometry(
+          statistics,
+          primitive,
+          gpuResources,
+        );
 
         expect(statistics.pointsLength).toBe(0);
         // 1 face * 2 triangles
@@ -302,22 +352,30 @@ describe(
         let expectedLength = 0;
 
         // Positions
-        expectedLength += attributes[0].buffer.sizeInBytes;
+        expectedLength += gpuResources.getVertexBuffer(
+          attributes[0],
+        ).sizeInBytes;
 
         // Indices
-        expectedLength += primitive.indices.buffer.sizeInBytes;
+        expectedLength += gpuResources.getIndexBuffer(
+          primitive.indices,
+        ).sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
     });
 
     it("_countGeometry computes memory usage for triangle fan", function () {
-      return loadGltf(triangleFan).then(function (gltfLoader) {
+      return loadGltf(triangleFan).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
 
-        PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+        PrimitiveStatisticsPipelineStage._countGeometry(
+          statistics,
+          primitive,
+          gpuResources,
+        );
 
         expect(statistics.pointsLength).toBe(0);
         // 1 face * 2 triangles
@@ -327,23 +385,31 @@ describe(
         let expectedLength = 0;
 
         // Positions
-        expectedLength += attributes[0].buffer.sizeInBytes;
+        expectedLength += gpuResources.getVertexBuffer(
+          attributes[0],
+        ).sizeInBytes;
 
         // Indices
-        expectedLength += primitive.indices.buffer.sizeInBytes;
+        expectedLength += gpuResources.getIndexBuffer(
+          primitive.indices,
+        ).sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
     });
 
     it("_countGeometry computes memory usage for CESIUM_primitive_outline", function () {
-      return loadGltf(boxWithPrimitiveOutline).then(function (gltfLoader) {
+      return loadGltf(boxWithPrimitiveOutline).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const [node] = components.nodes;
         const [primitive] = node.primitives;
 
-        PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+        PrimitiveStatisticsPipelineStage._countGeometry(
+          statistics,
+          primitive,
+          gpuResources,
+        );
 
         expect(statistics.pointsLength).toBe(0);
         // 6 faces * 2 triangles
@@ -355,14 +421,20 @@ describe(
         let expectedLength = 0;
         const attributesLength = attributes.length;
         for (let i = 0; i < attributesLength; i++) {
-          expectedLength += attributes[i].buffer.sizeInBytes;
+          expectedLength += gpuResources.getVertexBuffer(
+            attributes[i],
+          ).sizeInBytes;
         }
 
         // generated outline coordinates
-        expectedLength += primitive.outlineCoordinates.buffer.sizeInBytes;
+        expectedLength += gpuResources.getVertexBuffer(
+          primitive.outlineCoordinates,
+        ).sizeInBytes;
 
         // Indices
-        expectedLength += primitive.indices.buffer.sizeInBytes;
+        expectedLength += gpuResources.getIndexBuffer(
+          primitive.indices,
+        ).sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
@@ -386,21 +458,22 @@ describe(
     it("_countPositions2D updates count if 2D positions exist", function () {
       return loadGltf(boxTextured, {
         loadAttributesFor2D: true,
-      }).then(function (gltfLoader) {
+      }).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
         const positionAttribute = primitive.attributes[1];
 
         const mockRuntimePrimitive = {
           positionBuffer2D: {
-            sizeInBytes: positionAttribute.typedArray.byteLength,
+            sizeInBytes:
+              gpuResources.getTypedArray(positionAttribute).byteLength,
           },
         };
 
         // Simulate how the 2D stage unlinks the typed array. The loader
         // doesn't retain it, so only the 2D buffer is counted.
-        positionAttribute.typedArray = undefined;
+        gpuResources.releaseTypedArray(positionAttribute);
 
         PrimitiveStatisticsPipelineStage._count2DPositions(
           statistics,
@@ -413,14 +486,15 @@ describe(
     });
 
     it("_countMorphTargetAttributes updates memory statistics", function () {
-      return loadGltf(animatedMorphCube).then(function (gltfLoader) {
+      return loadGltf(animatedMorphCube).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
 
         PrimitiveStatisticsPipelineStage._countMorphTargetAttributes(
           statistics,
           primitive,
+          gpuResources,
         );
 
         let totalSize = 0;
@@ -430,7 +504,9 @@ describe(
           const attributes = morphTargets[i].attributes;
           const attributesLength = attributes.length;
           for (let j = 0; j < attributesLength; j++) {
-            totalSize += attributes[j].buffer.sizeInBytes;
+            totalSize += gpuResources.getVertexBuffer(
+              attributes[j],
+            ).sizeInBytes;
           }
         }
 
@@ -439,14 +515,15 @@ describe(
     });
 
     it("_countMaterialTextures does not update memory if there is no material", function () {
-      return loadGltf(triangle).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(triangle).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
         const statistics = new ModelStatistics();
 
         PrimitiveStatisticsPipelineStage._countMaterialTextures(
           statistics,
           primitive.material,
+          gpuResources,
         );
 
         expect(statistics.texturesByteLength).toBe(0);
@@ -454,8 +531,8 @@ describe(
     });
 
     it("_countMaterialTextures updates memory statistics for metallic roughness", function () {
-      return loadGltf(boomBox).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boomBox).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
 
         const material = primitive.material;
@@ -465,13 +542,15 @@ describe(
         PrimitiveStatisticsPipelineStage._countMaterialTextures(
           statistics,
           primitive.material,
+          gpuResources,
         );
 
         const totalTextureSize =
-          material.emissiveTexture.texture.sizeInBytes +
-          material.normalTexture.texture.sizeInBytes +
-          material.occlusionTexture.texture.sizeInBytes +
-          metallicRoughness.baseColorTexture.texture.sizeInBytes;
+          gpuResources.getTexture(material.emissiveTexture).sizeInBytes +
+          gpuResources.getTexture(material.normalTexture).sizeInBytes +
+          gpuResources.getTexture(material.occlusionTexture).sizeInBytes +
+          gpuResources.getTexture(metallicRoughness.baseColorTexture)
+            .sizeInBytes;
         // metallic roughness texture is the same image file as the base
         // color texture so it is not counted
         expect(statistics.texturesByteLength).toBe(totalTextureSize);
@@ -479,8 +558,8 @@ describe(
     });
 
     it("_countMaterialTextures updates memory statistics for specular glossiness", function () {
-      return loadGltf(boomBoxSpecularGlossiness).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boomBoxSpecularGlossiness).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
 
         const material = primitive.material;
@@ -490,22 +569,25 @@ describe(
         PrimitiveStatisticsPipelineStage._countMaterialTextures(
           statistics,
           primitive.material,
+          gpuResources,
         );
 
         const totalTextureSize =
-          material.emissiveTexture.texture.sizeInBytes +
-          material.normalTexture.texture.sizeInBytes +
-          material.occlusionTexture.texture.sizeInBytes +
-          specularGlossiness.diffuseTexture.texture.sizeInBytes +
-          specularGlossiness.specularGlossinessTexture.texture.sizeInBytes;
+          gpuResources.getTexture(material.emissiveTexture).sizeInBytes +
+          gpuResources.getTexture(material.normalTexture).sizeInBytes +
+          gpuResources.getTexture(material.occlusionTexture).sizeInBytes +
+          gpuResources.getTexture(specularGlossiness.diffuseTexture)
+            .sizeInBytes +
+          gpuResources.getTexture(specularGlossiness.specularGlossinessTexture)
+            .sizeInBytes;
 
         expect(statistics.texturesByteLength).toBe(totalTextureSize);
       });
     });
 
     it("_countFeatureIdTextures counts feature ID textures", function () {
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(microcosm).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const statistics = new ModelStatistics();
@@ -513,21 +595,21 @@ describe(
         PrimitiveStatisticsPipelineStage._countFeatureIdTextures(
           statistics,
           primitive.featureIds,
+          gpuResources,
         );
 
         const featureIdTexture = primitive.featureIds[0];
         expect(statistics.geometryByteLength).toBe(0);
         expect(statistics.texturesByteLength).toBe(
-          featureIdTexture.textureReader.texture.sizeInBytes,
+          gpuResources.getTexture(featureIdTexture.textureReader).sizeInBytes,
         );
       });
     });
 
     it("_countBinaryMetadata does not update statistics for primitive without metadata", function () {
-      return loadGltf(boxTexturedBinary).then(function (gltfLoader) {
+      return loadGltf(boxTexturedBinary).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
-        const model = mockModel(components);
+        const model = mockModel(gpuResources);
 
         PrimitiveStatisticsPipelineStage._countBinaryMetadata(
           statistics,
@@ -539,10 +621,9 @@ describe(
     });
 
     it("_countBinaryMetadata updates statistics for property tables", function () {
-      return loadGltf(buildingsMetadata).then(function (gltfLoader) {
+      return loadGltf(buildingsMetadata).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
-        const model = mockModel(components);
+        const model = mockModel(gpuResources);
 
         PrimitiveStatisticsPipelineStage._countBinaryMetadata(
           statistics,
@@ -560,10 +641,9 @@ describe(
 
     it("_countBinaryMetadata does not update statistics for property attributes", function () {
       return loadGltf(pointCloudWithPropertyAttributes).then(
-        function (gltfLoader) {
+        function (gpuResources) {
           const statistics = new ModelStatistics();
-          const components = gltfLoader.components;
-          const model = mockModel(components);
+          const model = mockModel(gpuResources);
 
           PrimitiveStatisticsPipelineStage._countBinaryMetadata(
             statistics,
@@ -576,10 +656,9 @@ describe(
     });
 
     it("_countBinaryMetadata updates statistics for propertyTextures", function () {
-      return loadGltf(simplePropertyTexture).then(function (gltfLoader) {
+      return loadGltf(simplePropertyTexture).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
-        const model = mockModel(components);
+        const model = mockModel(gpuResources);
 
         PrimitiveStatisticsPipelineStage._countBinaryMetadata(
           statistics,
@@ -591,7 +670,9 @@ describe(
         const structuralMetadata = model.structuralMetadata;
         const propertyTexture1 = structuralMetadata.getPropertyTexture(0);
         const property = propertyTexture1.getProperty("insideTemperature");
-        const textureSize = property.textureReader.texture.sizeInBytes;
+        const textureSize = gpuResources.getTexture(
+          property.textureReader,
+        ).sizeInBytes;
 
         expect(statistics.texturesByteLength).toBe(textureSize);
       });

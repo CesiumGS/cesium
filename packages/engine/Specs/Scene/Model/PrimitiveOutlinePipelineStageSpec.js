@@ -10,7 +10,7 @@ import {
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/PrimitiveOutlinePipelineStage",
@@ -60,16 +60,15 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
-    function mockRenderResources() {
+    function mockRenderResources(gpuResources) {
       return {
         model: {
           outlineColor: Color.RED,
           showOutline: false,
+          gpuResources: gpuResources,
         },
         shaderBuilder: new ShaderBuilder(),
         uniformMap: {},
@@ -79,12 +78,12 @@ describe(
     }
 
     it("Processes model with CESIUM_primitive_outline extension", function () {
-      return loadGltf(boxWithPrimitiveOutline).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxWithPrimitiveOutline).then(function (gpuResources) {
+        const components = gpuResources.components;
         const [node] = components.nodes;
         const [primitive] = node.primitives;
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources();
+        const renderResources = mockRenderResources(gpuResources);
 
         PrimitiveOutlinePipelineStage.process(
           renderResources,
@@ -136,7 +135,7 @@ describe(
 
         expect(outlineCoordinates.index).toBe(1);
         expect(outlineCoordinates.vertexBuffer).toBe(
-          primitive.outlineCoordinates.buffer,
+          gpuResources.getVertexBuffer(primitive.outlineCoordinates),
         );
         expect(outlineCoordinates.componentsPerAttribute).toBe(3);
         expect(outlineCoordinates.componentDatatype).toBe(

@@ -212,13 +212,16 @@ function getIndexBuffer(primitiveRenderResources) {
     return undefined;
   }
 
+  const indexBuffer =
+    primitiveRenderResources.model.gpuResources.getIndexBuffer(indices);
+
   //>>includeStart('debug', pragmas.debug);
-  if (!defined(indices.buffer)) {
+  if (!defined(indexBuffer)) {
     throw new DeveloperError("Indices must be provided as a Buffer");
   }
   //>>includeEnd('debug');
 
-  return indices.buffer;
+  return indexBuffer;
 }
 
 export default ModelDrawCommands;
