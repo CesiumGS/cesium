@@ -20,8 +20,6 @@ import PropertyTable from "../PropertyTable.js";
 import ResourceLoader from "../ResourceLoader.js";
 import StructuralMetadata from "../StructuralMetadata.js";
 import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
-import Buffer from "../../Renderer/Buffer.js";
-import BufferUsage from "../../Renderer/BufferUsage.js";
 
 /**
  * Loads a GeoJson model as part of the <code>MAXAR_content_geojson</code> extension with the following constraints:
@@ -84,27 +82,23 @@ class GeoJsonLoader extends ResourceLoader {
    * @returns {Promise<GeoJsonLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
-  load() {
-    return Promise.resolve(this);
+  async load() {
+    if (!defined(this._components)) {
+      this._components = parse(this._geoJson);
+      this._geoJson = undefined;
+    }
+    return this;
   }
 
   /**
-   * Processes the resource until it becomes ready.
+   * Processes the resource. The GeoJSON has no GPU resources of its own, so
+   * it's ready once loaded.
    *
    * @param {FrameState} frameState The frame state.
+   * @returns {boolean} <code>true</code>
    * @private
    */
   process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (defined(this._components)) {
-      return true;
-    }
-
-    this._components = parse(this._geoJson, frameState);
-    this._geoJson = undefined;
     return true;
   }
 
@@ -250,7 +244,7 @@ const geoJsonObjectTypes = {
 
 const scratchCartesian = new Cartesian3();
 
-function createLinesPrimitive(features, toLocal, frameState) {
+function createLinesPrimitive(features, toLocal) {
   // Count the number of vertices and indices
   let vertexCount = 0;
   let indexCount = 0;
@@ -338,29 +332,6 @@ function createLinesPrimitive(features, toLocal, frameState) {
     }
   }
 
-  // Create GPU buffers
-  const positionBuffer = Buffer.createVertexBuffer({
-    typedArray: positionsTypedArray,
-    context: frameState.context,
-    usage: BufferUsage.STATIC_DRAW,
-  });
-  positionBuffer.vertexArrayDestroyable = false;
-
-  const featureIdBuffer = Buffer.createVertexBuffer({
-    typedArray: featureIdsTypedArray,
-    context: frameState.context,
-    usage: BufferUsage.STATIC_DRAW,
-  });
-  featureIdBuffer.vertexArrayDestroyable = false;
-
-  const indexBuffer = Buffer.createIndexBuffer({
-    typedArray: indicesTypedArray,
-    context: frameState.context,
-    usage: BufferUsage.STATIC_DRAW,
-    indexDatatype: indexDatatype,
-  });
-  indexBuffer.vertexArrayDestroyable = false;
-
   // Create ModelComponents
   const positionAttribute = new ModelComponents.Attribute();
   positionAttribute.semantic = VertexAttributeSemantic.POSITION;
@@ -369,7 +340,7 @@ function createLinesPrimitive(features, toLocal, frameState) {
   positionAttribute.count = vertexCount;
   positionAttribute.min = localMin;
   positionAttribute.max = localMax;
-  positionAttribute.buffer = positionBuffer;
+  positionAttribute.typedArray = positionsTypedArray;
 
   const featureIdAttribute = new ModelComponents.Attribute();
   featureIdAttribute.semantic = VertexAttributeSemantic.FEATURE_ID;
@@ -377,7 +348,7 @@ function createLinesPrimitive(features, toLocal, frameState) {
   featureIdAttribute.componentDatatype = ComponentDatatype.FLOAT;
   featureIdAttribute.type = AttributeType.SCALAR;
   featureIdAttribute.count = vertexCount;
-  featureIdAttribute.buffer = featureIdBuffer;
+  featureIdAttribute.typedArray = featureIdsTypedArray;
 
   const attributes = [positionAttribute, featureIdAttribute];
 
@@ -387,7 +358,7 @@ function createLinesPrimitive(features, toLocal, frameState) {
   const indices = new ModelComponents.Indices();
   indices.indexDatatype = indexDatatype;
   indices.count = indicesTypedArray.length;
-  indices.buffer = indexBuffer;
+  indices.typedArray = indicesTypedArray;
 
   const featureId = new ModelComponents.FeatureIdAttribute();
   featureId.featureCount = featureCount;
@@ -407,7 +378,7 @@ function createLinesPrimitive(features, toLocal, frameState) {
   return primitive;
 }
 
-function createPointsPrimitive(features, toLocal, frameState) {
+function createPointsPrimitive(features, toLocal) {
   // Count the number of vertices
   let vertexCount = 0;
 
@@ -473,21 +444,6 @@ function createPointsPrimitive(features, toLocal, frameState) {
     }
   }
 
-  // Create GPU buffers
-  const positionBuffer = Buffer.createVertexBuffer({
-    typedArray: positionsTypedArray,
-    context: frameState.context,
-    usage: BufferUsage.STATIC_DRAW,
-  });
-  positionBuffer.vertexArrayDestroyable = false;
-
-  const featureIdBuffer = Buffer.createVertexBuffer({
-    typedArray: featureIdsTypedArray,
-    context: frameState.context,
-    usage: BufferUsage.STATIC_DRAW,
-  });
-  featureIdBuffer.vertexArrayDestroyable = false;
-
   // Create ModelComponents
   const positionAttribute = new ModelComponents.Attribute();
   positionAttribute.semantic = VertexAttributeSemantic.POSITION;
@@ -496,7 +452,7 @@ function createPointsPrimitive(features, toLocal, frameState) {
   positionAttribute.count = vertexCount;
   positionAttribute.min = localMin;
   positionAttribute.max = localMax;
-  positionAttribute.buffer = positionBuffer;
+  positionAttribute.typedArray = positionsTypedArray;
 
   const featureIdAttribute = new ModelComponents.Attribute();
   featureIdAttribute.semantic = VertexAttributeSemantic.FEATURE_ID;
@@ -504,7 +460,7 @@ function createPointsPrimitive(features, toLocal, frameState) {
   featureIdAttribute.componentDatatype = ComponentDatatype.FLOAT;
   featureIdAttribute.type = AttributeType.SCALAR;
   featureIdAttribute.count = vertexCount;
-  featureIdAttribute.buffer = featureIdBuffer;
+  featureIdAttribute.typedArray = featureIdsTypedArray;
 
   const attributes = [positionAttribute, featureIdAttribute];
 
@@ -528,7 +484,7 @@ function createPointsPrimitive(features, toLocal, frameState) {
   return primitive;
 }
 
-function parse(geoJson, frameState) {
+function parse(geoJson) {
   const result = new ParseResult();
 
   // Parse the GeoJSON
@@ -661,11 +617,11 @@ function parse(geoJson, frameState) {
   const primitives = [];
 
   if (hasLines) {
-    primitives.push(createLinesPrimitive(features, toLocal, frameState));
+    primitives.push(createLinesPrimitive(features, toLocal));
   }
 
   if (hasPoints) {
-    primitives.push(createPointsPrimitive(features, toLocal, frameState));
+    primitives.push(createPointsPrimitive(features, toLocal));
   }
 
   const node = new ModelComponents.Node();

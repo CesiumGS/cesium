@@ -533,15 +533,15 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
     // For specs: Delete the buffers that already exist
     const attributes =
       modelPrimitiveImagery._imageryTexCoordAttributesPerProjection;
-    for (const attribute of attributes) {
-      delete attribute.buffer;
-    }
+    delete modelPrimitiveImagery._imageryTexCoordBuffersPerProjection;
 
     modelPrimitiveImagery._uploadImageryTexCoordAttributes(scene.context);
 
     // Expect the new buffers to be present now
-    for (const attribute of attributes) {
-      expect(attribute.buffer).toBeDefined();
+    const buffers = modelPrimitiveImagery.imageryTexCoordBuffersPerProjection();
+    expect(buffers.length).toBe(attributes.length);
+    for (const buffer of buffers) {
+      expect(buffer).toBeDefined();
     }
   });
 
@@ -559,11 +559,9 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
     const modelPrimitiveImagery = modelPrimitiveImageries[0];
 
     // Prepare the "buffer.destroy" call expectations for all attributes
-    const attributes =
-      modelPrimitiveImagery._imageryTexCoordAttributesPerProjection;
+    const buffers = modelPrimitiveImagery._imageryTexCoordBuffersPerProjection;
     const bufferDestroyCalls = [];
-    for (const attribute of attributes) {
-      const buffer = attribute.buffer;
+    for (const buffer of buffers) {
       const bufferDestroyCall = spyOn(buffer, "destroy").and.callThrough();
       bufferDestroyCalls.push(bufferDestroyCall);
     }

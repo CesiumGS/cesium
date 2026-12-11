@@ -94,6 +94,7 @@ SceneMode2DPipelineStage.process = function (
   if (defined(positionTypedArray)) {
     const buffer2D = createPositionBufferFor2D(
       positionAttribute,
+      gpuResources,
       positionTypedArray,
       computedModelMatrix,
       boundingSphere2D,
@@ -209,23 +210,26 @@ function dequantizePositionsTypedArray(typedArray, quantization) {
 
 function createPositionsTypedArrayFor2D(
   attribute,
+  gpuResources,
   typedArray,
   modelMatrix,
   referencePoint,
   frameState,
 ) {
   let result;
-  if (defined(attribute.quantization)) {
+  const quantization = gpuResources.getQuantization(attribute);
+  if (defined(quantization)) {
     // Dequantize the positions if necessary.
-    result = dequantizePositionsTypedArray(typedArray, attribute.quantization);
+    result = dequantizePositionsTypedArray(typedArray, quantization);
   } else {
     result = typedArray.slice();
   }
 
-  const startIndex = attribute.byteOffset / Float32Array.BYTES_PER_ELEMENT;
+  const { byteOffset, byteStride } = gpuResources.getVertexLayout(attribute);
+  const startIndex = byteOffset / Float32Array.BYTES_PER_ELEMENT;
   const length = result.length;
-  const stride = defined(attribute.byteStride)
-    ? attribute.byteStride / Float32Array.BYTES_PER_ELEMENT
+  const stride = defined(byteStride)
+    ? byteStride / Float32Array.BYTES_PER_ELEMENT
     : 3;
 
   for (let i = startIndex; i < length; i += stride) {
@@ -266,6 +270,7 @@ function createPositionsTypedArrayFor2D(
 
 function createPositionBufferFor2D(
   positionAttribute,
+  gpuResources,
   positionTypedArray,
   modelMatrix,
   boundingSphere2D,
@@ -283,6 +288,7 @@ function createPositionBufferFor2D(
   const referencePoint = boundingSphere2D.center;
   const projectedPositions = createPositionsTypedArrayFor2D(
     positionAttribute,
+    gpuResources,
     positionTypedArray,
     modelMatrix,
     referencePoint,

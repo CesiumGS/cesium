@@ -1,291 +1,109 @@
-import { AttributeType } from "@cesium/core";
+import { AttributeType, IndexDatatype } from "@cesium/core";
 import { PrimitiveLoadPlan, ModelComponents } from "../../../index.js";
-import createContext from "../../../../../Specs/createContext.js";
 
-describe(
-  "Scene/Model/PrimitiveLoadPlan",
-  function () {
-    function mockPrimitive() {
-      const primitive = new ModelComponents.Primitive();
+describe("Scene/Model/PrimitiveLoadPlan", function () {
+  function mockPrimitive() {
+    const primitive = new ModelComponents.Primitive();
 
-      // Simulate a simple case of 4 vertices making a 2-triangle quad:
-      //
-      // 3---2
-      // | / |
-      // 0---1
-      const position = new ModelComponents.Attribute();
-      position.count = 4;
-      // prettier-ignore
-      position.typedArray = new Float32Array([
-        0, 0, 0,
-        1, 0, 0,
-        1, 1, 0,
-        0, 1, 0
-      ]);
-
-      const indices = new ModelComponents.Indices();
-      // prettier-ignore
-      indices.typedArray = new Uint8Array([
-        0, 1, 2,
-        0, 2, 3
-      ]);
-
-      primitive.attributes.push(position);
-      primitive.indices = indices;
-
-      return primitive;
-    }
-
-    function mockLoadPlan() {
-      const primitive = mockPrimitive();
-      const loadPlan = new PrimitiveLoadPlan(primitive);
-
-      loadPlan.indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(
-        primitive.indices,
-      );
-      const [positions] = primitive.attributes;
-      loadPlan.attributePlans.push(
-        new PrimitiveLoadPlan.AttributeLoadPlan(positions),
-      );
-
-      return loadPlan;
-    }
-
-    // Outline 3 out of the 4 sides of the quad.
+    // Simulate a simple case of 4 vertices making a 2-triangle quad:
     //
     // 3---2
-    //     |
+    // | / |
     // 0---1
+    const position = new ModelComponents.Attribute();
+    position.count = 4;
     // prettier-ignore
-    const mockOutlineIndices = [
-      0, 1,
-      1, 2,
-      2, 3
-    ];
+    position.typedArray = new Float32Array([
+      0, 0, 0,
+      1, 0, 0,
+      1, 1, 0,
+      0, 1, 0
+    ]);
 
-    const buffers = [];
+    const indices = new ModelComponents.Indices();
+    // prettier-ignore
+    indices.typedArray = new Uint8Array([
+      0, 1, 2,
+      0, 2, 3
+    ]);
 
-    function expectOutlineCoordinates(
-      primitive,
-      outlineCoordinatesPlan,
-      buffersGenerated,
-    ) {
-      expect(outlineCoordinatesPlan.loadBuffer).toBe(true);
-      expect(outlineCoordinatesPlan.loadTypedArray).toBe(false);
+    primitive.attributes.push(position);
+    primitive.indices = indices;
 
-      const attribute = outlineCoordinatesPlan.attribute;
-      expect(attribute.name).toBe("_OUTLINE_COORDINATES");
-      if (buffersGenerated) {
-        expect(attribute.buffer).toBeDefined();
-        buffers.push(attribute.buffer);
-        expect(attribute.typedArray).not.toBeDefined();
-      } else {
-        expect(attribute.buffer).not.toBeDefined();
-        expect(attribute.typedArray.length).toBe(15);
-      }
-      expect(attribute.type).toBe(AttributeType.VEC3);
-      expect(attribute.normalized).toBe(false);
-      expect(attribute.count).toBe(5);
+    return primitive;
+  }
 
-      expect(primitive.outlineCoordinates).toBe(attribute);
-    }
+  function mockLoadPlan() {
+    const primitive = mockPrimitive();
+    const loadPlan = new PrimitiveLoadPlan(primitive);
+    loadPlan.attributes.push(primitive.attributes[0]);
+    return loadPlan;
+  }
 
-    let context;
-    beforeAll(function () {
-      context = createContext();
-    });
+  // Outline 3 out of the 4 sides of the quad.
+  //
+  // 3---2
+  //     |
+  // 0---1
+  // prettier-ignore
+  const mockOutlineIndices = [
+    0, 1,
+    1, 2,
+    2, 3
+  ];
 
-    afterEach(function () {
-      const length = buffers.length;
-      for (let i = 0; i < length; i++) {
-        const buffer = buffers[i];
-        if (!buffer.isDestroyed()) {
-          buffer.destroy();
-        }
-      }
-      buffers.length = 0;
-    });
+  it("throws for undefined primitive", function () {
+    expect(function () {
+      return new PrimitiveLoadPlan(undefined);
+    }).toThrowDeveloperError();
+  });
 
-    it("AttributeLoadPlan throws for undefined primitive", function () {
-      expect(function () {
-        return new PrimitiveLoadPlan.AttributeLoadPlan(undefined);
-      }).toThrowDeveloperError();
-    });
+  it("constructs", function () {
+    const primitive = mockPrimitive();
+    const loadPlan = new PrimitiveLoadPlan(primitive);
+    expect(loadPlan.primitive).toBe(primitive);
+    expect(loadPlan.attributes).toEqual([]);
+    expect(loadPlan.needsOutlines).toBe(false);
+    expect(loadPlan.outlineIndices).not.toBeDefined();
+  });
 
-    it("AttributeLoadPlan constructs", function () {
-      const attribute = new ModelComponents.Attribute();
-      const attributePlan = new PrimitiveLoadPlan.AttributeLoadPlan(attribute);
-      expect(attributePlan.attribute).toBe(attribute);
-      expect(attributePlan.loadBuffer).toBe(false);
-      expect(attributePlan.loadTypedArray).toBe(false);
-    });
+  it("generates outlines", function () {
+    const loadPlan = mockLoadPlan();
+    const primitive = loadPlan.primitive;
+    const [attribute] = loadPlan.attributes;
 
-    it("IndicesLoadPlan throws for undefined indices", function () {
-      expect(function () {
-        return new PrimitiveLoadPlan.IndicesLoadPlan(undefined);
-      }).toThrowDeveloperError();
-    });
+    // These will be modified by the outline generation step so save a copy
+    const originalPositions = attribute.typedArray.slice();
 
-    it("IndicesLoadPlan constructs", function () {
-      const indices = new ModelComponents.Indices();
-      const indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(indices);
-      expect(indicesPlan.indices).toBe(indices);
-      expect(indicesPlan.loadBuffer).toBe(false);
-      expect(indicesPlan.loadTypedArray).toBe(false);
-    });
+    loadPlan.needsOutlines = true;
+    loadPlan.outlineIndices = mockOutlineIndices;
+    loadPlan.generateOutlines();
 
-    it("PrimitiveLoadPlan throws for undefined primitive", function () {
-      expect(function () {
-        return new PrimitiveLoadPlan(undefined);
-      }).toThrowDeveloperError();
-    });
+    // A new attribute is created for the outline coordinates
+    const outlineCoordinates = primitive.outlineCoordinates;
+    expect(outlineCoordinates.name).toBe("_OUTLINE_COORDINATES");
+    expect(outlineCoordinates.type).toBe(AttributeType.VEC3);
+    expect(outlineCoordinates.normalized).toBe(false);
+    expect(outlineCoordinates.count).toBe(5);
+    expect(outlineCoordinates.typedArray.length).toBe(15);
+    expect(primitive.attributes).not.toContain(outlineCoordinates);
 
-    it("PrimitiveLoadPlan constructs", function () {
-      const primitive = mockPrimitive();
-      const loadPlan = new PrimitiveLoadPlan(primitive);
+    // The outline generation process will copy vertex 0
+    const originalLength = originalPositions.length;
+    const expectedPositions = new Float32Array(originalLength + 3);
+    expectedPositions.set(originalPositions);
+    expectedPositions[originalLength] = originalPositions[0];
+    expectedPositions[originalLength + 1] = originalPositions[1];
+    expectedPositions[originalLength + 2] = originalPositions[2];
+    expect(attribute.typedArray).toEqual(expectedPositions);
 
-      expect(loadPlan.primitive).toBe(primitive);
-      expect(loadPlan.attributePlans).toEqual([]);
-      expect(loadPlan.indicesPlan).not.toBeDefined();
-    });
-
-    it("generates outlines and their buffers", function () {
-      const loadPlan = mockLoadPlan();
-      const [positionPlan] = loadPlan.attributePlans;
-      const indicesPlan = loadPlan.indicesPlan;
-
-      loadPlan.needsOutlines = true;
-      loadPlan.outlineIndices = mockOutlineIndices;
-
-      positionPlan.loadBuffer = true;
-      indicesPlan.loadBuffer = true;
-      loadPlan.generateOutlines();
-      loadPlan.generateBuffers(context);
-
-      // A new attribute is created for the outline coordinates
-      expect(loadPlan.attributePlans.length).toBe(2);
-      const [outputPositionPlan, outlineCoordinatesPlan] =
-        loadPlan.attributePlans;
-      expect(outputPositionPlan).toBe(positionPlan);
-      expectOutlineCoordinates(
-        loadPlan.primitive,
-        outlineCoordinatesPlan,
-        true,
-      );
-
-      const attribute = positionPlan.attribute;
-      expect(attribute.buffer).toBeDefined();
-      buffers.push(attribute.buffer);
-      expect(attribute.typedArray).not.toBeDefined();
-
-      const indices = indicesPlan.indices;
-      expect(indices.buffer).toBeDefined();
-      buffers.push(indices.buffer);
-      expect(indices.typedArray).not.toBeDefined();
-    });
-
-    it("generates outlines as typed arrays without a context", function () {
-      const loadPlan = mockLoadPlan();
-      const [positionPlan] = loadPlan.attributePlans;
-      const indicesPlan = loadPlan.indicesPlan;
-
-      // These will be modified by the outline generation step so save a copy
-      const originalPositions = positionPlan.attribute.typedArray.slice();
-
-      loadPlan.needsOutlines = true;
-      loadPlan.outlineIndices = mockOutlineIndices;
-
-      loadPlan.generateOutlines();
-
-      // A new attribute is created for the outline coordinates
-      expect(loadPlan.attributePlans.length).toBe(2);
-      const [outputPositionPlan, outlineCoordinatesPlan] =
-        loadPlan.attributePlans;
-      expect(outputPositionPlan).toBe(positionPlan);
-      expectOutlineCoordinates(
-        loadPlan.primitive,
-        outlineCoordinatesPlan,
-        false,
-      );
-
-      const attribute = positionPlan.attribute;
-      expect(attribute.buffer).not.toBeDefined();
-
-      // The outline generation process will copy vertex 0
-      const originalLength = originalPositions.length;
-      const expectedPositions = new Float32Array(originalLength + 3);
-      expectedPositions.set(originalPositions);
-      expectedPositions[originalLength] = originalPositions[0];
-      expectedPositions[originalLength + 1] = originalPositions[1];
-      expectedPositions[originalLength + 2] = originalPositions[2];
-
-      expect(attribute.typedArray).toEqual(expectedPositions);
-
-      const indices = indicesPlan.indices;
-      expect(indices.buffer).not.toBeDefined();
-
-      // prettier-ignore
-      const expectedIndices = new Uint8Array([
-        0, 1, 2,
-        4, 2, 3 // 4 is a copy of vertex 0
-      ]);
-      expect(indices.typedArray).toEqual(expectedIndices);
-    });
-
-    it("generates outlines and their buffers, keeping the typed arrays", function () {
-      const loadPlan = mockLoadPlan();
-      const [positionPlan] = loadPlan.attributePlans;
-      const indicesPlan = loadPlan.indicesPlan;
-
-      // These will be modified by the outline generation step so save a copy
-      const originalPositions = positionPlan.attribute.typedArray.slice();
-
-      loadPlan.needsOutlines = true;
-      loadPlan.outlineIndices = mockOutlineIndices;
-
-      positionPlan.loadBuffer = true;
-      positionPlan.loadTypedArray = true;
-      indicesPlan.loadBuffer = true;
-      indicesPlan.loadTypedArray = true;
-      loadPlan.generateOutlines();
-      loadPlan.generateBuffers(context);
-
-      // A new attribute is created for the outline coordinates
-      expect(loadPlan.attributePlans.length).toBe(2);
-      const [outputPositionPlan, outlineCoordinatesPlan] =
-        loadPlan.attributePlans;
-      expect(outputPositionPlan).toBe(positionPlan);
-      expectOutlineCoordinates(
-        loadPlan.primitive,
-        outlineCoordinatesPlan,
-        true,
-      );
-
-      const attribute = positionPlan.attribute;
-      expect(attribute.buffer).toBeDefined();
-      buffers.push(attribute.buffer);
-
-      // The outline generation process will copy vertex 0
-      const originalLength = originalPositions.length;
-      const expectedPositions = new Float32Array(originalLength + 3);
-      expectedPositions.set(originalPositions);
-      expectedPositions[originalLength] = originalPositions[0];
-      expectedPositions[originalLength + 1] = originalPositions[1];
-      expectedPositions[originalLength + 2] = originalPositions[2];
-
-      expect(attribute.typedArray).toEqual(expectedPositions);
-
-      const indices = indicesPlan.indices;
-      expect(indices.buffer).toBeDefined();
-      buffers.push(indices.buffer);
-
-      // prettier-ignore
-      const expectedIndices = new Uint8Array([
-        0, 1, 2,
-        4, 2, 3 // 4 is a copy of vertex 0
-      ]);
-      expect(indices.typedArray).toEqual(expectedIndices);
-    });
-  },
-  "WebGL",
-);
+    // prettier-ignore
+    const expectedIndices = new Uint8Array([
+      0, 1, 2,
+      4, 2, 3 // 4 is a copy of vertex 0
+    ]);
+    const indices = primitive.indices;
+    expect(indices.typedArray).toEqual(expectedIndices);
+    expect(indices.indexDatatype).toBe(IndexDatatype.UNSIGNED_BYTE);
+  });
+});

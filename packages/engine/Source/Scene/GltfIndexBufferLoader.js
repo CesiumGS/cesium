@@ -65,7 +65,7 @@ class GltfIndexBufferLoader extends GpuResourceLoader {
    *
    * @type {Buffer}
    * @readonly
-   * @private
+   * @ignore
    */
   get buffer() {
     return this._buffer;
@@ -76,7 +76,7 @@ class GltfIndexBufferLoader extends GpuResourceLoader {
    *
    * @type {IndexDatatype}
    * @readonly
-   * @private
+   * @ignore
    */
   get indexDatatype() {
     return this._indexDatatype;

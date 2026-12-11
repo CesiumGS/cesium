@@ -13,8 +13,6 @@ import {
   defined,
 } from "@cesium/core";
 import MersenneTwister from "mersenne-twister";
-import Buffer from "../../Renderer/Buffer.js";
-import BufferUsage from "../../Renderer/BufferUsage.js";
 import AlphaMode from "../AlphaMode.js";
 import Axis from "../Axis.js";
 import parseBatchTable from "../parseBatchTable.js";
@@ -46,7 +44,6 @@ class PntsLoader extends ResourceLoader {
    * @param {object} options An object containing the following properties
    * @param {ArrayBuffer} options.arrayBuffer The array buffer of the pnts contents
    * @param {number} [options.byteOffset] The byte offset to the beginning of the pnts contents in the array buffer
-   * @param {boolean} [options.loadAttributesFor2D=false] If true, load the positions buffer as a typed array for accurately projecting models to 2D.
    */
   constructor(options) {
     super();
@@ -62,16 +59,12 @@ class PntsLoader extends ResourceLoader {
 
     this._arrayBuffer = arrayBuffer;
     this._byteOffset = byteOffset;
-    this._loadAttributesFor2D = options.loadAttributesFor2D ?? false;
 
     this._parsedContent = undefined;
-    this._decodePromise = undefined;
     this._decodedAttributes = undefined;
 
     this._promise = undefined;
-    this._error = undefined;
     this._state = ResourceLoaderState.UNLOADED;
-    this._buffers = [];
 
     // The batch table object contains a json and a binary component access using keys of the same name.
     this._components = undefined;
@@ -116,7 +109,8 @@ class PntsLoader extends ResourceLoader {
   }
 
   /**
-   * Loads the resource.
+   * Loads the resource: parses the point cloud, decodes its Draco data, and
+   * makes the components.
    * @returns {Promise<PntsLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
@@ -126,66 +120,48 @@ class PntsLoader extends ResourceLoader {
     }
 
     this._parsedContent = PntsParser.parse(this._arrayBuffer, this._byteOffset);
-    this._state = ResourceLoaderState.PROCESSING;
+    this._state = ResourceLoaderState.LOADING;
 
-    this._promise = Promise.resolve(this);
+    this._promise = decodeDraco(this);
+    return this._promise;
   }
 
+  /**
+   * Processes the resource. The point cloud has no GPU resources of its own,
+   * so it's ready once loaded.
+   *
+   * @param {FrameState} frameState The frame state.
+   * @returns {boolean} <code>true</code>
+   * @private
+   */
   process(frameState) {
-    if (defined(this._error)) {
-      const error = this._error;
-      this._error = undefined;
-      throw error;
-    }
-
-    if (this._state === ResourceLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state === ResourceLoaderState.PROCESSING) {
-      if (defined(this._decodePromise)) {
-        return false;
-      }
-
-      this._decodePromise = decodeDraco(this, frameState.context);
-    }
-
-    return false;
+    return true;
   }
 
   unload() {
-    const buffers = this._buffers;
-    for (let i = 0; i < buffers.length; i++) {
-      buffers[i].destroy();
-    }
-    buffers.length = 0;
-
     this._components = undefined;
     this._parsedContent = undefined;
     this._arrayBuffer = undefined;
   }
 }
 
-async function decodeDraco(loader, context) {
+async function decodeDraco(loader) {
   const parsedContent = loader._parsedContent;
   const draco = parsedContent.draco;
 
   try {
-    let decodeDracoResult;
     if (defined(draco)) {
-      decodeDracoResult = await DracoLoader.decodePointCloud(draco, () =>
+      const decodeDracoResult = await DracoLoader.decodePointCloud(draco, () =>
         loader.isDestroyed(),
       );
-    }
+      if (loader.isDestroyed()) {
+        return;
+      }
 
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    if (defined(decodeDracoResult)) {
       processDracoAttributes(loader, draco, decodeDracoResult);
     }
-    makeComponents(loader, context);
+
+    makeComponents(loader);
     loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
@@ -196,8 +172,7 @@ async function decodeDraco(loader, context) {
     loader.unload();
     loader._state = ResourceLoaderState.FAILED;
     const errorMessage = "Failed to load Draco pnts";
-    // This error will be thrown next time process is called;
-    loader._error = loader.getError(errorMessage, error);
+    throw loader.getError(errorMessage, error);
   }
 }
 
@@ -376,7 +351,7 @@ function transcodeComponentType(value) {
   }
 }
 
-function makeAttribute(loader, attributeInfo, context) {
+function makeAttribute(loader, attributeInfo) {
   let typedArray = attributeInfo.typedArray;
   let quantization;
   if (attributeInfo.octEncoded) {
@@ -424,21 +399,6 @@ function makeAttribute(loader, attributeInfo, context) {
     const packedColor = new Array(4);
     attribute.constant = Color.pack(attributeInfo.constantColor, packedColor);
   } else {
-    const buffer = Buffer.createVertexBuffer({
-      typedArray: typedArray,
-      context: context,
-      usage: BufferUsage.STATIC_DRAW,
-    });
-    buffer.vertexArrayDestroyable = false;
-    loader._buffers.push(buffer);
-    attribute.buffer = buffer;
-  }
-
-  const loadAttributesFor2D = loader._loadAttributesFor2D;
-  if (
-    attribute.semantic === VertexAttributeSemantic.POSITION &&
-    loadAttributesFor2D
-  ) {
     attribute.typedArray = typedArray;
   }
 
@@ -509,35 +469,35 @@ const defaultColorAttribute = {
   isTranslucent: false,
 };
 
-function makeAttributes(loader, parsedContent, context) {
+function makeAttributes(loader, parsedContent) {
   const attributes = [];
   let attribute;
   const positions = parsedContent.positions;
   if (defined(positions)) {
     computeApproximateExtrema(positions);
-    attribute = makeAttribute(loader, positions, context);
+    attribute = makeAttribute(loader, positions);
     attribute.count = parsedContent.pointsLength;
     attributes.push(attribute);
   }
 
   if (defined(parsedContent.normals)) {
-    attribute = makeAttribute(loader, parsedContent.normals, context);
+    attribute = makeAttribute(loader, parsedContent.normals);
     attribute.count = parsedContent.pointsLength;
     attributes.push(attribute);
   }
 
   if (defined(parsedContent.colors)) {
-    attribute = makeAttribute(loader, parsedContent.colors, context);
+    attribute = makeAttribute(loader, parsedContent.colors);
     attribute.count = parsedContent.pointsLength;
     attributes.push(attribute);
   } else {
-    attribute = makeAttribute(loader, defaultColorAttribute, context);
+    attribute = makeAttribute(loader, defaultColorAttribute);
     attribute.count = parsedContent.pointsLength;
     attributes.push(attribute);
   }
 
   if (defined(parsedContent.batchIds)) {
-    attribute = makeAttribute(loader, parsedContent.batchIds, context);
+    attribute = makeAttribute(loader, parsedContent.batchIds);
     attribute.count = parsedContent.pointsLength;
     attributes.push(attribute);
   }
@@ -575,7 +535,7 @@ function makeStructuralMetadata(parsedContent, customAttributeOutput) {
   });
 }
 
-function makeComponents(loader, context) {
+function makeComponents(loader) {
   const parsedContent = loader._parsedContent;
 
   const metallicRoughness = new MetallicRoughness();
@@ -596,7 +556,7 @@ function makeComponents(loader, context) {
   material.unlit = isUnlit;
 
   const primitive = new Primitive();
-  primitive.attributes = makeAttributes(loader, parsedContent, context);
+  primitive.attributes = makeAttributes(loader, parsedContent);
   primitive.primitiveType = PrimitiveType.POINTS;
   primitive.material = material;
 
@@ -635,12 +595,7 @@ function makeComponents(loader, context) {
   );
 
   if (customAttributeOutput.length > 0) {
-    addPropertyAttributesToPrimitive(
-      loader,
-      primitive,
-      customAttributeOutput,
-      context,
-    );
+    addPropertyAttributesToPrimitive(primitive, customAttributeOutput);
   }
 
   if (defined(parsedContent.rtcCenter)) {
@@ -669,30 +624,12 @@ function makeComponents(loader, context) {
   loader._arrayBuffer = undefined;
 }
 
-function addPropertyAttributesToPrimitive(
-  loader,
-  primitive,
-  customAttributes,
-  context,
-) {
+function addPropertyAttributesToPrimitive(primitive, customAttributes) {
   const attributes = primitive.attributes;
 
   const length = customAttributes.length;
   for (let i = 0; i < length; i++) {
-    const customAttribute = customAttributes[i];
-
-    // Upload the typed array to the GPU and free the CPU copy.
-    const buffer = Buffer.createVertexBuffer({
-      typedArray: customAttribute.typedArray,
-      context: context,
-      usage: BufferUsage.STATIC_DRAW,
-    });
-    buffer.vertexArrayDestroyable = false;
-    loader._buffers.push(buffer);
-    customAttribute.buffer = buffer;
-    customAttribute.typedArray = undefined;
-
-    attributes.push(customAttribute);
+    attributes.push(customAttributes[i]);
   }
 
   // The batch table is always transcoded as a single property attribute, so

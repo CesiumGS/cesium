@@ -464,8 +464,7 @@ describe(
         },
         scene,
       );
-      const loader = model.loader;
-      expect(loader._asynchronous).toBe(true);
+      expect(model.gpuResources._asynchronous).toBe(true);
 
       expect(jobSchedulerExecute).toHaveBeenCalled();
     });
@@ -483,8 +482,7 @@ describe(
         },
         scene,
       );
-      const loader = model.loader;
-      expect(loader._asynchronous).toBe(false);
+      expect(model.gpuResources._asynchronous).toBe(false);
 
       expect(jobSchedulerExecute).not.toHaveBeenCalled();
     });
@@ -5593,7 +5591,7 @@ describe(
         scene,
       );
       const resources = model._pipelineResources;
-      const loader = model._loader;
+      const gpuResources = model.gpuResources;
 
       for (let i = 0; i < resources.length; i++) {
         const resource = resources[i];
@@ -5601,7 +5599,7 @@ describe(
           expect(resource.isDestroyed()).toEqual(false);
         }
       }
-      expect(loader.isDestroyed()).toEqual(false);
+      expect(gpuResources.isDestroyed()).toEqual(false);
       expect(model.isDestroyed()).toEqual(false);
       scene.primitives.remove(model);
       if (!webglStub) {
@@ -5613,7 +5611,7 @@ describe(
           expect(resource.isDestroyed()).toEqual(true);
         }
       }
-      expect(loader.isDestroyed()).toEqual(true);
+      expect(gpuResources.isDestroyed()).toEqual(true);
       expect(model.isDestroyed()).toEqual(true);
     });
 

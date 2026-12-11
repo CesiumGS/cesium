@@ -14,7 +14,7 @@ import {
   ShaderBuilder,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
 
 describe(
@@ -30,7 +30,7 @@ describe(
       "./Data/Models/glTF-2.0/BoxVertexColorsDracoRGB/glTF-Draco/BoxVertexColorsDracoRGB.gltf";
 
     let scene;
-    const gltfLoaders = [];
+    const loadedGpuResources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -41,14 +41,14 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const loadedGpuResourcesLength = loadedGpuResources.length;
+      for (let i = 0; i < loadedGpuResourcesLength; ++i) {
+        const gpuResources = loadedGpuResources[i];
+        if (!gpuResources.isDestroyed()) {
+          gpuResources.destroy();
         }
       }
-      gltfLoaders.length = 0;
+      loadedGpuResources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -65,10 +65,13 @@ describe(
 
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      const gpuResources = await loadModelGpuResources(
+        gltfLoader,
+        scene,
+        options,
+      );
+      loadedGpuResources.push(gpuResources);
+      return gpuResources;
     }
 
     function mockRenderResources() {
@@ -83,9 +86,10 @@ describe(
       const renderResources = mockRenderResources();
       const shaderBuilder = renderResources.shaderBuilder;
 
-      return loadGltf(boxWithLines).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxWithLines).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
+        renderResources.model.gpuResources = gpuResources;
         DequantizationPipelineStage.process(renderResources, primitive);
 
         ShaderBuilderTester.expectHasVertexDefines(shaderBuilder, [
@@ -110,9 +114,10 @@ describe(
       const shaderBuilder = renderResources.shaderBuilder;
       const uniformMap = renderResources.uniformMap;
 
-      return loadGltf(milkTruck).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(milkTruck).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[0].primitives[0];
+        renderResources.model.gpuResources = gpuResources;
         DequantizationPipelineStage.process(renderResources, primitive);
 
         ShaderBuilderTester.expectHasVertexUniforms(shaderBuilder, [
@@ -165,9 +170,10 @@ describe(
       const shaderBuilder = renderResources.shaderBuilder;
       const uniformMap = renderResources.uniformMap;
 
-      return loadGltf(boxDracoRGBColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxDracoRGBColors).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[2].primitives[0];
+        renderResources.model.gpuResources = gpuResources;
         DequantizationPipelineStage.process(renderResources, primitive);
 
         ShaderBuilderTester.expectHasVertexUniforms(shaderBuilder, [
@@ -231,9 +237,10 @@ describe(
 
       renderResources.model.classificationType = ClassificationType.BOTH;
 
-      return loadGltf(boxDracoRGBColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxDracoRGBColors).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[2].primitives[0];
+        renderResources.model.gpuResources = gpuResources;
         DequantizationPipelineStage.process(renderResources, primitive);
 
         ShaderBuilderTester.expectHasVertexUniforms(shaderBuilder, [
@@ -276,9 +283,10 @@ describe(
       const shaderBuilder = renderResources.shaderBuilder;
       const uniformMap = renderResources.uniformMap;
 
-      return loadGltf(boxUncompressed).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxUncompressed).then(function (gpuResources) {
+        const components = gpuResources.components;
         const primitive = components.nodes[1].primitives[0];
+        renderResources.model.gpuResources = gpuResources;
         DequantizationPipelineStage.process(renderResources, primitive);
 
         ShaderBuilderTester.expectHasVertexUniforms(shaderBuilder, []);

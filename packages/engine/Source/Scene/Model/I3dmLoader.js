@@ -16,8 +16,6 @@ import {
   defined,
   getStringFromTypedArray,
 } from "@cesium/core";
-import Buffer from "../../Renderer/Buffer.js";
-import BufferUsage from "../../Renderer/BufferUsage.js";
 import Axis from "../Axis.js";
 import Cesium3DTileFeatureTable from "../Cesium3DTileFeatureTable.js";
 import GltfLoader from "../GltfLoader.js";
@@ -64,8 +62,6 @@ class I3dmLoader extends ResourceLoader {
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.X] The forward-axis of the glTF model.
-   * @param {boolean} [options.enablePick=false]  If <code>true</code>, load the positions buffer, any instanced attribute buffers, and index buffer as typed arrays for CPU-enabled picking in WebGL1.
-   * @param {boolean} [options.loadIndicesForWireframe=false] Load the index buffer as a typed array so wireframe indices can be created for WebGL1.
    * @param {boolean} [options.loadPrimitiveOutline=true] If true, load outlines from the {@link https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/CESIUM_primitive_outline|CESIUM_primitive_outline} extension. This can be set false to avoid post-processing geometry at load time.
    */
   constructor(options) {
@@ -82,9 +78,7 @@ class I3dmLoader extends ResourceLoader {
     const incrementallyLoadTextures = options.incrementallyLoadTextures ?? true;
     const upAxis = options.upAxis ?? Axis.Y;
     const forwardAxis = options.forwardAxis ?? Axis.X;
-    const loadIndicesForWireframe = options.loadIndicesForWireframe ?? false;
     const loadPrimitiveOutline = options.loadPrimitiveOutline ?? true;
-    const enablePick = options.enablePick ?? false;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.object("options.i3dmResource", i3dmResource);
@@ -102,9 +96,7 @@ class I3dmLoader extends ResourceLoader {
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
-    this._loadIndicesForWireframe = loadIndicesForWireframe;
     this._loadPrimitiveOutline = loadPrimitiveOutline;
-    this._enablePick = enablePick;
 
     this._state = I3dmLoaderState.NOT_LOADED;
     this._promise = undefined;
@@ -115,7 +107,6 @@ class I3dmLoader extends ResourceLoader {
     // do not need to be further processed (e.g. turned into transform matrices),
     // it is more efficient to turn them into buffers. The I3dmLoader will own the
     // resources and store them here.
-    this._buffers = [];
     this._components = undefined;
 
     this._transform = Matrix4.IDENTITY;
@@ -220,8 +211,6 @@ class I3dmLoader extends ResourceLoader {
       forwardAxis: this._forwardAxis,
       releaseGltfJson: this._releaseGltfJson,
       incrementallyLoadTextures: this._incrementallyLoadTextures,
-      enablePick: this._enablePick,
-      loadIndicesForWireframe: this._loadIndicesForWireframe,
       loadPrimitiveOutline: this._loadPrimitiveOutline,
     };
 
@@ -264,8 +253,12 @@ class I3dmLoader extends ResourceLoader {
           components.transform,
           components.transform,
         );
+        createInstances(this, components);
         createStructuralMetadata(this, components);
         this._components = components;
+
+        // Now that we have the parsed components, we can release the array buffer
+        this._arrayBuffer = undefined;
 
         this._state = I3dmLoaderState.PROCESSING;
         return this;
@@ -299,11 +292,6 @@ class I3dmLoader extends ResourceLoader {
       return false;
     }
 
-    createInstances(this, this._components, frameState);
-
-    // Now that we have the parsed components, we can release the array buffer
-    this._arrayBuffer = undefined;
-
     this._state = I3dmLoaderState.READY;
     return true;
   }
@@ -316,8 +304,6 @@ class I3dmLoader extends ResourceLoader {
     if (defined(this._gltfLoader) && !this._gltfLoader.isDestroyed()) {
       this._gltfLoader.unload();
     }
-
-    unloadBuffers(this);
 
     this._components = undefined;
     this._arrayBuffer = undefined;
@@ -367,7 +353,7 @@ const positionScratch = new Cartesian3();
 const propertyScratch1 = new Array(4);
 const transformScratch = new Matrix4();
 
-function createInstances(loader, components, frameState) {
+function createInstances(loader, components) {
   let i;
   const featureTable = loader._featureTable;
   const instancesLength = loader._instancesLength;
@@ -515,7 +501,6 @@ function createInstances(loader, components, frameState) {
   // Create instances.
   const instances = new Instances();
   instances.transformInWorldSpace = true;
-  const buffers = loader._buffers;
 
   // Create translation vertex attribute.
   const translationAttribute = new Attribute();
@@ -524,23 +509,7 @@ function createInstances(loader, components, frameState) {
   translationAttribute.componentDatatype = ComponentDatatype.FLOAT;
   translationAttribute.type = AttributeType.VEC3;
   translationAttribute.count = instancesLength;
-  // The min / max values of the translation attribute need to be computed
-  // by the model pipeline, so so a pointer to the typed array is stored.
   translationAttribute.typedArray = translationTypedArray;
-  // If there is no rotation attribute, however, the translations can also be
-  // loaded as a buffer to prevent additional resource creation in the pipeline.
-  if (!hasRotation) {
-    const buffer = Buffer.createVertexBuffer({
-      context: frameState.context,
-      typedArray: translationTypedArray,
-      usage: BufferUsage.STATIC_DRAW,
-    });
-    // Destruction of resources is handled by I3dmLoader.unload().
-    buffer.vertexArrayDestroyable = false;
-    buffers.push(buffer);
-
-    translationAttribute.buffer = buffer;
-  }
 
   instances.attributes.push(translationAttribute);
 
@@ -564,22 +533,7 @@ function createInstances(loader, components, frameState) {
     scaleAttribute.componentDatatype = ComponentDatatype.FLOAT;
     scaleAttribute.type = AttributeType.VEC3;
     scaleAttribute.count = instancesLength;
-    if (hasRotation) {
-      // If rotations are present, all transform attributes are loaded
-      // as typed arrays to compute transform matrices for the model.
-      scaleAttribute.typedArray = scaleTypedArray;
-    } else {
-      const buffer = Buffer.createVertexBuffer({
-        context: frameState.context,
-        typedArray: scaleTypedArray,
-        usage: BufferUsage.STATIC_DRAW,
-      });
-      // Destruction of resources is handled by I3dmLoader.unload().
-      buffer.vertexArrayDestroyable = false;
-      buffers.push(buffer);
-
-      scaleAttribute.buffer = buffer;
-    }
+    scaleAttribute.typedArray = scaleTypedArray;
 
     instances.attributes.push(scaleAttribute);
   }
@@ -592,15 +546,7 @@ function createInstances(loader, components, frameState) {
   featureIdAttribute.componentDatatype = ComponentDatatype.FLOAT;
   featureIdAttribute.type = AttributeType.SCALAR;
   featureIdAttribute.count = instancesLength;
-  const buffer = Buffer.createVertexBuffer({
-    context: frameState.context,
-    typedArray: featureIdArray,
-    usage: BufferUsage.STATIC_DRAW,
-  });
-  // Destruction of resources is handled by I3dmLoader.unload().
-  buffer.vertexArrayDestroyable = false;
-  buffers.push(buffer);
-  featureIdAttribute.buffer = buffer;
+  featureIdAttribute.typedArray = featureIdArray;
 
   instances.attributes.push(featureIdAttribute);
 
@@ -852,18 +798,6 @@ function processScale(featureTable, i, instanceScale) {
     instanceScale.y *= nonUniformScale[1];
     instanceScale.z *= nonUniformScale[2];
   }
-}
-
-function unloadBuffers(loader) {
-  const buffers = loader._buffers;
-  const length = buffers.length;
-  for (let i = 0; i < length; i++) {
-    const buffer = buffers[i];
-    if (!buffer.isDestroyed()) {
-      buffer.destroy();
-    }
-  }
-  buffers.length = 0;
 }
 
 export default I3dmLoader;

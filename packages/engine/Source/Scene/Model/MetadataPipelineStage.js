@@ -93,6 +93,7 @@ MetadataPipelineStage.process = function (
   const propertyAttributesInfo = getPropertyAttributesInfo(
     structuralMetadata.propertyAttributes,
     primitive,
+    model.gpuResources,
     statistics,
   );
   const propertyTexturesInfo = getPropertyTexturesInfo(
@@ -152,17 +153,28 @@ MetadataPipelineStage.process = function (
  * return as a flattened Array
  * @param {PropertyAttribute[]} propertyAttributes The PropertyAttributes with properties to be described
  * @param {ModelComponents.Primitive} primitive The primitive to be rendered
+ * @param {ModelGpuResources} gpuResources The GPU resources of the model
  * @param {object} [statistics] Statistics about the properties (if the model is from a 3DTiles tileset)
  * @param {object} usedMetadataProperties Metadata properties used in the primitive's shader by other stages
  * @returns {object[]} An array of objects containing information about each PropertyAttributeProperty
  * @private
  */
-function getPropertyAttributesInfo(propertyAttributes, primitive, statistics) {
+function getPropertyAttributesInfo(
+  propertyAttributes,
+  primitive,
+  gpuResources,
+  statistics,
+) {
   if (!defined(propertyAttributes)) {
     return [];
   }
   return propertyAttributes.flatMap((propertyAttribute) =>
-    getPropertyAttributeInfo(propertyAttribute, primitive, statistics),
+    getPropertyAttributeInfo(
+      propertyAttribute,
+      primitive,
+      gpuResources,
+      statistics,
+    ),
   );
 }
 
@@ -170,11 +182,17 @@ function getPropertyAttributesInfo(propertyAttributes, primitive, statistics) {
  * Collect info about the properties of a single PropertyAttribute
  * @param {PropertyAttribute} propertyAttribute The PropertyAttribute with properties to be described
  * @param {ModelComponents.Primitive} primitive The primitive to be rendered
+ * @param {ModelGpuResources} gpuResources The GPU resources of the model
  * @param {object} [statistics] Statistics about the properties (if the model is from a 3DTiles tileset)
  * @returns {object[]} An array of objects containing information about each PropertyAttributeProperty
  * @private
  */
-function getPropertyAttributeInfo(propertyAttribute, primitive, statistics) {
+function getPropertyAttributeInfo(
+  propertyAttribute,
+  primitive,
+  gpuResources,
+  statistics,
+) {
   const { getAttributeByName, getAttributeInfo, sanitizeGlslIdentifier } =
     ModelUtility;
 
@@ -187,7 +205,10 @@ function getPropertyAttributeInfo(propertyAttribute, primitive, statistics) {
   for (let i = 0; i < propertiesArray.length; i++) {
     const [propertyId, property] = propertiesArray[i];
     const modelAttribute = getAttributeByName(primitive, property.attribute);
-    const { glslType, variableName } = getAttributeInfo(modelAttribute);
+    const { glslType, variableName } = getAttributeInfo(
+      modelAttribute,
+      gpuResources,
+    );
 
     infoArray[i] = {
       metadataVariable: sanitizeGlslIdentifier(propertyId),

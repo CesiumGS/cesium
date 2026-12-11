@@ -49,9 +49,6 @@ class B3dmLoader extends ResourceLoader {
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.X] The forward-axis of the glTF model.
-   * @param {boolean} [options.loadAttributesFor2D=false] If <code>true</code>, load the positions buffer and any instanced attribute buffers as typed arrays for accurately projecting models to 2D.
-   * @param {boolean} [options.enablePick=false]  If <code>true</code>, load the positions buffer, any instanced attribute buffers, and index buffer as typed arrays for CPU-enabled picking in WebGL1.
-   * @param {boolean} [options.loadIndicesForWireframe=false] If <code>true</code>, load the index buffer as a typed array. This is useful for creating wireframe indices in WebGL1.
    * @param {boolean} [options.loadPrimitiveOutline=true] If <code>true</code>, load outlines from the {@link https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Vendor/CESIUM_primitive_outline|CESIUM_primitive_outline} extension. This can be set false to avoid post-processing geometry at load time.
    * @param {boolean} [options.loadForClassification=false] If <code>true</code> and if the model has feature IDs, load the feature IDs and indices as typed arrays. This is useful for batching features for classification.
    */
@@ -69,9 +66,6 @@ class B3dmLoader extends ResourceLoader {
     const incrementallyLoadTextures = options.incrementallyLoadTextures ?? true;
     const upAxis = options.upAxis ?? Axis.Y;
     const forwardAxis = options.forwardAxis ?? Axis.X;
-    const loadAttributesFor2D = options.loadAttributesFor2D ?? false;
-    const enablePick = options.enablePick ?? false;
-    const loadIndicesForWireframe = options.loadIndicesForWireframe ?? false;
     const loadPrimitiveOutline = options.loadPrimitiveOutline ?? true;
     const loadForClassification = options.loadForClassification ?? false;
 
@@ -91,9 +85,6 @@ class B3dmLoader extends ResourceLoader {
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
-    this._loadAttributesFor2D = loadAttributesFor2D;
-    this._enablePick = enablePick;
-    this._loadIndicesForWireframe = loadIndicesForWireframe;
     this._loadPrimitiveOutline = loadPrimitiveOutline;
     this._loadForClassification = loadForClassification;
 
@@ -198,9 +189,6 @@ class B3dmLoader extends ResourceLoader {
       baseResource: this._baseResource,
       releaseGltfJson: this._releaseGltfJson,
       incrementallyLoadTextures: this._incrementallyLoadTextures,
-      loadAttributesFor2D: this._loadAttributesFor2D,
-      enablePick: this._enablePick,
-      loadIndicesForWireframe: this._loadIndicesForWireframe,
       loadPrimitiveOutline: this._loadPrimitiveOutline,
       loadForClassification: this._loadForClassification,
       renameBatchIdSemantic: true,

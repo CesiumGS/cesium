@@ -2,7 +2,6 @@ import {
   AttributeType,
   Color,
   ComponentDatatype,
-  Frozen,
   Matrix4,
   RuntimeError,
 } from "@cesium/core";
@@ -83,11 +82,9 @@ describe(
       ResourceCache.clearForSpecs();
     });
 
-    async function loadPntsArrayBuffer(arrayBuffer, options) {
-      options = options ?? Frozen.EMPTY_OBJECT;
+    async function loadPntsArrayBuffer(arrayBuffer) {
       const loader = new PntsLoader({
         arrayBuffer: arrayBuffer,
-        loadAttributesFor2D: options.loadAttributesFor2D,
       });
       pntsLoaders.push(loader);
       await loader.load();
@@ -95,11 +92,11 @@ describe(
       return loader;
     }
 
-    function loadPnts(pntsPath, options) {
+    function loadPnts(pntsPath) {
       return Resource.fetchArrayBuffer({
         url: pntsPath,
       }).then(function (arrayBuffer) {
-        return loadPntsArrayBuffer(arrayBuffer, options);
+        return loadPntsArrayBuffer(arrayBuffer);
       });
     }
 
@@ -748,70 +745,66 @@ describe(
       );
     });
 
-    it("loads attributes for 2D", function () {
-      return loadPnts(pointCloudRGBUrl, { loadAttributesFor2D: true }).then(
-        function (loader) {
-          const components = loader.components;
-          expect(components).toBeDefined();
-          expectEmptyMetadata(components.structuralMetadata);
+    it("loads attribute values into typed arrays", function () {
+      return loadPnts(pointCloudRGBUrl).then(function (loader) {
+        const components = loader.components;
+        expect(components).toBeDefined();
+        expectEmptyMetadata(components.structuralMetadata);
 
-          const primitive = components.nodes[0].primitives[0];
-          const attributes = primitive.attributes;
-          expect(attributes.length).toBe(2);
+        const primitive = components.nodes[0].primitives[0];
+        const attributes = primitive.attributes;
+        expect(attributes.length).toBe(2);
 
-          const positionAttribute = attributes[0];
-          expectPosition(positionAttribute);
-          expect(positionAttribute.typedArray).toBeDefined();
+        const positionAttribute = attributes[0];
+        expectPosition(positionAttribute);
+        expect(positionAttribute.typedArray).toBeDefined();
 
-          expectColorRGB(attributes[1]);
-          expectCountsToBe(attributes, 1000);
-        },
-      );
+        expectColorRGB(attributes[1]);
+        expectCountsToBe(attributes, 1000);
+      });
     });
 
-    it("loads attributes for 2D with Draco", function () {
-      return loadPnts(pointCloudDracoUrl, { loadAttributesFor2D: true }).then(
-        function (loader) {
-          const components = loader.components;
-          expect(components).toBeDefined();
-          const isBatched = false;
-          expectMetadata(
-            components.structuralMetadata,
-            {
-              secondaryColor: {
-                type: MetadataType.VEC3,
-                componentType: MetadataComponentType.FLOAT32,
-              },
-              temperature: {
-                type: MetadataType.SCALAR,
-                componentType: MetadataComponentType.FLOAT32,
-              },
-              id: {
-                type: MetadataType.SCALAR,
-                componentType: MetadataComponentType.UINT16,
-              },
+    it("loads attribute values into typed arrays with Draco", function () {
+      return loadPnts(pointCloudDracoUrl).then(function (loader) {
+        const components = loader.components;
+        expect(components).toBeDefined();
+        const isBatched = false;
+        expectMetadata(
+          components.structuralMetadata,
+          {
+            secondaryColor: {
+              type: MetadataType.VEC3,
+              componentType: MetadataComponentType.FLOAT32,
             },
-            isBatched,
-          );
+            temperature: {
+              type: MetadataType.SCALAR,
+              componentType: MetadataComponentType.FLOAT32,
+            },
+            id: {
+              type: MetadataType.SCALAR,
+              componentType: MetadataComponentType.UINT16,
+            },
+          },
+          isBatched,
+        );
 
-          const primitive = components.nodes[0].primitives[0];
-          const attributes = primitive.attributes;
-          // 3 geometry attributes + 3 metadata attributes
-          expect(attributes.length).toBe(6);
+        const primitive = components.nodes[0].primitives[0];
+        const attributes = primitive.attributes;
+        // 3 geometry attributes + 3 metadata attributes
+        expect(attributes.length).toBe(6);
 
-          const positionAttribute = attributes[0];
-          expectPositionQuantized(positionAttribute);
-          expect(positionAttribute.typedArray).toBeDefined();
+        const positionAttribute = attributes[0];
+        expectPositionQuantized(positionAttribute);
+        expect(positionAttribute.typedArray).toBeDefined();
 
-          expectNormalOctEncoded(
-            attributes[1],
-            ComponentDatatype.UNSIGNED_BYTE,
-            true,
-          );
-          expectColorRGB(attributes[2]);
-          expectCountsToBe(attributes, 1000);
-        },
-      );
+        expectNormalOctEncoded(
+          attributes[1],
+          ComponentDatatype.UNSIGNED_BYTE,
+          true,
+        );
+        expectColorRGB(attributes[2]);
+        expectCountsToBe(attributes, 1000);
+      });
     });
 
     it("throws with invalid version", async function () {
