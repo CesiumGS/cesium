@@ -112,6 +112,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to contribute to Cesiu
   - [Denis Biguenet](https://github.com/dbiguenet)
   - [Cyril Novel](https://github.com/cnovel)
   - [Michel Dastous](https://github.com/mdastous-bentley)
+  - [Austin Robison](https://github.com/arobison)
 - [Flightradar24 AB](https://www.flightradar24.com)
   - [Aleksei Kalmykov](https://github.com/kalmykov)
 - [BIT Systems](http://www.caci.com/bit-systems)
