@@ -103,6 +103,7 @@
 - Fixed translucency errors and page hangs when polyline entities with different depth fail materials change between opaque and translucent colors. [#13952](https://github.com/CesiumGS/cesium/issues/13952)
 - Fixed `WebGL: INVALID_VALUE: uniform3fv: no array` errors on some Mesa drivers. [#13980](https://github.com/CesiumGS/cesium/issues/13980)
 - Fixed picking for clamped vector tilesets and `GeoJsonPrimitive` polylines and polygons. [#13917](https://github.com/CesiumGS/cesium/pull/13917)
+- Fixed clamped points inheriting billboard dimensions and styles from previously removed billboard entities. [#13565](https://github.com/CesiumGS/cesium/issues/13565)
 - Fixed the globe failing to render when clamped vector data is combined with many imagery layers. [#13922](https://github.com/CesiumGS/cesium/pull/13922)
 - Fixed `MVTDataProvider` freezing or running out of memory on load when `maxZoom` is high. Tiles are now created as they come into view. [#13867](https://github.com/CesiumGS/cesium/pull/13867)
 - Fixed `BufferPrimitiveCollection` rendering nothing when drawn again after `destroy()`. [#13895](https://github.com/CesiumGS/cesium/pull/13895)
