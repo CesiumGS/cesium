@@ -1,4 +1,5 @@
 import {
+  BoundingSphere,
   Cartesian3,
   FixedFrameTransforms,
   HeadingPitchRoll,
@@ -8,14 +9,18 @@ import {
   Rectangle,
   RuntimeError,
   clone,
+  defined,
 } from "@cesium/core";
 import {
   Empty3DTileContent,
   Cesium3DTile,
   Cesium3DTilePass,
   Cesium3DTileRefine,
+  Cesium3DTilesetAreaSelection,
+  Cesium3DTilesetAreaSelectionCollection,
   Cesium3DTilesetHeatmap,
   MetadataSchema,
+  SceneMode,
   TileBoundingRegion,
   TileOrientedBoundingBox,
 } from "../../index.js";
@@ -718,6 +723,269 @@ describe(
           CesiumMath.EPSILON7,
         );
         expect(boundingSphere.radius).toEqualEpsilon(10.0, CesiumMath.EPSILON7);
+      });
+    });
+
+    describe("area selections", function () {
+      let scene;
+      beforeEach(function () {
+        scene = createScene();
+      });
+
+      afterEach(function () {
+        scene.destroyForSpecs();
+      });
+
+      // A tileset mock with a new visibility frame, so updateVisibility runs,
+      // and the default screen space error threshold and progressive
+      // resolution fraction.
+      function createTileset(areaSelections) {
+        const tileset = clone(mockTileset);
+        tileset._areaSelections = areaSelections;
+        tileset._updatedVisibilityFrame = 1;
+        tileset.memoryAdjustedScreenSpaceError = 16.0;
+        tileset.progressiveResolutionHeightFraction = 0.3;
+        return tileset;
+      }
+
+      function createSphereArea(x) {
+        return Cesium3DTilesetAreaSelection.fromGeometricError({
+          area: new BoundingSphere(new Cartesian3(x, 0.0, 0.0), 10.0),
+          geometricError: 4.0,
+        });
+      }
+
+      // Areas at x = 0 and x = 1000, each with a radius of 10.
+      function createCollection() {
+        const collection = new Cesium3DTilesetAreaSelectionCollection();
+        collection.add(createSphereArea(0.0));
+        collection.add(createSphereArea(1000.0));
+        return collection;
+      }
+
+      function createTile(tileset, x, radius, parent) {
+        const header = {
+          geometricError: 1,
+          refine: "REPLACE",
+          children: [],
+          boundingVolume: {
+            sphere: [x, 0.0, 0.0, radius],
+          },
+        };
+        const tile = new Cesium3DTile(tileset, "/some_url", header, parent);
+        if (!defined(parent)) {
+          tileset.root = tile;
+        }
+        return tile;
+      }
+
+      it("clears the area selection mask when the tileset has no area selections", function () {
+        const tileset = createTileset(undefined);
+        delete tileset._areaSelections;
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile._areaSelectionMask = 1;
+
+        tile.updateVisibility(scene.frameState);
+
+        expect(tile._areaSelectionMask).toBe(0);
+      });
+
+      it("clears the area selection mask when the area selection collection is empty", function () {
+        const tileset = createTileset(
+          new Cesium3DTilesetAreaSelectionCollection(),
+        );
+        spyOn(tileset._areaSelections, "computeMask").and.callThrough();
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile._areaSelectionMask = 1;
+
+        tile.updateVisibility(scene.frameState);
+
+        expect(tile._areaSelectionMask).toBe(0);
+        expect(tileset._areaSelections.computeMask).not.toHaveBeenCalled();
+      });
+
+      it("starts the root from the active areas", function () {
+        const tileset = createTileset(createCollection());
+        const root = createTile(tileset, 500.0, 600.0);
+
+        root.updateVisibility(scene.frameState);
+
+        expect(root._areaSelectionMask).toBe(0b11);
+      });
+
+      it("starts a child from its parent's mask", function () {
+        const tileset = createTileset(createCollection());
+        const root = createTile(tileset, 1000.0, 50.0);
+        const child = createTile(tileset, 1000.0, 1.0, root);
+        root.updateVisibility(scene.frameState);
+        spyOn(tileset._areaSelections, "computeMask").and.callThrough();
+
+        child.updateVisibility(scene.frameState);
+
+        expect(root._areaSelectionMask).toBe(0b10);
+        expect(tileset._areaSelections.computeMask).toHaveBeenCalledWith(
+          child,
+          0b10,
+        );
+        expect(child._areaSelectionMask).toBe(0b10);
+      });
+
+      it("clears the mask of a child outside every area", function () {
+        const tileset = createTileset(createCollection());
+        const root = createTile(tileset, 500.0, 600.0);
+        const child = createTile(tileset, 500.0, 1.0, root);
+
+        root.updateVisibility(scene.frameState);
+        child.updateVisibility(scene.frameState);
+
+        expect(root._areaSelectionMask).toBe(0b11);
+        expect(child._areaSelectionMask).toBe(0);
+      });
+
+      it("ignores hidden areas", function () {
+        const collection = createCollection();
+        collection.get(0).show = false;
+        collection.get(1).show = false;
+        const tileset = createTileset(collection);
+        const root = createTile(tileset, 500.0, 600.0);
+        root._areaSelectionMask = 1;
+
+        root.updateVisibility(scene.frameState);
+
+        expect(root._areaSelectionMask).toBe(0);
+      });
+
+      it("counts the area selection depth from the root", function () {
+        const tileset = createTileset(createCollection());
+        const root = createTile(tileset, 500.0, 600.0);
+        const child = createTile(tileset, 0.0, 5.0, root);
+        const grandchild = createTile(tileset, 0.0, 1.0, child);
+        root._areaSelectionDepth = 5;
+
+        root.updateVisibility(scene.frameState);
+        child.updateVisibility(scene.frameState);
+        grandchild.updateVisibility(scene.frameState);
+
+        expect(root._areaSelectionDepth).toBe(0);
+        expect(child._areaSelectionDepth).toBe(1);
+        expect(grandchild._areaSelectionDepth).toBe(2);
+      });
+
+      it("computes the area selection mask in 2D and Columbus view", function () {
+        for (const mode of [SceneMode.SCENE2D, SceneMode.COLUMBUS_VIEW]) {
+          const tileset = createTileset(createCollection());
+          const root = createTile(tileset, 500.0, 600.0);
+          scene.frameState.mode = mode;
+
+          root.updateVisibility(scene.frameState);
+
+          expect(root._areaSelectionMask).toBe(0b11);
+          expect(root._areaSelectionDepth).toBe(0);
+        }
+      });
+
+      it("computes the area selection mask after the transform is updated", function () {
+        const tileset = createTileset(createCollection());
+        const root = createTile(tileset, 0.0, 1.0);
+        root.updateVisibility(scene.frameState);
+        expect(root._areaSelectionMask).toBe(0b01);
+
+        tileset.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(1000.0, 0.0, 0.0),
+        );
+        ++tileset._updatedVisibilityFrame;
+        root.updateVisibility(scene.frameState);
+
+        expect(root._areaSelectionMask).toBe(0b10);
+      });
+
+      it("does not bound the screen space error of a tile outside every area", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile._areaSelectionMask = 0;
+        spyOn(tileset._areaSelections, "applyRange").and.callThrough();
+
+        tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(tileset._areaSelections.applyRange).not.toHaveBeenCalled();
+      });
+
+      it("returns the bounded screen space error of a tile in an area", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        const cameraError = tile.getScreenSpaceError(scene.frameState, false);
+        tile._areaSelectionMask = 0b01;
+        spyOn(tileset._areaSelections, "applyRange").and.returnValue(42.0);
+
+        const error = tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(error).toBe(42.0);
+        expect(tileset._areaSelections.applyRange).toHaveBeenCalledWith(
+          tile,
+          false,
+          false,
+          cameraError,
+          16.0,
+        );
+      });
+
+      it("passes useParentGeometricError to the area selections", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        const cameraError = tile.getScreenSpaceError(scene.frameState, true);
+        tile._areaSelectionMask = 0b01;
+        spyOn(tileset._areaSelections, "applyRange").and.callThrough();
+
+        tile.getScreenSpaceError(scene.frameState, true);
+
+        expect(tileset._areaSelections.applyRange).toHaveBeenCalledWith(
+          tile,
+          true,
+          false,
+          cameraError,
+          16.0,
+        );
+      });
+
+      it("flags only the progressive resolution call", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        spyOn(tileset._areaSelections, "applyRange").and.callThrough();
+
+        tile.updateVisibility(scene.frameState);
+
+        const calls = tileset._areaSelections.applyRange.calls;
+        expect(calls.count()).toBe(2);
+        expect(calls.argsFor(0)[2]).toBe(false);
+        expect(calls.argsFor(1)[2]).toBe(true);
+      });
+
+      it("stops a tile at the fine end of an area when the camera is close", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile.geometricError = 1.0; // Finer than the area's 4.0, so STOP
+        tile._distanceToCamera = 1.0e-6;
+        const cameraError = tile.getScreenSpaceError(scene.frameState, false);
+        expect(cameraError).toBeGreaterThan(16.0);
+        tile._areaSelectionMask = 0b01;
+
+        const error = tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(error).toBe(16.0);
+      });
+
+      it("refines a tile above the coarse end of an area when the camera is far", function () {
+        const tileset = createTileset(createCollection());
+        const tile = createTile(tileset, 0.0, 5.0);
+        tile.geometricError = 8.0; // Coarser than the area's 4.0, so REFINE
+        tile._distanceToCamera = 1.0e9;
+        const cameraError = tile.getScreenSpaceError(scene.frameState, false);
+        expect(cameraError).toBeLessThan(16.0);
+        tile._areaSelectionMask = 0b01;
+
+        const error = tile.getScreenSpaceError(scene.frameState, false);
+
+        expect(error).toBe(16.0 + CesiumMath.EPSILON5 * 16.0);
       });
     });
 
