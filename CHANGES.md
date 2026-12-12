@@ -49,6 +49,10 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+#### Fixes :wrench:
+
+- Fixed imagery feature picking throwing a 3D-only ray intersection error when a globe pick misses in 2D or Columbus view. [#13943](https://github.com/CesiumGS/cesium/pull/13943)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
