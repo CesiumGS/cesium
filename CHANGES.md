@@ -45,6 +45,10 @@
 - Added experimental `VectorStyle.compile`, which draws a feature layer from a tileset, `MVTDataProvider`, or `GeoJsonFeatureLayerProvider` with the style. [#14122](https://github.com/CesiumGS/cesium/pull/14122)
 - `SymbologyLayer.zIndex` now offsets the depth of a layer, so it is drawn above coincident geometry with a lower zIndex, including that of other styles. [#14145](https://github.com/CesiumGS/cesium/pull/14145)
 
+#### Fixes :wrench:
+
+- Fixed a `DeveloperError` when a property table value of a vector or matrix property equals its `noData` value and the property has no `default`. Such values are now `undefined`. [#11802](https://github.com/CesiumGS/cesium/issues/11802)
+
 #### Deprecated :hourglass_flowing_sand:
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
