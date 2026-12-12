@@ -15,8 +15,11 @@ import createCommand from "../createCommand.js";
  *
  * @param {Scene} scene The Scene to morph
  * @param {number} [duration=2.0] The duration of scene morph animations, in seconds
+ * @param {SceneMode[]} [sceneModes] The scene modes available in the picker. Defaults to all scene modes.
+ *
+ * @exception {DeveloperError} sceneModes must be an array.
  */
-function SceneModePickerViewModel(scene, duration) {
+function SceneModePickerViewModel(scene, duration, sceneModes) {
   //>>includeStart('debug', pragmas.debug);
   if (!defined(scene)) {
     throw new DeveloperError("scene is required.");
@@ -37,11 +40,27 @@ function SceneModePickerViewModel(scene, duration) {
 
   this._duration = duration ?? 2.0;
 
+  sceneModes =
+    sceneModes ??
+    [SceneMode.SCENE2D, SceneMode.SCENE3D, SceneMode.COLUMBUS_VIEW];
+
+  //>>includeStart('debug', pragmas.debug);
+  if (!Array.isArray(sceneModes)) {
+    throw new DeveloperError("sceneModes must be an array.");
+  }
+  //>>includeEnd('debug');
+
   /**
    * Gets or sets the current SceneMode.  This property is observable.
    * @type {SceneMode}
    */
   this.sceneMode = scene.mode;
+
+  /**
+   * Gets or sets the scene modes available in the picker. This property is observable.
+   * @type {SceneMode[]}
+   */
+  this.sceneModes = sceneModes.slice(0);
 
   /**
    * Gets or sets whether the button drop-down is currently visible.  This property is observable.
@@ -73,6 +92,7 @@ function SceneModePickerViewModel(scene, duration) {
 
   knockout.track(this, [
     "sceneMode",
+    "sceneModes",
     "dropDownVisible",
     "tooltip2D",
     "tooltip3D",

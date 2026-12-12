@@ -343,6 +343,7 @@ function enableVRUI(viewer, enabled) {
  * @property {boolean} [automaticallyTrackDataSourceClocks=true] If true, this widget will automatically track the clock settings of newly added DataSources, updating if the DataSource's clock changes.  Set this to false if you want to configure the clock independently.
  * @property {ContextOptions} [contextOptions] Context and WebGL creation properties passed to {@link Scene}.
  * @property {SceneMode} [sceneMode=SceneMode.SCENE3D] The initial scene mode.
+ * @property {SceneMode[]} [sceneModes] The scene modes available in the SceneModePicker. Defaults to all scene modes.
  * @property {MapProjection} [mapProjection=new GeographicProjection(options.ellipsoid)] The map projection to use in 2D and Columbus View modes.
  * @property {Globe|false} [globe=new Globe(options.ellipsoid)] The globe to use in the scene.  If set to <code>false</code>, no globe will be added and the sky atmosphere will be hidden by default.
  * @property {boolean} [orderIndependentTranslucency=true] If true and the configuration supports it, use order independent translucency.
@@ -666,7 +667,12 @@ Either specify options.terrainProvider instead or set options.baseLayerPicker to
     !scene3DOnly &&
     (!defined(options.sceneModePicker) || options.sceneModePicker !== false)
   ) {
-    sceneModePicker = new SceneModePicker(toolbar, scene);
+    sceneModePicker = new SceneModePicker(
+      toolbar,
+      scene,
+      undefined,
+      options.sceneModes,
+    );
   }
 
   let projectionPicker;

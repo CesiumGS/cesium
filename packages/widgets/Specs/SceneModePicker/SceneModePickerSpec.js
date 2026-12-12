@@ -1,4 +1,4 @@
-import { FeatureDetection } from "@cesium/engine";
+import { FeatureDetection, SceneMode } from "@cesium/engine";
 
 import { SceneModePicker } from "../../index.js";
 
@@ -60,6 +60,23 @@ describe(
       addCloseOnInputSpec("mousedown", DomEventSimulator.fireMouseDown);
       addCloseOnInputSpec("touchstart", DomEventSimulator.fireTouchStart);
     }
+
+    it("passes sceneModes through to the view model", function () {
+      const container = document.createElement("span");
+      container.id = "testContainer";
+      document.body.appendChild(container);
+
+      const widget = new SceneModePicker("testContainer", scene, undefined, [
+        SceneMode.SCENE3D,
+        SceneMode.SCENE2D,
+      ]);
+      expect(widget.viewModel.sceneModes.length).toEqual(2);
+      expect(widget.viewModel.sceneModes[0]).toEqual(SceneMode.SCENE3D);
+      expect(widget.viewModel.sceneModes[1]).toEqual(SceneMode.SCENE2D);
+
+      widget.destroy();
+      document.body.removeChild(container);
+    });
 
     it("constructor throws with no transitioner", function () {
       expect(function () {
