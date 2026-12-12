@@ -45,6 +45,10 @@
 - Added experimental `VectorStyle.compile`, which draws a feature layer from a tileset, `MVTDataProvider`, or `GeoJsonFeatureLayerProvider` with the style. [#14122](https://github.com/CesiumGS/cesium/pull/14122)
 - `SymbologyLayer.zIndex` now offsets the depth of a layer, so it is drawn above coincident geometry with a lower zIndex, including that of other styles. [#14145](https://github.com/CesiumGS/cesium/pull/14145)
 
+#### Fixes :wrench:
+
+- Fixed models and tilesets with `KHR_mesh_quantization` integer `POSITION` attributes being drawn at wrong positions in 2D and Columbus View when `projectTo2D` is enabled. [#14038](https://github.com/CesiumGS/cesium/issues/14038)
+
 #### Deprecated :hourglass_flowing_sand:
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
