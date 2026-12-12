@@ -49,6 +49,10 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+#### Fixes :wrench:
+
+- Fixed the placement and orientation of 3D Tiles 2.0 voxel tilesets that use `EXT_geospatial_crs`. [#13960](https://github.com/CesiumGS/cesium/issues/13960)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
