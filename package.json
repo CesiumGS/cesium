@@ -52,6 +52,7 @@
   ],
   "dependencies": {
     "@cesium/core": "^0.1.3",
+    "@cesium/edit": "^0.1.0",
     "@cesium/engine": "^26.7.0",
     "@cesium/gltf": "^0.2.1",
     "@cesium/widgets": "^16.3.3",
@@ -172,6 +173,7 @@
     "packages/gltf",
     "packages/engine",
     "packages/widgets",
+    "packages/edit",
     "packages/sandcastle"
   ],
   "overrides": {
