@@ -24,6 +24,9 @@ function demodernizeShader(input, isFragmentShader) {
     `texture2D(`, // Trailing ')' is included in the match group.
   );
 
+  // GLSL 1.00 has no interpolation qualifiers, and flat is a reserved word.
+  output = output.replaceAll(/\bflat\s+(?=(in|out)\s)/g, ``);
+
   if (isFragmentShader) {
     // Replace the in with varying.
     output = output.replaceAll(

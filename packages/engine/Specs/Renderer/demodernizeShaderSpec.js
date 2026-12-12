@@ -128,6 +128,46 @@ describe("Renderer/demodernizeShader", () => {
     expect(output).toContain("varying mat2 a_mat2;");
   });
 
+  it("removes flat from in and out declarations", () => {
+    const vertexInput = `#version 300 es
+    flat out vec2 v_flat;
+    out float v_smooth;
+    void main() {}
+    `;
+    const fragmentInput = `#version 300 es
+    flat in vec2 v_flat;
+    in float v_smooth;
+    void main() {}
+    `;
+
+    const vertexOutput = demodernizeShader(vertexInput, false);
+    const fragmentOutput = demodernizeShader(fragmentInput, true);
+
+    expect(vertexOutput).toContain("varying vec2 v_flat;");
+    expect(vertexOutput).toContain("varying float v_smooth;");
+    expect(vertexOutput).not.toMatch(/\bflat\b/);
+    expect(fragmentOutput).toContain("varying vec2 v_flat;");
+    expect(fragmentOutput).toContain("varying float v_smooth;");
+    expect(fragmentOutput).not.toMatch(/\bflat\b/);
+  });
+
+  it("keeps identifiers that contain flat", () => {
+    const input = `#version 300 es
+    uniform float u_flatness;
+    in float v_flat;
+    float flatten(float x) { return x; }
+    void main() {
+      float flat_in = flatten(u_flatness);
+    }
+    `;
+    const output = demodernizeShader(input, true);
+
+    expect(output).toContain("uniform float u_flatness;");
+    expect(output).toContain("varying float v_flat;");
+    expect(output).toContain("float flatten(float x) { return x; }");
+    expect(output).toContain("float flat_in = flatten(u_flatness);");
+  });
+
   it("replaces gl_FragDepth with gl_FragDepthEXT", () => {
     const input = `#version 300 es
     void main() {
