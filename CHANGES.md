@@ -31,6 +31,7 @@
 - Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
 - Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
+- Fixed a `Primitive` rendering inside-out when the product of its `modelMatrix` and an instance's `modelMatrix` is a mirroring transform, i.e. it has a negative determinant. The triangle winding order is now reversed when the geometry is baked to world coordinates, so back face culling keeps culling the back faces of the mirrored geometry. Mirrored triangle strips and fans are expanded to triangle lists, and the other strips and fans of the batch are expanded too, so instances keep a consistent representation before they are combined. [#13791](https://github.com/CesiumGS/cesium/issues/13791)
 
 ## 1.148.1 - 2026-12-02
 
