@@ -4,6 +4,8 @@ import {
   PerspectiveFrustum,
 } from "@cesium/core";
 import {
+  BufferLoader,
+  GltfJsonLoader,
   ResourceCache,
   RequestScheduler,
   GaussianSplat3DTileContent,
@@ -247,6 +249,33 @@ describe(
 
       expect(content.geometryByteLength).toBe(0);
       expect(isNaN(content.geometryByteLength)).toBe(false);
+    });
+
+    it("releases the glTF JSON loader and its buffer once the content is ready", async function () {
+      const tileset = await Cesium3DTilesTester.loadTileset(
+        scene,
+        tilesetUrl,
+        options,
+      );
+      scene.camera.lookAt(
+        tileset.boundingSphere.center,
+        new HeadingPitchRange(0.0, -1.57, tileset.boundingSphere.radius),
+      );
+      const tile = await Cesium3DTilesTester.waitForTileContentReady(
+        scene,
+        tileset.root,
+      );
+      expect(tile.content instanceof GaussianSplat3DTileContent).toBe(true);
+
+      // The attribute loaders stay cached; the JSON loader and the GLB do not.
+      const entries = Object.values(ResourceCache.cacheEntries);
+      expect(entries.length).toBeGreaterThan(0);
+      const retained = entries.filter(
+        (entry) =>
+          entry.resourceLoader instanceof GltfJsonLoader ||
+          entry.resourceLoader instanceof BufferLoader,
+      );
+      expect(retained.length).toBe(0);
     });
 
     it("texturesByteLength returns 0 when gaussianSplatPrimitive is undefined", async function () {
