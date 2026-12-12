@@ -1,8 +1,17 @@
+// @ts-check
+
 import Cartesian3 from "./Cartesian3.js";
 import Frozen from "./Frozen.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
 import Spline from "./Spline.js";
+
+/**
+ * @typedef {object} LinearSplineConstructorOptions
+ * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
+ *                The values are in no way connected to the clock time. They are the parameterization for the curve.
+ * @property {number[]|Cartesian3[]} points The array of control points.
+ */
 
 /**
  * A spline that uses piecewise linear interpolation to create a curve.
@@ -32,10 +41,7 @@ import Spline from "./Spline.js";
  */
 class LinearSpline extends Spline {
   /**
-   * @param {object} options Object with the following properties:
-   * @param {number[]} options.times An array of strictly increasing, unit-less, floating-point times at each point.
-   *                The values are in no way connected to the clock time. They are the parameterization for the curve.
-   * @param {number[]|Cartesian3[]} options.points The array of control points.
+   * @param {LinearSplineConstructorOptions} [options]
    *
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be equal to points.length.
@@ -43,7 +49,9 @@ class LinearSpline extends Spline {
   constructor(options) {
     super();
 
-    options = options ?? Frozen.EMPTY_OBJECT;
+    options =
+      options ??
+      /** @type {LinearSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;
@@ -114,14 +122,18 @@ class LinearSpline extends Spline {
 
     const PointType = this._pointType;
     if (PointType === Number) {
-      return (1.0 - u) * points[i] + u * points[i + 1];
+      const start = /** @type {number} */ (points[i]);
+      const end = /** @type {number} */ (points[i + 1]);
+      return (1.0 - u) * start + u * end;
     }
 
     if (!defined(result)) {
       result = new Cartesian3();
     }
 
-    return Cartesian3.lerp(points[i], points[i + 1], u, result);
+    const start = /** @type {Cartesian3} */ (points[i]);
+    const end = /** @type {Cartesian3} */ (points[i + 1]);
+    return Cartesian3.lerp(start, end, u, result);
   }
 }
 

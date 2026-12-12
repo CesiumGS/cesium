@@ -1,8 +1,23 @@
+// @ts-check
+
 import Check from "./Check.js";
 import Frozen from "./Frozen.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
 import Spline from "./Spline.js";
+
+/** @import Cartesian3 from "./Cartesian3.js"; */
+/** @import Quaternion from "./Quaternion.js"; */
+
+/**
+ * @typedef {object} MorphWeightSplineConstructorOptions
+ * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
+ *                The values are in no way connected to the clock time. They are the parameterization for the curve.
+ * @property {number[]} weights The array of floating-point control weights given. The weights are ordered such
+ *                that all weights for the targets are given in chronological order and order in which they appear in
+ *                the glTF from which the morph targets come. This means for 2 targets, weights = [w(0,0), w(0,1), w(1,0), w(1,1) ...]
+ *                where i and j in w(i,j) are the time indices and target indices, respectively.
+ */
 
 /**
  * A spline that linearly interpolates over an array of weight values used by morph targets.
@@ -27,13 +42,7 @@ import Spline from "./Spline.js";
  */
 class MorphWeightSpline extends Spline {
   /**
-   * @param {object} options Object with the following properties:
-   * @param {number[]} options.times An array of strictly increasing, unit-less, floating-point times at each point.
-   *                The values are in no way connected to the clock time. They are the parameterization for the curve.
-   * @param {number[]} options.weights The array of floating-point control weights given. The weights are ordered such
-   *                that all weights for the targets are given in chronological order and order in which they appear in
-   *                the glTF from which the morph targets come. This means for 2 targets, weights = [w(0,0), w(0,1), w(1,0), w(1,1) ...]
-   *                where i and j in w(i,j) are the time indices and target indices, respectively.
+   * @param {MorphWeightSplineConstructorOptions} [options]
    *
    * @exception {DeveloperError} weights.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be a factor of weights.length.
@@ -41,7 +50,9 @@ class MorphWeightSpline extends Spline {
   constructor(options) {
     super();
 
-    options = options ?? Frozen.EMPTY_OBJECT;
+    options =
+      options ??
+      /** @type {MorphWeightSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const weights = options.weights;
     const times = options.times;
