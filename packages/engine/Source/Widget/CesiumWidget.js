@@ -1184,6 +1184,14 @@ CesiumWidget.prototype._clearTrackedObject = function () {
 CesiumWidget.prototype._onDataSourceChanged = function (dataSource) {
   if (this.clockTrackedDataSource === dataSource) {
     trackDataSourceClock(this.clock, dataSource);
+  } else if (
+    this._automaticallyTrackDataSourceClocks &&
+    !defined(this.clockTrackedDataSource) &&
+    defined(dataSource.clock)
+  ) {
+    // A data source can gain a clock after it was added, for example when a
+    // CZML document is processed later. Track it if nothing else is tracked.
+    this.clockTrackedDataSource = dataSource;
   }
 };
 
@@ -1194,7 +1202,7 @@ CesiumWidget.prototype._onDataSourceAdded = function (
   dataSourceCollection,
   dataSource,
 ) {
-  if (this._automaticallyTrackDataSourceClocks) {
+  if (this._automaticallyTrackDataSourceClocks && defined(dataSource.clock)) {
     this.clockTrackedDataSource = dataSource;
   }
   const id = dataSource.entities.id;
@@ -1218,14 +1226,17 @@ CesiumWidget.prototype._onDataSourceRemoved = function (
   this._dataSourceChangedListeners[id]();
   this._dataSourceChangedListeners[id] = undefined;
   if (resetClock) {
-    const numDataSources = dataSourceCollection.length;
-    if (this._automaticallyTrackDataSourceClocks && numDataSources > 0) {
-      this.clockTrackedDataSource = dataSourceCollection.get(
-        numDataSources - 1,
-      );
-    } else {
-      this.clockTrackedDataSource = undefined;
+    let newTrackedDataSource;
+    if (this._automaticallyTrackDataSourceClocks) {
+      for (let i = dataSourceCollection.length - 1; i >= 0; i--) {
+        const candidate = dataSourceCollection.get(i);
+        if (defined(candidate.clock)) {
+          newTrackedDataSource = candidate;
+          break;
+        }
+      }
     }
+    this.clockTrackedDataSource = newTrackedDataSource;
   }
 };
 

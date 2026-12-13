@@ -566,6 +566,63 @@ describe(
         });
     });
 
+    it("does not track data sources that have no clock", function () {
+      const dataSource1 = new MockDataSource();
+      dataSource1.clock = new DataSourceClock();
+      dataSource1.clock.startTime = JulianDate.fromIso8601("2013-08-01T18:00Z");
+      dataSource1.clock.stopTime = JulianDate.fromIso8601("2013-08-21T02:00Z");
+      dataSource1.clock.currentTime =
+        JulianDate.fromIso8601("2013-08-02T00:00Z");
+
+      const dataSource2 = new MockDataSource();
+      const dataSource3 = new MockDataSource();
+
+      widget = createCesiumWidget(container);
+      return widget.dataSources
+        .add(dataSource1)
+        .then(function () {
+          expect(widget.clockTrackedDataSource).toBe(dataSource1);
+          return widget.dataSources.add(dataSource2);
+        })
+        .then(function () {
+          // A data source without a clock does not take over tracking.
+          expect(widget.clockTrackedDataSource).toBe(dataSource1);
+          expect(widget.clock.startTime).toEqual(dataSource1.clock.startTime);
+          return widget.dataSources.add(dataSource3);
+        })
+        .then(function () {
+          expect(widget.clockTrackedDataSource).toBe(dataSource1);
+
+          // Removing a data source without a clock leaves tracking alone.
+          widget.dataSources.remove(dataSource3);
+          expect(widget.clockTrackedDataSource).toBe(dataSource1);
+
+          // Removing the tracked data source skips ones without a clock.
+          widget.dataSources.remove(dataSource1);
+          expect(widget.clockTrackedDataSource).not.toBeDefined();
+        });
+    });
+
+    it("tracks a data source that gains a clock later", function () {
+      const dataSource = new MockDataSource();
+
+      widget = createCesiumWidget(container);
+      return widget.dataSources.add(dataSource).then(function () {
+        expect(widget.clockTrackedDataSource).not.toBeDefined();
+
+        dataSource.clock = new DataSourceClock();
+        dataSource.clock.startTime =
+          JulianDate.fromIso8601("2013-08-01T18:00Z");
+        dataSource.clock.stopTime = JulianDate.fromIso8601("2013-08-21T02:00Z");
+        dataSource.clock.currentTime =
+          JulianDate.fromIso8601("2013-08-02T00:00Z");
+        dataSource.changedEvent.raiseEvent(dataSource);
+
+        expect(widget.clockTrackedDataSource).toBe(dataSource);
+        expect(widget.clock.startTime).toEqual(dataSource.clock.startTime);
+      });
+    });
+
     it("updates the clock when the data source changes", function () {
       const dataSource = new MockDataSource();
       dataSource.clock = new DataSourceClock();
