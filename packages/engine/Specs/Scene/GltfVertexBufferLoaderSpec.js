@@ -900,6 +900,51 @@ describe(
     it("handles rejecting draco after destroy", function () {
       return resolveDracoAfterDestroy(true);
     });
+
+    it("clears scratch job references after process", async function () {
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+        Promise.resolve(arrayBuffer),
+      );
+
+      let capturedJob;
+      let allowExecute = false;
+      const jobScheduler = scene.frameState.jobScheduler;
+      const originalExecute = jobScheduler.execute;
+      spyOn(JobScheduler.prototype, "execute").and.callFake(
+        function (job, jobType) {
+          capturedJob = job;
+          if (!allowExecute) {
+            return false;
+          }
+          return originalExecute.call(jobScheduler, job, jobType);
+        },
+      );
+
+      const vertexBufferLoader = new GltfVertexBufferLoader({
+        resourceCache: ResourceCache,
+        gltf: gltfUncompressed,
+        gltfResource: gltfResource,
+        baseResource: gltfResource,
+        bufferViewId: 0,
+        loadBuffer: true,
+      });
+
+      await vertexBufferLoader.load();
+
+      // Deferred when the job scheduler is full.
+      expect(loaderProcess(vertexBufferLoader, scene)).toBe(false);
+      expect(capturedJob).toBeDefined();
+      expect(capturedJob.typedArray).toBeUndefined();
+      expect(capturedJob.context).toBeUndefined();
+      expect(capturedJob.buffer).toBeUndefined();
+
+      // Completed on the subsequent frame.
+      allowExecute = true;
+      await waitForLoaderProcess(vertexBufferLoader, scene);
+      expect(capturedJob.typedArray).toBeUndefined();
+      expect(capturedJob.context).toBeUndefined();
+      expect(capturedJob.buffer).toBeUndefined();
+    });
   },
   "WebGL",
 );
