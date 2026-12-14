@@ -17,6 +17,14 @@ import numberOfComponentsForType from "./numberOfComponentsForType.js";
 import updateAccessorComponentTypes from "./updateAccessorComponentTypes.js";
 import removeExtension from "./removeExtension.js";
 
+/** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { Rgba } from "./Rgba.js"; */
+
+/**
+ * @type {Object<string, function(any): void>}
+ *
+ * @private
+ */
 const updateFunctions = {
   0.8: glTF08to10,
   "1.0": glTF10to20,
@@ -30,14 +38,15 @@ const updateFunctions = {
  * Applies changes made to the glTF spec between revisions so that the core library
  * only has to handle the latest version.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
- * @returns {object} The updated glTF asset.
+ * @param {Gltf1 | Gltf2} gltf A javascript object containing a glTF asset.
+ * @returns {Gltf2} The updated glTF asset.
  *
  * @internal
  */
 function updateVersion(gltf) {
+  const gltfAny = /** @type {any} */ (gltf);
   // glTF 0.8 stores its version on the root, possibly as a number
-  let version = String(gltf.version ?? gltf.asset?.version ?? "1.0");
+  let version = String(gltfAny.version ?? gltfAny.asset?.version ?? "1.0");
   if (version.startsWith("0.8")) {
     version = "0.8";
   } else if (version.split(".")[0] === "1") {
@@ -51,17 +60,23 @@ function updateVersion(gltf) {
   }
 
   while (defined(updateFunction)) {
-    updateFunction(gltf);
-    version = gltf.asset.version;
+    updateFunction(gltfAny);
+    version = gltfAny.asset.version;
     updateFunction = updateFunctions[version];
   }
 
-  convertTechniquesWebglToPbr(gltf);
-  convertMaterialsCommonToPbr(gltf);
+  const updatedGltf = /** @type {Gltf2} */ (gltfAny);
+  convertTechniquesWebglToPbr(updatedGltf);
+  convertMaterialsCommonToPbr(updatedGltf);
 
-  return gltf;
+  return updatedGltf;
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function updateInstanceTechniques(gltf) {
   ForEach.objectLegacy(gltf.materials, function (material) {
     const instanceTechnique = material.instanceTechnique;
@@ -75,6 +90,11 @@ function updateInstanceTechniques(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function setPrimitiveModes(gltf) {
   ForEach.objectLegacy(gltf.meshes, function (mesh) {
     const primitives = mesh.primitives;
@@ -92,6 +112,11 @@ function setPrimitiveModes(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function updateNodes(gltf) {
   const axis = new Cartesian3();
   const quat = new Quaternion();
@@ -112,10 +137,16 @@ function updateNodes(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function updateAnimations(gltf) {
   const accessors = gltf.accessors;
   const bufferViews = gltf.bufferViews;
   const buffers = gltf.buffers;
+  /** @type {Object<string, boolean>} */
   const updatedAccessors = {};
   const axis = new Cartesian3();
   const quat = new Quaternion();
@@ -149,6 +180,7 @@ function updateAnimations(gltf) {
       const count = accessor.count;
       const componentsLength = numberOfComponentsForType(accessor.type);
       const length = accessor.count * componentsLength;
+      // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
       const typedArray = ComponentDatatype.createArrayBufferView(
         componentType,
         source.buffer,
@@ -167,6 +199,11 @@ function updateAnimations(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function removeTechniquePasses(gltf) {
   ForEach.objectLegacy(gltf.techniques, function (technique) {
     const passes = technique.passes;
@@ -185,6 +222,11 @@ function removeTechniquePasses(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function glTF08to10(gltf) {
   if (!defined(gltf.asset)) {
     gltf.asset = {};
@@ -214,6 +256,11 @@ function glTF08to10(gltf) {
   delete gltf.lights;
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function removeAnimationSamplersIndirection(gltf) {
   ForEach.objectLegacy(gltf.animations, function (animation) {
     const parameters = animation.parameters;
@@ -229,7 +276,15 @@ function removeAnimationSamplersIndirection(gltf) {
   });
 }
 
+/**
+ * @param {Object<string, object>} object
+ * @param {Object<string, number>} mapping
+ * @returns {object[]}
+ *
+ * @private
+ */
 function objectToArray(object, mapping) {
+  /** @type {object[]} */
   const array = [];
   ForEach.objectLegacy(object, function (value, id) {
     mapping[id] = array.length;
@@ -241,7 +296,13 @@ function objectToArray(object, mapping) {
   return array;
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function objectsToArrays(gltf) {
+  /** @type {Object<string, Object<string, number>>} */
   const globalMapping = {
     accessors: {},
     animations: {},
@@ -260,6 +321,7 @@ function objectsToArrays(gltf) {
   };
 
   // Map joint names to id names
+  /** @type {Object<string, *>} */
   const jointNameToId = {};
   ForEach.objectLegacy(gltf.nodes, function (node, id) {
     const jointName = node.jointName;
@@ -277,6 +339,7 @@ function objectsToArrays(gltf) {
       continue;
     }
 
+    /** @type {Object<string, number>} */
     const objectMapping = {};
     const object = gltf[topLevelId];
     gltf[topLevelId] = objectToArray(object, objectMapping);
@@ -392,6 +455,7 @@ function objectsToArrays(gltf) {
     }
   });
   ForEach.animation(gltf, function (animation) {
+    /** @type {Object<string, number>} */
     const samplerMapping = {};
     animation.samplers = objectToArray(animation.samplers, samplerMapping);
     ForEach.animationSampler(animation, function (sampler) {
@@ -456,6 +520,11 @@ function objectsToArrays(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function removeAnimationSamplerNames(gltf) {
   ForEach.animation(gltf, function (animation) {
     ForEach.animationSampler(animation, function (sampler) {
@@ -464,6 +533,11 @@ function removeAnimationSamplerNames(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function removeEmptyArrays(gltf) {
   for (const topLevelId in gltf) {
     if (!Object.prototype.hasOwnProperty.call(gltf, topLevelId)) {
@@ -482,16 +556,31 @@ function removeEmptyArrays(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function stripAsset(gltf) {
   const asset = gltf.asset;
   delete asset.profile;
   delete asset.premultipliedAlpha;
 }
 
+/**
+ * @type {Object<string, boolean>}
+ *
+ * @private
+ */
 const knownExtensions = {
   CESIUM_RTC: true,
   WEB3D_quantized_attributes: true,
 };
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function requireKnownExtensions(gltf) {
   const extensionsUsed = gltf.extensionsUsed;
   gltf.extensionsRequired = gltf.extensionsRequired ?? [];
@@ -506,12 +595,22 @@ function requireKnownExtensions(gltf) {
   }
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function removeBufferType(gltf) {
   ForEach.buffer(gltf, function (buffer) {
     delete buffer.type;
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function removeTextureProperties(gltf) {
   ForEach.texture(gltf, function (texture) {
     delete texture.format;
@@ -521,6 +620,11 @@ function removeTextureProperties(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function requireAttributeSetIndex(gltf) {
   ForEach.mesh(gltf, function (mesh) {
     ForEach.meshPrimitive(mesh, function (primitive) {
@@ -540,11 +644,21 @@ function requireAttributeSetIndex(gltf) {
   });
 }
 
+/**
+ * @type {Object<string, boolean>}
+ *
+ * @private
+ */
 const knownSemantics = {
   POSITION: true,
   NORMAL: true,
   TANGENT: true,
 };
+/**
+ * @type {Object<string, string>}
+ *
+ * @private
+ */
 const indexedSemantics = {
   COLOR: "COLOR",
   JOINT: "JOINTS",
@@ -553,7 +667,13 @@ const indexedSemantics = {
   WEIGHT: "WEIGHTS",
   WEIGHTS: "WEIGHTS",
 };
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function underscoreApplicationSpecificSemantics(gltf) {
+  /** @type {Object<string, *>} */
   const mappedSemantics = {};
   ForEach.mesh(gltf, function (mesh) {
     ForEach.meshPrimitive(mesh, function (primitive) {
@@ -594,6 +714,11 @@ function underscoreApplicationSpecificSemantics(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function clampCameraParameters(gltf) {
   ForEach.camera(gltf, function (camera) {
     const perspective = camera.perspective;
@@ -610,12 +735,24 @@ function clampCameraParameters(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ * @param {any} accessor
+ * @returns {number}
+ *
+ * @private
+ */
 function computeAccessorByteStride(gltf, accessor) {
   return defined(accessor.byteStride) && accessor.byteStride !== 0
     ? accessor.byteStride
     : getAccessorByteStride(gltf, accessor);
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function requireByteLength(gltf) {
   ForEach.buffer(gltf, function (buffer) {
     if (!defined(buffer.byteLength)) {
@@ -637,9 +774,15 @@ function requireByteLength(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function moveByteStrideToBufferView(gltf) {
   const bufferViews = gltf.bufferViews;
 
+  /** @type {Object<string, boolean>} */
   const bufferViewHasVertexAttributes = {};
   ForEach.accessorContainingVertexAttributeData(gltf, function (accessorId) {
     const accessor = gltf.accessors[accessorId];
@@ -648,6 +791,7 @@ function moveByteStrideToBufferView(gltf) {
     }
   });
 
+  /** @type {Object<string, boolean>} */
   const bufferViewHasImage = {};
   ForEach.image(gltf, function (image) {
     if (defined(image.bufferView)) {
@@ -656,6 +800,7 @@ function moveByteStrideToBufferView(gltf) {
   });
 
   // Map buffer views to a list of accessors
+  /** @type {Object<string, any[]>} */
   const bufferViewMap = {};
   ForEach.accessor(gltf, function (accessor) {
     if (defined(accessor.bufferView)) {
@@ -726,6 +871,11 @@ function moveByteStrideToBufferView(gltf) {
   }
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function requirePositionAccessorMinMax(gltf) {
   ForEach.accessorWithSemantic(gltf, "POSITION", function (accessorId) {
     const accessor = gltf.accessors[accessorId];
@@ -737,6 +887,12 @@ function requirePositionAccessorMinMax(gltf) {
   });
 }
 
+/**
+ * @param {any} node
+ * @returns {boolean}
+ *
+ * @private
+ */
 function isNodeEmpty(node) {
   return (
     (!defined(node.children) || node.children.length === 0) &&
@@ -760,6 +916,12 @@ function isNodeEmpty(node) {
   );
 }
 
+/**
+ * @param {any} gltf
+ * @param {string|number} nodeId
+ *
+ * @private
+ */
 function deleteNode(gltf, nodeId) {
   // Remove from list of nodes in scene
   ForEach.scene(gltf, function (scene) {
@@ -792,6 +954,11 @@ function deleteNode(gltf, nodeId) {
   delete gltf.nodes[nodeId];
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function removeEmptyNodes(gltf) {
   ForEach.node(gltf, function (node, nodeId) {
     if (isNodeEmpty(node)) {
@@ -802,6 +969,11 @@ function removeEmptyNodes(gltf) {
   return gltf;
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function requireAnimationAccessorMinMax(gltf) {
   ForEach.animation(gltf, function (animation) {
     ForEach.animationSampler(animation, function (sampler) {
@@ -815,6 +987,11 @@ function requireAnimationAccessorMinMax(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function validatePresentAccessorMinMax(gltf) {
   ForEach.accessor(gltf, function (accessor) {
     if (defined(accessor.min) || defined(accessor.max)) {
@@ -829,6 +1006,11 @@ function validatePresentAccessorMinMax(gltf) {
   });
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function glTF10to20(gltf) {
   gltf.asset = gltf.asset ?? {};
   gltf.asset.version = "2.0";
@@ -890,6 +1072,11 @@ const defaultBaseColorTextureNames = [
 ];
 const defaultBaseColorFactorNames = ["u_diffuse", "u_diffuse_mat"];
 
+/**
+ * @param {Gltf2.Material} material
+ *
+ * @private
+ */
 function initializePbrMaterial(material) {
   material.pbrMetallicRoughness = defined(material.pbrMetallicRoughness)
     ? material.pbrMetallicRoughness
@@ -899,17 +1086,39 @@ function initializePbrMaterial(material) {
   material.pbrMetallicRoughness.metallicFactor = 0.0;
 }
 
+/**
+ * @param {*} value
+ * @returns {boolean}
+ *
+ * @private
+ */
 function isTexture(value) {
   return defined(value.index);
 }
 
+/**
+ * @param {*} value
+ * @returns {boolean}
+ *
+ * @private
+ */
 function isVec4(value) {
   return Array.isArray(value) && value.length === 4;
 }
 
+/**
+ * @param {Rgba} srgb
+ * @returns {Rgba}
+ *
+ * @private
+ */
 function srgbToLinear(srgb) {
-  const linear = new Array(4);
-  linear[3] = srgb[3];
+  /**
+   * @type {Rgba}
+   *
+   * @private
+   */
+  const linear = [0.0, 0.0, 0.0, srgb[3]];
 
   for (let i = 0; i < 3; i++) {
     const c = srgb[i];
@@ -928,22 +1137,43 @@ function srgbToLinear(srgb) {
   return linear;
 }
 
+/**
+ * @param {Gltf2.Material} material
+ * @param {Object<string, *>} values
+ *
+ * @private
+ */
 function assignBaseColorFromUniforms(material, values) {
   // Future work: convert other values like emissive, specular, etc. Only handling diffuse right now.
-  ForEach.objectLegacy(values, function (value, name) {
-    if (defaultBaseColorTextureNames.indexOf(name) !== -1 && isTexture(value)) {
-      initializePbrMaterial(material);
-      material.pbrMetallicRoughness.baseColorTexture = value;
-    } else if (
-      defaultBaseColorFactorNames.indexOf(name) !== -1 &&
-      isVec4(value)
-    ) {
-      initializePbrMaterial(material);
-      material.pbrMetallicRoughness.baseColorFactor = srgbToLinear(value);
-    }
-  });
+  ForEach.objectLegacy(
+    values,
+    /**
+     * @param {*} value
+     * @param {string} name
+     */
+    function (value, name) {
+      if (
+        defaultBaseColorTextureNames.indexOf(name) !== -1 &&
+        isTexture(value)
+      ) {
+        initializePbrMaterial(material);
+        material.pbrMetallicRoughness.baseColorTexture = value;
+      } else if (
+        defaultBaseColorFactorNames.indexOf(name) !== -1 &&
+        isVec4(value)
+      ) {
+        initializePbrMaterial(material);
+        material.pbrMetallicRoughness.baseColorFactor = srgbToLinear(value);
+      }
+    },
+  );
 }
 
+/**
+ * @param {any} gltf
+ *
+ * @private
+ */
 function convertTechniquesToPbr(gltf) {
   ForEach.material(gltf, function (material) {
     if (!defined(material.technique)) {
@@ -952,6 +1182,7 @@ function convertTechniquesToPbr(gltf) {
 
     // glTF 1.0 material values are keyed by technique parameter name
     const technique = gltf.techniques[material.technique];
+    /** @type {Object<string, string|number>} */
     const uniformNames = {};
     ForEach.objectLegacy(
       technique.uniforms,
@@ -960,6 +1191,7 @@ function convertTechniquesToPbr(gltf) {
       },
     );
     // The material value order decides which value becomes the base color
+    /** @type {Object<string, *>} */
     const uniformValues = {};
     ForEach.objectLegacy(material.values, function (value, parameterName) {
       const uniformName = uniformNames[parameterName];
@@ -987,6 +1219,11 @@ function convertTechniquesToPbr(gltf) {
   delete gltf.techniques;
 }
 
+/**
+ * @param {Gltf2} gltf
+ *
+ * @private
+ */
 function convertTechniquesWebglToPbr(gltf) {
   ForEach.material(gltf, function (material) {
     const techniquesWebgl = material.extensions?.KHR_techniques_webgl;
@@ -998,6 +1235,12 @@ function convertTechniquesWebglToPbr(gltf) {
   removeExtension(gltf, "KHR_techniques_webgl");
 }
 
+/**
+ * @param {Gltf2.Material} material
+ * @param {*} baseColor
+ *
+ * @private
+ */
 function assignAsBaseColor(material, baseColor) {
   if (defined(baseColor)) {
     if (isVec4(baseColor)) {
@@ -1008,6 +1251,12 @@ function assignAsBaseColor(material, baseColor) {
   }
 }
 
+/**
+ * @param {Gltf2.Material} material
+ * @param {*} emissive
+ *
+ * @private
+ */
 function assignAsEmissive(material, emissive) {
   if (defined(emissive)) {
     if (isVec4(emissive)) {
@@ -1018,6 +1267,11 @@ function assignAsEmissive(material, emissive) {
   }
 }
 
+/**
+ * @param {Gltf2} gltf
+ *
+ * @private
+ */
 function convertMaterialsCommonToPbr(gltf) {
   // Future work: convert KHR_materials_common lights to KHR_lights_punctual
   ForEach.material(gltf, function (material) {

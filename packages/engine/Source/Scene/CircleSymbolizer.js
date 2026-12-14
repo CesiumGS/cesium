@@ -5,7 +5,6 @@ import BufferPointCollection from "./BufferPointCollection.js";
 import CircleVectorPrimitive from "./CircleVectorPrimitive.js";
 import Expression from "./Expression.js";
 
-/** @import BlendOption from "./BlendOption.js"; */
 /** @import BufferPoint from "./BufferPoint.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
@@ -126,17 +125,10 @@ class CircleSymbolizer {
    * @param {Map<number, CircleSymbolizer>} symbolizersByRule The symbolizer of each rule index.
    * @param {function(*): number} matchRule Returns the index of the rule a feature matches, or -1.
    * @param {boolean} drawsAll Whether every feature matches one of the rules.
-   * @param {BlendOption} blendOption
    * @returns {CircleVectorPrimitive|undefined}
    * @ignore
    */
-  _createPrimitive(
-    collection,
-    symbolizersByRule,
-    matchRule,
-    drawsAll,
-    blendOption,
-  ) {
+  _createPrimitive(collection, symbolizersByRule, matchRule, drawsAll) {
     if (!(collection instanceof BufferPointCollection)) {
       return undefined;
     }
@@ -175,7 +167,6 @@ class CircleSymbolizer {
       color: createStyle("color"),
       outlineColor: createStyle("outlineColor"),
       outlineWidth: createStyle("outlineWidth"),
-      blendOption,
       filter: drawsAll ? undefined : filter,
     });
   }

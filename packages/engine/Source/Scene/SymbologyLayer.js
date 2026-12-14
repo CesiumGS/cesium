@@ -9,8 +9,8 @@ import BlendOption from "./BlendOption.js";
  * @typedef {object} SymbologyLayerOptions
  * @property {CircleSymbolizer[]} symbolizers How the features selected by the rule are drawn, in drawing order.
  * @property {string} [name] The name of the layer. Layers of different rules share a primitive only when their names match, so each distinct name adds a draw call.
- * @property {number} [zIndex=0] The drawing order of the layer within its {@link VectorStyle}. Layers with a higher zIndex are drawn above layers with a lower one; layers of a rule with the same zIndex are drawn in declaration order. Layers of different rules with the same zIndex, name, and blending mode are drawn together, in the order of their features in the collection. Drawing order applies to opaque layers at the same depth, such as the layers of one feature; elsewhere the nearer feature is drawn on top. Translucent layers blend independently of order.
- * @property {BlendOption} [blendOption=BlendOption.TRANSLUCENT] Determines how the layer is blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}.
+ * @property {number} [zIndex=0] The drawing order of the layer. Layers with a higher zIndex are drawn above layers with a lower one; layers of a rule with the same zIndex are drawn in declaration order. Layers of different rules with the same zIndex, name, and blending mode are drawn together, in the order of their features in the collection. The zIndex also offsets the depth of the layer, so it is drawn above coincident or nearly coincident geometry with a lower zIndex, including that of other styles; geometry at clearly different depths is drawn nearest on top. With order-independent translucency, zIndex does not order features drawn translucent: all features with {@link BlendOption.TRANSLUCENT}, and those with an alpha below 1 with {@link BlendOption.OPAQUE_AND_TRANSLUCENT}.
+ * @property {BlendOption} [blendOption=BlendOption.OPAQUE_AND_TRANSLUCENT] Determines how the layer is blended with the scene. With {@link BlendOption.OPAQUE_AND_TRANSLUCENT}, each feature is drawn opaque or translucent according to its alpha, which takes two draw calls; when every feature is opaque or every feature is translucent, {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT} takes one.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
@@ -19,7 +19,8 @@ import BlendOption from "./BlendOption.js";
  * {@link VectorStyle}. Layers of all rules are drawn in order of
  * {@link SymbologyLayer#zIndex}, so related layers of different rules, such
  * as icons and labels, can be ordered without reordering the rules. The order
- * decides which layer is on top only where layers are drawn at the same depth.
+ * decides which layer is on top only where layers are drawn at the same or
+ * nearly the same depth.
  *
  * @example
  * // Labels are drawn above icons at the same position, whichever rule draws them.
@@ -29,12 +30,10 @@ import BlendOption from "./BlendOption.js";
  *       condition: "${type} === 'poi'",
  *       symbologyLayers: [
  *         new Cesium.SymbologyLayer({
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [poiIcon],
  *         }),
  *         new Cesium.SymbologyLayer({
  *           zIndex: 1,
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [poiLabel],
  *         }),
  *       ],
@@ -43,12 +42,10 @@ import BlendOption from "./BlendOption.js";
  *       condition: "${type} === 'transit'",
  *       symbologyLayers: [
  *         new Cesium.SymbologyLayer({
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [transitIcon],
  *         }),
  *         new Cesium.SymbologyLayer({
  *           zIndex: 1,
- *           blendOption: Cesium.BlendOption.OPAQUE,
  *           symbolizers: [transitLabel],
  *         }),
  *       ],
@@ -93,7 +90,8 @@ class SymbologyLayer {
      * @type {BlendOption}
      * @private
      */
-    this._blendOption = options.blendOption ?? BlendOption.TRANSLUCENT;
+    this._blendOption =
+      options.blendOption ?? BlendOption.OPAQUE_AND_TRANSLUCENT;
   }
 
   /**
@@ -118,10 +116,13 @@ class SymbologyLayer {
   }
 
   /**
-   * The drawing order of the layer within its {@link VectorStyle}. Higher
-   * values are drawn above lower ones. Drawing order applies to opaque layers
-   * at the same depth; elsewhere the nearer feature is drawn on top.
-   * Translucent layers blend independently of order.
+   * The drawing order of the layer. Higher values are drawn above lower ones,
+   * and offset the depth of the layer so it is drawn above coincident or nearly
+   * coincident geometry with a lower zIndex. Geometry at clearly different
+   * depths is drawn nearest on top. With order-independent translucency,
+   * zIndex does not order features drawn translucent: all features with
+   * {@link BlendOption.TRANSLUCENT}, and those with an alpha below 1 with
+   * {@link BlendOption.OPAQUE_AND_TRANSLUCENT}.
    *
    * @type {number}
    * @readonly
@@ -131,10 +132,15 @@ class SymbologyLayer {
   }
 
   /**
-   * Determines how the layer is blended with the scene.
+   * Determines how the layer is blended with the scene. With
+   * {@link BlendOption.OPAQUE_AND_TRANSLUCENT}, each feature is drawn opaque or
+   * translucent according to its alpha, which takes two draw calls; when every
+   * feature is opaque or every feature is translucent,
+   * {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT} takes one.
    *
    * @type {BlendOption}
    * @readonly
+   * @default BlendOption.OPAQUE_AND_TRANSLUCENT
    */
   get blendOption() {
     return this._blendOption;
