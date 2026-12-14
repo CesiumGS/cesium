@@ -1783,6 +1783,41 @@ describe(
 
       expect(scene.globe._surface.tileProvider.hasWaterMask).toBeTrue();
     });
+
+    it("drains queued vertex arrays when destroyed", function () {
+      const provider = new GlobeSurfaceTileProvider({
+        terrainProvider: new EllipsoidTerrainProvider(),
+        imageryLayers: new ImageryLayerCollection(),
+        surfaceShaderSet: new GlobeSurfaceShaderSet(),
+        vectorProvider: new VectorProvider({
+          tilingScheme: new EllipsoidTerrainProvider().tilingScheme,
+        }),
+      });
+
+      const cache = {};
+      const indexBuffer = {
+        referenceCount: 1,
+        _indexBufferCache: cache,
+        _indexBufferContextId: "ctx",
+        isDestroyed: jasmine.createSpy("isDestroyed").and.returnValue(false),
+        destroy: jasmine.createSpy("destroy"),
+      };
+      cache.ctx = indexBuffer;
+      const vertexArray = {
+        indexBuffer: indexBuffer,
+        isDestroyed: jasmine.createSpy("isDestroyed").and.returnValue(false),
+        destroy: jasmine.createSpy("destroy"),
+      };
+      provider._vertexArraysToDestroy.push(vertexArray);
+
+      provider.destroy();
+
+      expect(vertexArray.destroy).toHaveBeenCalledTimes(1);
+      expect(indexBuffer.destroy).toHaveBeenCalledTimes(1);
+      expect(cache.ctx).toBeUndefined();
+      expect(provider._vertexArraysToDestroy.length).toBe(0);
+      expect(provider.isDestroyed()).toBe(true);
+    });
   },
   "WebGL",
 );

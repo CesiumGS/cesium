@@ -506,6 +506,8 @@ class GlobeSurfaceTile {
       });
       indexBuffer.vertexArrayDestroyable = false;
       indexBuffer.referenceCount = 1;
+      indexBuffer._indexBufferCache = indexBuffers;
+      indexBuffer._indexBufferContextId = context.id;
       indexBuffers[context.id] = indexBuffer;
       mesh.indices.indexBuffers = indexBuffers;
     } else {
@@ -538,6 +540,12 @@ class GlobeSurfaceTile {
       ) {
         --indexBuffer.referenceCount;
         if (indexBuffer.referenceCount === 0) {
+          if (defined(indexBuffer._indexBufferCache)) {
+            delete indexBuffer._indexBufferCache[
+              indexBuffer._indexBufferContextId
+            ];
+            indexBuffer._indexBufferCache = undefined;
+          }
           indexBuffer.destroy();
         }
       }
