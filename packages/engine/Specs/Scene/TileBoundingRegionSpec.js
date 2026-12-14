@@ -1,4 +1,5 @@
 import {
+  BoundingRegion,
   Cartesian2,
   Cartesian3,
   Cartographic,
@@ -81,6 +82,41 @@ describe("Scene/TileBoundingRegion", function () {
     expect(tbr.rectangle).toEqual(zeroAreaRectangle);
     expect(tbr.minimumHeight).toBeDefined();
     expect(tbr.maximumHeight).toBeDefined();
+  });
+
+  it("stores the rectangle and heights in a BoundingRegion", function () {
+    const tbr = new TileBoundingRegion({
+      maximumHeight: boundingVolumeRegion[5],
+      minimumHeight: boundingVolumeRegion[4],
+      rectangle: rectangle,
+    });
+    expect(tbr.boundingRegion).toBeInstanceOf(BoundingRegion);
+    expect(tbr.boundingRegion).toEqual(
+      new BoundingRegion(
+        rectangle,
+        boundingVolumeRegion[4],
+        boundingVolumeRegion[5],
+      ),
+    );
+    expect(tbr.boundingRegion.rectangle).not.toBe(rectangle);
+  });
+
+  it("writes the rectangle and heights to its BoundingRegion", function () {
+    const tbr = new TileBoundingRegion({ rectangle: rectangle });
+    const region = tbr.boundingRegion;
+    const newRectangle = new Rectangle(0.1, 0.2, 0.3, 0.4);
+    tbr.rectangle = newRectangle;
+    tbr.minimumHeight = -10.0;
+    tbr.maximumHeight = 20.0;
+    expect(tbr.boundingRegion).toBe(region);
+    expect(region.rectangle).toBe(newRectangle);
+    expect(region.minimumHeight).toEqual(-10.0);
+    expect(region.maximumHeight).toEqual(20.0);
+
+    tbr.minimumHeight = Number.NaN;
+    tbr.maximumHeight = Number.NaN;
+    expect(region.minimumHeight).toBeNaN();
+    expect(region.maximumHeight).toBeNaN();
   });
 
   it("distanceToCamera throws when frameState is undefined", function () {

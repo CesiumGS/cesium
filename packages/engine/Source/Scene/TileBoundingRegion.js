@@ -1,4 +1,5 @@
 import {
+  BoundingRegion,
   BoundingSphere,
   Cartesian3,
   Cartographic,
@@ -40,9 +41,11 @@ function TileBoundingRegion(options) {
   Check.typeOf.object("options.rectangle", options.rectangle);
   //>>includeEnd('debug');
 
-  this.rectangle = Rectangle.clone(options.rectangle);
-  this.minimumHeight = options.minimumHeight ?? 0.0;
-  this.maximumHeight = options.maximumHeight ?? 0.0;
+  this._boundingRegion = new BoundingRegion(
+    options.rectangle,
+    options.minimumHeight,
+    options.maximumHeight,
+  );
 
   /**
    * The world coordinates of the southwest corner of the tile's rectangle.
@@ -112,6 +115,69 @@ function TileBoundingRegion(options) {
 }
 
 Object.defineProperties(TileBoundingRegion.prototype, {
+  /**
+   * The underlying bounding region. Changing it does not update
+   * {@link TileBoundingRegion#boundingVolume} or
+   * {@link TileBoundingRegion#boundingSphere}; call
+   * {@link TileBoundingRegion#computeBoundingVolumes} afterward.
+   *
+   * @memberof TileBoundingRegion.prototype
+   *
+   * @type {BoundingRegion}
+   * @readonly
+   */
+  boundingRegion: {
+    get: function () {
+      return this._boundingRegion;
+    },
+  },
+  /**
+   * The rectangle specifying the longitude and latitude range of the region.
+   * Setting it does not update the corner positions and edge normals, which
+   * are computed once in the constructor.
+   *
+   * @memberof TileBoundingRegion.prototype
+   *
+   * @type {Rectangle}
+   */
+  rectangle: {
+    get: function () {
+      return this._boundingRegion.rectangle;
+    },
+    set: function (value) {
+      this._boundingRegion.rectangle = value;
+    },
+  },
+  /**
+   * The minimum height of the region.
+   *
+   * @memberof TileBoundingRegion.prototype
+   *
+   * @type {number}
+   */
+  minimumHeight: {
+    get: function () {
+      return this._boundingRegion.minimumHeight;
+    },
+    set: function (value) {
+      this._boundingRegion.minimumHeight = value;
+    },
+  },
+  /**
+   * The maximum height of the region.
+   *
+   * @memberof TileBoundingRegion.prototype
+   *
+   * @type {number}
+   */
+  maximumHeight: {
+    get: function () {
+      return this._boundingRegion.maximumHeight;
+    },
+    set: function (value) {
+      this._boundingRegion.maximumHeight = value;
+    },
+  },
   /**
    * The underlying bounding volume
    *
