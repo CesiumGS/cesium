@@ -1,4 +1,5 @@
 import {
+  BoundingRegion,
   BoundingSphere,
   Cartesian3,
   Math as CesiumMath,
@@ -10,7 +11,7 @@ import { Cesium3DTilesetAreaSelection } from "../../index.js";
 
 describe("Scene/Cesium3DTilesetAreaSelection", () => {
   const rectangle = Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0);
-  const region = { rectangle: rectangle };
+  const region = new BoundingRegion(rectangle, -1000.0, 10000.0);
 
   const measure = (tile) => tile.geometricError;
 
@@ -26,19 +27,13 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
   it("constructs with default values", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
-    expect(areaSelection.area.minimumHeight).toBe(-1000.0);
-    expect(areaSelection.area.maximumHeight).toBe(10000.0);
     expect(areaSelection.show).toBe(true);
   });
 
   it("constructs with options", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(
       createOptions({
-        area: {
-          rectangle: rectangle,
-          minimumHeight: 100.0,
-          maximumHeight: 200.0,
-        },
+        area: new BoundingRegion(rectangle, 100.0, 200.0),
         show: false,
       }),
     );
@@ -66,18 +61,8 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
     const area = areaSelection.area;
     expect(area).not.toBe(region);
-    expect(area.rectangle).toEqual(rectangle);
-    expect(area.rectangle).not.toBe(rectangle);
-  });
-
-  it("keeps a minimum height of 0", () => {
-    const areaSelection = new Cesium3DTilesetAreaSelection(
-      createOptions({
-        area: { rectangle: rectangle, minimumHeight: 0.0, maximumHeight: 0.0 },
-      }),
-    );
-    expect(areaSelection.area.minimumHeight).toBe(0.0);
-    expect(areaSelection.area.maximumHeight).toBe(0.0);
+    expect(area).toEqual(region);
+    expect(area.rectangle).not.toBe(region.rectangle);
   });
 
   it("throws without area", () => {
@@ -100,11 +85,17 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     ).toThrowDeveloperError();
   });
 
-  it("throws with a region without a rectangle", () => {
+  it("throws with a plain object region", () => {
     expect(
       () =>
         new Cesium3DTilesetAreaSelection(
-          createOptions({ area: { minimumHeight: 0.0, maximumHeight: 100.0 } }),
+          createOptions({
+            area: {
+              rectangle: rectangle,
+              minimumHeight: 0.0,
+              maximumHeight: 100.0,
+            },
+          }),
         ),
     ).toThrowDeveloperError();
   });
@@ -374,14 +365,29 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
       () =>
         new Cesium3DTilesetAreaSelection(
           createOptions({
-            area: {
-              rectangle: rectangle,
-              minimumHeight: 100.0,
-              maximumHeight: 0.0,
-            },
+            area: new BoundingRegion(rectangle, 100.0, 0.0),
           }),
         ),
     ).toThrowDeveloperError();
+  });
+
+  it("throws when a height is not finite", () => {
+    const heights = [
+      [NaN, 500.0],
+      [0.0, NaN],
+      [-Infinity, 500.0],
+      [0.0, Infinity],
+    ];
+    for (const [minimumHeight, maximumHeight] of heights) {
+      expect(
+        () =>
+          new Cesium3DTilesetAreaSelection(
+            createOptions({
+              area: new BoundingRegion(rectangle, minimumHeight, maximumHeight),
+            }),
+          ),
+      ).toThrowDeveloperError();
+    }
   });
 
   it("throws without measure", () => {
@@ -475,30 +481,10 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(areaSelection.maximumMeasure).toBe(8.0);
   });
 
-  it("intersects a region with the default heights", () => {
-    const areaSelection = new Cesium3DTilesetAreaSelection(createOptions());
-
-    const center = Rectangle.center(rectangle);
-    const probeAt = (height) =>
-      new BoundingSphere(
-        Cartesian3.fromRadians(center.longitude, center.latitude, height),
-        1.0,
-      );
-
-    expect(areaSelection._intersects(probeAt(0.0))).toBe(true);
-    expect(areaSelection._intersects(probeAt(9000.0))).toBe(true);
-    expect(areaSelection._intersects(probeAt(11000.0))).toBe(false);
-    expect(areaSelection._intersects(probeAt(-2000.0))).toBe(false);
-  });
-
   it("intersects a region with the given heights", () => {
     const areaSelection = new Cesium3DTilesetAreaSelection(
       createOptions({
-        area: {
-          rectangle: rectangle,
-          minimumHeight: 100.0,
-          maximumHeight: 200.0,
-        },
+        area: new BoundingRegion(rectangle, 100.0, 200.0),
       }),
     );
 
@@ -512,6 +498,24 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
     expect(areaSelection._intersects(probeAt(150.0))).toBe(true);
     expect(areaSelection._intersects(probeAt(0.0))).toBe(false);
     expect(areaSelection._intersects(probeAt(300.0))).toBe(false);
+  });
+
+  it("uses zero heights when a BoundingRegion omits them", () => {
+    const areaSelection = new Cesium3DTilesetAreaSelection(
+      createOptions({
+        area: new BoundingRegion(rectangle),
+      }),
+    );
+
+    const center = Rectangle.center(rectangle);
+    const probeAt = (height) =>
+      new BoundingSphere(
+        Cartesian3.fromRadians(center.longitude, center.latitude, height),
+        1.0,
+      );
+
+    expect(areaSelection._intersects(probeAt(0.0))).toBe(true);
+    expect(areaSelection._intersects(probeAt(100.0))).toBe(false);
   });
 
   describe("fromGeometricError", () => {
@@ -536,11 +540,7 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
     it("passes the other options through", () => {
       const areaSelection = Cesium3DTilesetAreaSelection.fromGeometricError({
-        area: {
-          rectangle: rectangle,
-          minimumHeight: 100.0,
-          maximumHeight: 200.0,
-        },
+        area: new BoundingRegion(rectangle, 100.0, 200.0),
         minimumGeometricError: 2.0,
         maximumGeometricError: 16.0,
         show: false,
@@ -675,11 +675,7 @@ describe("Scene/Cesium3DTilesetAreaSelection", () => {
 
     it("passes the other options through", () => {
       const areaSelection = Cesium3DTilesetAreaSelection.fromDepth({
-        area: {
-          rectangle: rectangle,
-          minimumHeight: 100.0,
-          maximumHeight: 200.0,
-        },
+        area: new BoundingRegion(rectangle, 100.0, 200.0),
         minimumDepth: 1,
         maximumDepth: 4,
         show: false,

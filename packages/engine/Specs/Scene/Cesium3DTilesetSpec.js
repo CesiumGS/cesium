@@ -1,4 +1,5 @@
 import {
+  BoundingRegion,
   Cartesian2,
   Cartesian3,
   Cartesian4,
@@ -354,7 +355,11 @@ describe(
       const tileset = new Cesium3DTileset();
       const area = tileset.areaSelections.add(
         Cesium3DTilesetAreaSelection.fromGeometricError({
-          area: { rectangle: Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0) },
+          area: new BoundingRegion(
+            Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+            -1000.0,
+            10000.0,
+          ),
           geometricError: 2.0,
         }),
       );
@@ -370,26 +375,30 @@ describe(
       // The tileset's root has a geometric error of 70 and four children,
       // one per quadrant, with a geometric error of 0. The root refines with
       // ADD, so a refined root selects 5 tiles.
-      const tilesetRegion = {
-        rectangle: new Rectangle(
+      const tilesetRegion = new BoundingRegion(
+        new Rectangle(
           -1.3197209591796106,
           0.6988424218,
           -1.3196390408203893,
           0.6989055782,
         ),
-      };
+        -1000.0,
+        10000.0,
+      );
 
       // Inside the lower left quadrant only
-      const lowerLeftRegion = {
-        rectangle: new Rectangle(-1.31971, 0.69885, -1.3197, 0.69886),
-        minimumHeight: 0.0,
-        maximumHeight: 100.0,
-      };
+      const lowerLeftRegion = new BoundingRegion(
+        new Rectangle(-1.31971, 0.69885, -1.3197, 0.69886),
+        0.0,
+        100.0,
+      );
 
       // Far from the tileset
-      const distantRegion = {
-        rectangle: Rectangle.fromDegrees(10.0, 10.0, 11.0, 11.0),
-      };
+      const distantRegion = new BoundingRegion(
+        Rectangle.fromDegrees(10.0, 10.0, 11.0, 11.0),
+        -1000.0,
+        10000.0,
+      );
 
       function addArea(tileset, area, geometricError) {
         return tileset.areaSelections.add(

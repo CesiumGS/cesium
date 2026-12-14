@@ -1285,7 +1285,11 @@ Object.defineProperties(Cesium3DTileset.prototype, {
    * // Show the tileset at a fixed level of detail inside a region
    * tileset.areaSelections.add(
    *   Cesium.Cesium3DTilesetAreaSelection.fromGeometricError({
-   *     area: { rectangle: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0) },
+   *     area: new Cesium.BoundingRegion(
+   *       Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+   *       0.0,
+   *       500.0,
+   *     ),
    *     geometricError: 2.0,
    *   }),
    * );

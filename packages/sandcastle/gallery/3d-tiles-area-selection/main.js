@@ -46,9 +46,10 @@ function updateArea() {
     areaCenter.latitude + halfLatitude, // north
   );
 
-  // The area is a region: the rectangle, between the default minimum and maximum heights
+  // The area is a region: the rectangle, between a minimum and a maximum height.
+  // Use a height range that covers the entire model.
   const options = {
-    area: { rectangle: rectangle },
+    area: new Cesium.BoundingRegion(rectangle, -1000.0, 10000.0),
     show: enableArea,
   };
   if (useDepth) {

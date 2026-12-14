@@ -1,6 +1,7 @@
 // @ts-check
 
 import {
+  BoundingRegion,
   BoundingSphere,
   Cartesian3,
   DeveloperError,
@@ -9,7 +10,6 @@ import {
   Math as CesiumMath,
   Matrix3,
   OrientedBoundingBox,
-  Rectangle,
   defined,
 } from "@cesium/core";
 /** @import Cesium3DTile from "./Cesium3DTile.js"; */
@@ -145,18 +145,8 @@ function checkDepth(depth, name) {
  */
 
 /**
- * A region: a rectangle on the ellipsoid, between a minimum and a maximum
- * height. The default heights cover most content on Earth.
- *
- * @typedef {object} Cesium3DTilesetAreaSelectionRegion
- * @property {Rectangle} rectangle The rectangle, in radians.
- * @property {number} [minimumHeight=-1000.0] The minimum height, in meters, above the ellipsoid.
- * @property {number} [maximumHeight=10000.0] The maximum height, in meters, above the ellipsoid.
- */
-
-/**
  * @typedef {object} Cesium3DTilesetAreaSelectionOptions
- * @property {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
+ * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
  * @property {Cesium3DTilesetAreaSelectionMeasureCallback} measure The function that returns how coarse a tile is.
  * @property {number} minimumMeasure The fine bound. Tiles at or below this measure are not refined.
  * @property {number} maximumMeasure The coarse bound. Tiles above this measure are always refined.
@@ -165,7 +155,7 @@ function checkDepth(depth, name) {
 
 /**
  * @typedef {object} Cesium3DTilesetAreaSelectionGeometricErrorOptions
- * @property {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
+ * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
  * @property {number} [geometricError] The geometric error, in meters, to select in the area. Use instead of a range.
  * @property {number} [minimumGeometricError] The fine bound, in meters. Tiles at or below this geometric error are not refined.
  * @property {number} [maximumGeometricError] The coarse bound, in meters. Tiles above this geometric error are always refined.
@@ -174,7 +164,7 @@ function checkDepth(depth, name) {
 
 /**
  * @typedef {object} Cesium3DTilesetAreaSelectionDepthOptions
- * @property {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
+ * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
  * @property {number} [depth] The depth to select in the area, with the tileset root at 0. Use instead of a range.
  * @property {number} [minimumDepth] The coarse bound. Tiles above this depth are always refined.
  * @property {number} [maximumDepth] The fine bound. Tiles at or below this depth are not refined.
@@ -185,8 +175,7 @@ function checkDepth(depth, name) {
  * An area of a {@link Cesium3DTileset} in which the level of detail is kept
  * within a range, wherever the camera is.
  * <p>
- * The area is a volume: a region (a {@link Rectangle} between a minimum and a
- * maximum height, like a 3D Tiles bounding region), an
+ * The area is a volume: a {@link BoundingRegion}, an
  * {@link OrientedBoundingBox}, or a {@link BoundingSphere}. A tile is in the
  * area when its bounding volume intersects it. A region is tested as the
  * oriented box around it, on {@link Ellipsoid.default}. A box with one
@@ -206,7 +195,8 @@ class Cesium3DTilesetAreaSelection {
   /**
    * @param {Cesium3DTilesetAreaSelectionOptions} options
    * @exception {DeveloperError} options.area is required.
-   * @exception {DeveloperError} options.area must be a region, an OrientedBoundingBox, or a BoundingSphere.
+   * @exception {DeveloperError} options.area must be a BoundingRegion, an OrientedBoundingBox, or a BoundingSphere.
+   * @exception {DeveloperError} options.area.minimumHeight and options.area.maximumHeight must be finite numbers.
    * @exception {DeveloperError} options.area.minimumHeight must be less than or equal to options.area.maximumHeight.
    * @exception {DeveloperError} options.area must not be flat in more than one direction.
    * @exception {DeveloperError} options.measure must be a function.
@@ -226,25 +216,29 @@ class Cesium3DTilesetAreaSelection {
     }
 
     let storedArea;
-    if (area instanceof OrientedBoundingBox || area instanceof BoundingSphere) {
-      storedArea = area.clone();
-    } else if (area.rectangle instanceof Rectangle) {
-      // Store a copy of the region with both heights set
-      const minimumHeight = area.minimumHeight ?? -1000.0;
-      const maximumHeight = area.maximumHeight ?? 10000.0;
-      if (minimumHeight > maximumHeight) {
+    if (area instanceof BoundingRegion) {
+      if (
+        !Number.isFinite(area.minimumHeight) ||
+        !Number.isFinite(area.maximumHeight)
+      ) {
+        throw new DeveloperError(
+          "options.area.minimumHeight and options.area.maximumHeight must be finite numbers.",
+        );
+      }
+      if (area.minimumHeight > area.maximumHeight) {
         throw new DeveloperError(
           "options.area.minimumHeight must be less than or equal to options.area.maximumHeight.",
         );
       }
-      storedArea = {
-        rectangle: area.rectangle.clone(),
-        minimumHeight: minimumHeight,
-        maximumHeight: maximumHeight,
-      };
+      storedArea = area.clone();
+    } else if (
+      area instanceof OrientedBoundingBox ||
+      area instanceof BoundingSphere
+    ) {
+      storedArea = area.clone();
     } else {
       throw new DeveloperError(
-        "options.area must be a region, an OrientedBoundingBox, or a BoundingSphere.",
+        "options.area must be a BoundingRegion, an OrientedBoundingBox, or a BoundingSphere.",
       );
     }
 
@@ -319,11 +313,11 @@ class Cesium3DTilesetAreaSelection {
    *
    * @example
    * const areaSelection = Cesium.Cesium3DTilesetAreaSelection.fromGeometricError({
-   *   area: {
-   *     rectangle: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
-   *     minimumHeight: 0.0,
-   *     maximumHeight: 500.0,
-   *   },
+   *   area: new Cesium.BoundingRegion(
+   *     Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+   *     0.0,
+   *     500.0,
+   *   ),
    *   minimumGeometricError: 2.0,
    *   maximumGeometricError: 16.0,
    * });
@@ -392,9 +386,11 @@ class Cesium3DTilesetAreaSelection {
    *
    * @example
    * const areaSelection = Cesium.Cesium3DTilesetAreaSelection.fromDepth({
-   *   area: {
-   *     rectangle: Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
-   *   },
+   *   area: new Cesium.BoundingRegion(
+   *     Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+   *     0.0,
+   *     500.0,
+   *   ),
    *   minimumDepth: 2,
    *   maximumDepth: 5,
    * });
@@ -468,15 +464,14 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * The volume the area covers. A region has both heights set, using the
-   * defaults when they were not given.
+   * The volume the area covers, a copy of the one it was created with.
    * <p>
    * Do not modify the returned value: the volume used for the intersection
    * test is built once, when the area is created. To change the area, remove it from the collection
    * and add a new one.
    * </p>
    *
-   * @type {Cesium3DTilesetAreaSelectionRegion|OrientedBoundingBox|BoundingSphere}
+   * @type {BoundingRegion|OrientedBoundingBox|BoundingSphere}
    * @readonly
    */
   get area() {

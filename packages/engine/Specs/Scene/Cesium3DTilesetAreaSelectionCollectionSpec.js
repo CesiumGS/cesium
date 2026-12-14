@@ -1,4 +1,5 @@
 import {
+  BoundingRegion,
   BoundingSphere,
   Cartesian3,
   Math as CesiumMath,
@@ -10,7 +11,11 @@ import {
 } from "../../index.js";
 
 describe("Scene/Cesium3DTilesetAreaSelectionCollection", () => {
-  const region = { rectangle: Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0) };
+  const region = new BoundingRegion(
+    Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
+    -1000.0,
+    10000.0,
+  );
 
   function createArea() {
     return Cesium3DTilesetAreaSelection.fromGeometricError({
