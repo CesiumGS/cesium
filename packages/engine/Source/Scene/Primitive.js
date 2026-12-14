@@ -326,12 +326,7 @@ function Primitive(options) {
   this._frontFaceDepthFailRS = undefined;
   this._backFaceDepthFailRS = undefined;
 
-  this._frontFaceMirroredRS = undefined;
-  this._backFaceMirroredRS = undefined;
-  this._frontFaceDepthFailMirroredRS = undefined;
-  this._backFaceDepthFailMirroredRS = undefined;
-  this._renderStateMirror = undefined;
-  this._useMirroredRenderState = false;
+  this._mirrored = false;
 
   this._pickIds = [];
 
@@ -1297,7 +1292,6 @@ function loadAsynchronous(primitive, frameState) {
           result.modelMatrix,
           primitive.modelMatrix,
         );
-        primitive._useMirroredRenderState = false;
         primitive._pickOffsets = result.pickOffsets;
         primitive._offsetInstanceExtend = result.offsetInstanceExtend;
         primitive._instanceBoundingSpheres = result.boundingSpheres;
@@ -1369,7 +1363,6 @@ function loadSynchronous(primitive, frameState) {
     result.modelMatrix,
     primitive.modelMatrix,
   );
-  primitive._useMirroredRenderState = false;
   primitive._pickOffsets = result.pickOffsets;
   primitive._offsetInstanceExtend = result.offsetInstanceExtend;
   primitive._instanceBoundingSpheres = result.boundingSpheres;
@@ -1691,7 +1684,7 @@ function createVertexArray(primitive, frameState) {
   setReady(primitive, frameState, PrimitiveState.COMPLETE, undefined);
 }
 
-function createMirroredRenderState(renderState) {
+function mirrorRenderState(renderState) {
   const mirrored = clone(renderState, false);
   if (defined(mirrored.cull)) {
     let face = mirrored.cull.face;
@@ -1706,46 +1699,33 @@ function createMirroredRenderState(renderState) {
       face: face,
     };
   }
-  return RenderState.fromCache(mirrored);
-}
-
-function cacheRenderStatePair(renderState) {
-  return {
-    renderState: RenderState.fromCache(renderState),
-    mirroredRenderState: createMirroredRenderState(renderState),
-  };
+  return mirrored;
 }
 
 function createRenderStates(primitive, context, appearance, twoPasses) {
+  const mirrored = primitive._mirrored;
   let renderState = appearance.getRenderState();
+  if (mirrored) {
+    renderState = mirrorRenderState(renderState);
+  }
   let rs;
-  let pair;
 
   primitive._frontFaceDepthFailRS = undefined;
   primitive._backFaceDepthFailRS = undefined;
-  primitive._frontFaceDepthFailMirroredRS = undefined;
-  primitive._backFaceDepthFailMirroredRS = undefined;
 
   if (twoPasses) {
     rs = clone(renderState, false);
     rs.cull = {
       enabled: true,
-      face: CullFace.BACK,
+      face: mirrored ? CullFace.FRONT : CullFace.BACK,
     };
-    pair = cacheRenderStatePair(rs);
-    primitive._frontFaceRS = pair.renderState;
-    primitive._frontFaceMirroredRS = pair.mirroredRenderState;
+    primitive._frontFaceRS = RenderState.fromCache(rs);
 
-    rs.cull.face = CullFace.FRONT;
-    pair = cacheRenderStatePair(rs);
-    primitive._backFaceRS = pair.renderState;
-    primitive._backFaceMirroredRS = pair.mirroredRenderState;
+    rs.cull.face = mirrored ? CullFace.BACK : CullFace.FRONT;
+    primitive._backFaceRS = RenderState.fromCache(rs);
   } else {
-    pair = cacheRenderStatePair(renderState);
-    primitive._frontFaceRS = pair.renderState;
-    primitive._frontFaceMirroredRS = pair.mirroredRenderState;
+    primitive._frontFaceRS = RenderState.fromCache(renderState);
     primitive._backFaceRS = primitive._frontFaceRS;
-    primitive._backFaceMirroredRS = primitive._frontFaceMirroredRS;
   }
 
   rs = clone(renderState, false);
@@ -1755,44 +1735,25 @@ function createRenderStates(primitive, context, appearance, twoPasses) {
 
   if (defined(primitive._depthFailAppearance)) {
     renderState = primitive._depthFailAppearance.getRenderState();
+    if (mirrored) {
+      renderState = mirrorRenderState(renderState);
+    }
     rs = clone(renderState, false);
     rs.depthTest.func = DepthFunction.GREATER;
     if (twoPasses) {
       rs.cull = {
         enabled: true,
-        face: CullFace.BACK,
+        face: mirrored ? CullFace.FRONT : CullFace.BACK,
       };
-      pair = cacheRenderStatePair(rs);
-      primitive._frontFaceDepthFailRS = pair.renderState;
-      primitive._frontFaceDepthFailMirroredRS = pair.mirroredRenderState;
+      primitive._frontFaceDepthFailRS = RenderState.fromCache(rs);
 
-      rs.cull.face = CullFace.FRONT;
-      pair = cacheRenderStatePair(rs);
-      primitive._backFaceDepthFailRS = pair.renderState;
-      primitive._backFaceDepthFailMirroredRS = pair.mirroredRenderState;
+      rs.cull.face = mirrored ? CullFace.BACK : CullFace.FRONT;
+      primitive._backFaceDepthFailRS = RenderState.fromCache(rs);
     } else {
-      pair = cacheRenderStatePair(rs);
-      primitive._frontFaceDepthFailRS = pair.renderState;
-      primitive._frontFaceDepthFailMirroredRS = pair.mirroredRenderState;
+      primitive._frontFaceDepthFailRS = RenderState.fromCache(rs);
       primitive._backFaceDepthFailRS = primitive._frontFaceRS;
-      primitive._backFaceDepthFailMirroredRS = primitive._frontFaceMirroredRS;
     }
   }
-
-  const mirror = new Map();
-  const renderStates = [
-    [primitive._frontFaceRS, primitive._frontFaceMirroredRS],
-    [primitive._backFaceRS, primitive._backFaceMirroredRS],
-    [primitive._frontFaceDepthFailRS, primitive._frontFaceDepthFailMirroredRS],
-    [primitive._backFaceDepthFailRS, primitive._backFaceDepthFailMirroredRS],
-  ];
-  for (const [normal, mirrored] of renderStates) {
-    if (defined(normal) && defined(mirrored) && normal !== mirrored) {
-      mirror.set(normal, mirrored);
-      mirror.set(mirrored, normal);
-    }
-  }
-  primitive._renderStateMirror = mirror;
 }
 
 function createShaderProgram(primitive, frameState, appearance) {
@@ -2013,8 +1974,6 @@ function createCommands(
 
     ++vaIndex;
   }
-
-  primitive._useMirroredRenderState = false;
 }
 
 Primitive._updateBoundingVolumes = function (
@@ -2103,25 +2062,6 @@ function updateAndQueueCommands(
   //>>includeEnd('debug');
 
   Primitive._updateBoundingVolumes(primitive, frameState, modelMatrix);
-
-  const mirrored = usesMirroredRenderState(modelMatrix);
-  if (mirrored !== primitive._useMirroredRenderState) {
-    const mirror = primitive._renderStateMirror;
-    if (defined(mirror)) {
-      for (let i = 0; i < colorCommands.length; ++i) {
-        const command = colorCommands[i];
-        const mirroredRenderState = mirror.get(command.renderState);
-        if (defined(mirroredRenderState)) {
-          command.renderState = mirroredRenderState;
-          // Derived commands (depth, picking, OIT, ...) cache their render
-          // state by shader program, so they have to be recreated when the
-          // cull face changes.
-          command.derivedCommands = {};
-        }
-      }
-    }
-    primitive._useMirroredRenderState = mirrored;
-  }
 
   let boundingSpheres;
   if (frameState.mode === SceneMode.SCENE3D) {
@@ -2258,6 +2198,16 @@ Primitive.prototype.update = function (frameState) {
   let createRS = false;
   let createSP = false;
 
+  // A mirrored model matrix flips the front faces, so the cull face has to be
+  // swapped whenever the sign of the determinant changes. The sign rarely
+  // changes, so rebuilding the render states at that point is cheaper than
+  // keeping a second, mirrored set of them around.
+  const mirrored = usesMirroredRenderState(this.modelMatrix);
+  if (this._mirrored !== mirrored) {
+    this._mirrored = mirrored;
+    createRS = true;
+  }
+
   if (this._appearance !== appearance) {
     this._appearance = appearance;
     this._material = material;
@@ -2298,6 +2248,14 @@ Primitive.prototype.update = function (frameState) {
   if (createRS) {
     const rsFunc = this._createRenderStatesFunction ?? createRenderStates;
     rsFunc(this, context, appearance, twoPasses);
+
+    // The render states changed, which includes a different cull face when the
+    // model matrix became mirrored, so the derived commands (depth, picking,
+    // OIT, ...) have to be recreated with the new render state.
+    const colorCommands = this._colorCommands;
+    for (let i = 0; i < colorCommands.length; ++i) {
+      colorCommands[i].derivedCommands = {};
+    }
   }
 
   if (createSP) {
