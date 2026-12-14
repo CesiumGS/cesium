@@ -14,7 +14,7 @@
 - Added `Model.nodes`, `Model.rootNodes`, `ModelNode.parent`, and `ModelNode.children` to facilitate traversal of the glTF node hierarchy in the Model class. This now includes unnamed nodes, as well. Also added `ModelNode.computeWorldMatrix` to get a node's local-to-world transform. [#13970](https://github.com/CesiumGS/cesium/pull/13970)
 - Added `ModelPrimitive` and `ModelNode.primitives` for programmatic access to a model's primitives, including a per-primitive `show` flag. [#13971](https://github.com/CesiumGS/cesium/pull/13971)
 - Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
-- Added experimental `Cesium3DTileset.areaSelections` and `Cesium3DTilesetAreaSelection` to keep the level of detail of a tileset fixed, or within a range, inside a region, box, or sphere, wherever the camera is. Levels can be given by geometric error or by depth in the tile tree. [#14112](https://github.com/CesiumGS/cesium/pull/14112)
+- Added experimental `Cesium3DTileset.areaSelections` and `Cesium3DTilesetAreaSelection` to keep the level of detail of a tileset fixed, or within a range, inside a `BoundingRegion`, `OrientedBoundingBox`, or `BoundingSphere`, wherever the camera is. Levels can be given by geometric error or by depth in the tile tree. [#14112](https://github.com/CesiumGS/cesium/pull/14112)
 
 #### Fixes :wrench:
 
@@ -23,6 +23,13 @@
 - Fixed `ScreenSpaceZoomCameraController.usePointerPosition` having no effect and zooming in the wrong direction when nothing is picked near the ellipsoid surface. Fixed `ScreenSpaceTiltOrbitCameraController` misbehaving with damping enabled when `orbitMagnitude` or `tiltMagnitude` is negative; negative values now reverse the orbit or tilt direction. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
+
+### @cesium/core
+
+#### Additions :tada:
+
+- Added `BoundingRegion`, a rectangle of longitude and latitude with a minimum and a maximum height. [#14112](https://github.com/CesiumGS/cesium/pull/14112)
+- Added `OrientedBoundingBox.intersectOrientedBoundingBox` to test whether two oriented bounding boxes intersect. [#14112](https://github.com/CesiumGS/cesium/pull/14112)
 
 ## 1.148.1 - 2026-12-02
 
