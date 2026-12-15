@@ -8,7 +8,7 @@ import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
 
 /** @import { Gltf2, KHR_draco_mesh_compression } from "@cesium/gltf"; */
 /** @import Resource from "../Core/Resource.js"; */
-/** @import { DracoBufferViewDecodeParameters } from "./DracoLoader.js"; */
+/** @import { DracoBufferViewDecodeParameters, DracoDecodedAttribute } from "./DracoLoader.js"; */
 /** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
@@ -59,6 +59,7 @@ class GltfDracoLoader extends ResourceLoader {
     this._draco = draco;
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
+    this._indices = undefined;
     this._decodedData = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
@@ -77,10 +78,21 @@ class GltfDracoLoader extends ResourceLoader {
   }
 
   /**
+   * The decoded indices.
+   *
+   * @type {Uint16Array|Uint32Array}
+   * @readonly
+   * @ignore
+   */
+  get indices() {
+    return this._indices;
+  }
+
+  /**
    * The decoded data.
    *
    *
-   * @type {object}
+   * @type {{vertexAttributes: Object<string, DracoDecodedAttribute>}}
    * @readonly
    * @ignore
    */
@@ -113,6 +125,7 @@ class GltfDracoLoader extends ResourceLoader {
     }
 
     this._bufferViewLoader = undefined;
+    this._indices = undefined;
     this._decodedData = undefined;
     this._gltf = undefined;
     this._primitive = undefined;
@@ -152,8 +165,8 @@ async function loadResources(loader) {
     // Unload everything except the decoded data
     loader.unload();
 
+    loader._indices = results.indexArray.typedArray;
     loader._decodedData = {
-      indices: results.indexArray,
       vertexAttributes: results.attributeData,
     };
     loader._state = ResourceLoaderState.READY;
