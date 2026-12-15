@@ -287,7 +287,7 @@ async function loadFromDraco(indexBufferLoader) {
       return;
     }
 
-    const typedArray = dracoLoader.decodedData.indices.typedArray;
+    const typedArray = dracoLoader.indices;
     indexBufferLoader._typedArray = typedArray;
     // The index datatype may be a smaller datatype after draco decode
     indexBufferLoader._indexDatatype =

@@ -269,8 +269,8 @@ describe(
 
       await dracoLoader.load();
 
-      expect(dracoLoader.decodedData.indices).toBe(
-        decodeDracoResults.indexArray,
+      expect(dracoLoader.indices).toBe(
+        decodeDracoResults.indexArray.typedArray,
       );
       expect(dracoLoader.decodedData.vertexAttributes).toBe(
         decodeDracoResults.attributeData,
@@ -302,11 +302,13 @@ describe(
 
       await dracoLoader.load();
 
+      expect(dracoLoader.indices).toBeDefined();
       expect(dracoLoader.decodedData).toBeDefined();
       expect(dracoLoader.isDestroyed()).toBe(false);
 
       dracoLoader.destroy();
 
+      expect(dracoLoader.indices).not.toBeDefined();
       expect(dracoLoader.decodedData).not.toBeDefined();
       expect(dracoLoader.isDestroyed()).toBe(true);
       expect(unloadBufferView).toHaveBeenCalled();
