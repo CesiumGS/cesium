@@ -1,7 +1,13 @@
+// @ts-check
+
 import { Check, Frozen, RuntimeError, defined } from "@cesium/core";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 import { loadSpz } from "@spz-loader/core";
+
+/** @import { Gltf2, KHR_gaussian_splatting_compression_spz_2 } from "@cesium/gltf"; */
+/** @import Resource from "../Core/Resource.js"; */
+/** @import ResourceCache from "./ResourceCache.js"; */
 
 // Cumulative number of SH coefficient floats per splat per channel for each
 // degree. Degree 0 has no extra SH data (base color is stored separately in
@@ -66,8 +72,8 @@ function isSpzSemantic(gltfSemantic) {
  * the primitive. Returns <code>undefined</code> if the required information
  * is unavailable.
  * </p>
- * @param {object} gltf The glTF JSON object.
- * @param {object} primitive The glTF primitive object.
+ * @param {Gltf2} gltf The glTF JSON object.
+ * @param {Gltf2.Mesh.Primitive} primitive The glTF primitive object.
  * @returns {{ numPoints: number, shDegree: number }|undefined}
  * @private
  */
@@ -127,9 +133,9 @@ class GltfSpzLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
-   * @param {object} options.gltf The glTF JSON.
-   * @param {object} options.primitive The primitive containing the SPZ extension.
-   * @param {object} options.spz The SPZ extension object.
+   * @param {Gltf2} options.gltf The glTF JSON.
+   * @param {Gltf2.Mesh.Primitive} options.primitive The primitive containing the SPZ extension.
+   * @param {KHR_gaussian_splatting_compression_spz_2.Mesh.Primitive} options.spz The SPZ extension object.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {string} [options.cacheKey] The cache key of the resource.
@@ -172,7 +178,7 @@ class GltfSpzLoader extends ResourceLoader {
    * The cache key of the resource.
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   get cacheKey() {
     return this._cacheKey;
@@ -182,7 +188,7 @@ class GltfSpzLoader extends ResourceLoader {
    * The decoded SPZ data.
    * @type {object}
    * @readonly
-   * @private
+   * @ignore
    */
   get decodedData() {
     return this._decodedData;
@@ -191,7 +197,7 @@ class GltfSpzLoader extends ResourceLoader {
   /**
    * Loads and decodes the SPZ resource.
    * @returns {Promise<GltfSpzLoader>} A promise which resolves to the loader when the SPZ data is decoded.
-   * @private
+   * @ignore
    */
   async load() {
     if (defined(this._promise)) {
@@ -205,7 +211,7 @@ class GltfSpzLoader extends ResourceLoader {
 
   /**
    * Unloads the SPZ resource and frees associated resources.
-   * @private
+   * @ignore
    */
   unload() {
     if (defined(this._bufferViewLoader)) {
@@ -219,6 +225,11 @@ class GltfSpzLoader extends ResourceLoader {
   }
 }
 
+/**
+ * @param {GltfSpzLoader} loader The loader.
+ * @returns {Promise<GltfSpzLoader>} A promise which resolves to the loader when the SPZ data is decoded.
+ * @private
+ */
 async function loadResources(loader) {
   const resourceCache = loader._resourceCache;
   try {
@@ -261,6 +272,11 @@ async function loadResources(loader) {
   }
 }
 
+/**
+ * @param {GltfSpzLoader} spzLoader The loader.
+ * @param {Error} error The error that caused the failure.
+ * @private
+ */
 function handleError(spzLoader, error) {
   spzLoader.unload();
   spzLoader._state = ResourceLoaderState.FAILED;
