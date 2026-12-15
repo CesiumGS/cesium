@@ -163,9 +163,9 @@ async function loadGeoJson() {
     }
   }
 
-  for (const [name, features] of [
-    ["Vehicles", vehicles],
-    ["Places", places],
+  for (const { name, features } of [
+    { name: "Vehicles", features: vehicles },
+    { name: "Places", features: places },
   ]) {
     const provider = Cesium.GeoJsonFeatureLayerProvider.fromGeoJson(
       { type: "FeatureCollection", features: features },
