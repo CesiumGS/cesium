@@ -311,6 +311,24 @@ describe(
       });
     });
 
+    it("does not compute a server key for data uris", function () {
+      const getServerKey = spyOn(
+        RequestScheduler,
+        "getServerKey",
+      ).and.callThrough();
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = new ModelVectorPrimitive({
+        collection,
+        url: "data:model/gltf+json;base64,e30=",
+      });
+
+      const batches = Array.from(primitive._createInstances().values());
+
+      expect(batches.length).toBe(1);
+      expect(batches[0].serverKey).toBeUndefined();
+      expect(getServerKey).not.toHaveBeenCalled();
+    });
+
     it("loads the model nearest to the camera first", async function () {
       RequestScheduler.maximumRequestsPerServer = 1;
       const fromGltfAsync = spyOn(

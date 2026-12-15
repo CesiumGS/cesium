@@ -8,6 +8,8 @@ import {
   defined,
   oneTimeWarning,
 } from "@cesium/core";
+import isBlobUri from "../Core/isBlobUri.js";
+import isDataUri from "../Core/isDataUri.js";
 import RequestScheduler from "../Core/RequestScheduler.js";
 import Resource from "../Core/Resource.js";
 import BufferPoint from "./BufferPoint.js";
@@ -50,7 +52,7 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {Axis|undefined} forwardAxis
  * @property {Array<{modelMatrix: Matrix4}>} instances
  * @property {string} key
- * @property {string} serverKey
+ * @property {string|undefined} serverKey Undefined for data and blob uris, which are not throttled.
  * @property {Cartesian3} position World position of the first instance.
  * @property {number} distance
  * @ignore
@@ -226,17 +228,20 @@ class ModelVectorPrimitive extends VectorPrimitive {
         const content = /** @type {*} */ (point.pickObject)?.content;
         const tileset = content?.tileset;
         const resolvedUrl = resolveUrl(url, content?._resource);
+        const urlString =
+          resolvedUrl instanceof Resource
+            ? resolvedUrl.getUrlComponent()
+            : resolvedUrl;
         batch = {
           url: resolvedUrl,
           upAxis: tileset?._modelUpAxis,
           forwardAxis: tileset?._modelForwardAxis,
           instances: [],
           key,
-          serverKey: RequestScheduler.getServerKey(
-            resolvedUrl instanceof Resource
-              ? resolvedUrl.getUrlComponent()
-              : resolvedUrl,
-          ),
+          serverKey:
+            isDataUri(urlString) || isBlobUri(urlString)
+              ? undefined
+              : RequestScheduler.getServerKey(urlString),
           position: new Cartesian3(),
           distance: 0.0,
         };
@@ -347,6 +352,7 @@ function startLoads(renderContext, frameState) {
     // Starting a load issues its request, which takes one of the server's slots.
     if (
       RequestScheduler.throttleRequests &&
+      defined(batch.serverKey) &&
       !RequestScheduler.serverHasOpenSlots(batch.serverKey)
     ) {
       break;
