@@ -4,6 +4,11 @@
 
 ### @cesium/core
 
+#### Additions :tada:
+
+- Added `BoundingRegion`, a rectangle of longitude and latitude with a minimum and a maximum height. [#14112](https://github.com/CesiumGS/cesium/pull/14112)
+- Added `OrientedBoundingBox.intersectOrientedBoundingBox` to test whether two oriented bounding boxes intersect. [#14112](https://github.com/CesiumGS/cesium/pull/14112)
+
 #### Fixes :wrench:
 
 - Fixed `HermitePolynomialApproximation.interpolateOrderZero` dropping higher-order terms from every component when one component, such as a constant one, has fewer nonzero divided differences. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
@@ -21,6 +26,7 @@
 - Added `Model.nodes`, `Model.rootNodes`, `ModelNode.parent`, and `ModelNode.children` to facilitate traversal of the glTF node hierarchy in the Model class. This now includes unnamed nodes, as well. Also added `ModelNode.computeWorldMatrix` to get a node's local-to-world transform. [#13970](https://github.com/CesiumGS/cesium/pull/13970)
 - Added `ModelPrimitive` and `ModelNode.primitives` for programmatic access to a model's primitives, including a per-primitive `show` flag. [#13971](https://github.com/CesiumGS/cesium/pull/13971)
 - Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
+- Added experimental `Cesium3DTileset.areaSelections` and `Cesium3DTilesetAreaSelection` to keep the level of detail of a tileset fixed, or within a range, inside a `BoundingRegion`, `OrientedBoundingBox`, or `BoundingSphere`, wherever the camera is. Levels can be given by geometric error or by depth in the tile tree. [#14112](https://github.com/CesiumGS/cesium/pull/14112)
 
 #### Fixes :wrench:
 

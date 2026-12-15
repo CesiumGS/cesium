@@ -614,6 +614,63 @@ class OrientedBoundingBox {
   }
 
   /**
+   * Determines if two oriented bounding boxes intersect.
+   *
+   * @param {OrientedBoundingBox} left The left oriented bounding box.
+   * @param {OrientedBoundingBox} right The right oriented bounding box.
+   * @returns {boolean} <code>true</code> if the boxes intersect, <code>false</code> otherwise.
+   */
+  static intersectOrientedBoundingBox(left, right) {
+    //>>includeStart('debug', pragmas.debug);
+    if (!defined(left)) {
+      throw new DeveloperError("left is required.");
+    }
+
+    if (!defined(right)) {
+      throw new DeveloperError("right is required.");
+    }
+    //>>includeEnd('debug');
+
+    const offset = Cartesian3.subtract(
+      right.center,
+      left.center,
+      scratchIntersectOffset,
+    );
+    const leftDirections = computeAxisDirections(
+      left.halfAxes,
+      scratchIntersectLeftDirections,
+    );
+    const rightDirections = computeAxisDirections(
+      right.halfAxes,
+      scratchIntersectRightDirections,
+    );
+
+    // The face axes of both boxes.
+    for (let i = 0; i < 3; ++i) {
+      if (
+        isSeparatingAxis(leftDirections[i], left, right, offset) ||
+        isSeparatingAxis(rightDirections[i], left, right, offset)
+      ) {
+        return false;
+      }
+    }
+
+    // The cross products of a direction of each box. A zero cross product,
+    // from parallel directions, never separates the boxes.
+    const axis = scratchIntersectAxis;
+    for (let i = 0; i < 3; ++i) {
+      for (let j = 0; j < 3; ++j) {
+        Cartesian3.cross(leftDirections[i], rightDirections[j], axis);
+        if (isSeparatingAxis(axis, left, right, offset)) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * Computes the estimated distance squared from the closest point on a bounding box to a point.
    *
    * @param {OrientedBoundingBox} box The box.
@@ -1038,6 +1095,16 @@ class OrientedBoundingBox {
   }
 
   /**
+   * Determines if two oriented bounding boxes intersect.
+   *
+   * @param {OrientedBoundingBox} right The right oriented bounding box.
+   * @returns {boolean} <code>true</code> if the boxes intersect, <code>false</code> otherwise.
+   */
+  intersectOrientedBoundingBox(right) {
+    return OrientedBoundingBox.intersectOrientedBoundingBox(this, right);
+  }
+
+  /**
    * Computes the estimated distance squared from the closest point on a bounding box to a point.
    *
    * @param {Cartesian3} cartesian The point
@@ -1219,6 +1286,100 @@ function fromPlaneExtents(
   return result;
 }
 
+const scratchProjectedRadiusColumn = new Cartesian3();
+
+/**
+ * Computes how far a box extends from its center along an axis. The axis does
+ * not need to be a unit vector; the result is scaled by its length.
+ *
+ * @param {Matrix3} halfAxes The half axes of the box.
+ * @param {Cartesian3} axis The axis.
+ * @returns {number} How far the box extends along the axis.
+ *
+ * @private
+ */
+function computeProjectedRadius(halfAxes, axis) {
+  let projectedRadius = 0.0;
+  for (let i = 0; i < 3; ++i) {
+    const column = Matrix3.getColumn(halfAxes, i, scratchProjectedRadiusColumn);
+    projectedRadius += Math.abs(Cartesian3.dot(column, axis));
+  }
+  return projectedRadius;
+}
+
+/**
+ * Determines whether an axis separates two boxes: their extents along the
+ * axis do not overlap. The axis does not need to be a unit vector.
+ *
+ * @param {Cartesian3} axis The axis.
+ * @param {OrientedBoundingBox} left The first box.
+ * @param {OrientedBoundingBox} right The second box.
+ * @param {Cartesian3} offset The center of <code>right</code> minus the center of <code>left</code>.
+ * @returns {boolean} <code>true</code> if the axis separates the boxes, <code>false</code> otherwise.
+ *
+ * @private
+ */
+function isSeparatingAxis(axis, left, right, offset) {
+  const distance = Math.abs(Cartesian3.dot(offset, axis));
+  const radius =
+    computeProjectedRadius(left.halfAxes, axis) +
+    computeProjectedRadius(right.halfAxes, axis);
+  return distance > radius;
+}
+
+/**
+ * Computes a direction along each axis of a box. The directions are the
+ * columns of the half axes, so they are not unit vectors. A box with
+ * zero-length half axes has no direction along them, so they are replaced
+ * by directions perpendicular to the others: the normal of a flat box, two
+ * directions across a line segment, or the coordinate axes for a point.
+ *
+ * @param {Matrix3} halfAxes The half axes of the box.
+ * @param {Cartesian3[]} result An array of three Cartesian3 instances to store the directions in.
+ * @returns {Cartesian3[]} The directions.
+ *
+ * @private
+ */
+function computeAxisDirections(halfAxes, result) {
+  let zeroCount = 0;
+  let zeroIndex = 0;
+  let nonZeroIndex = 0;
+  for (let i = 0; i < 3; ++i) {
+    Matrix3.getColumn(halfAxes, i, result[i]);
+    if (Cartesian3.equals(result[i], Cartesian3.ZERO)) {
+      ++zeroCount;
+      zeroIndex = i;
+    } else {
+      nonZeroIndex = i;
+    }
+  }
+
+  if (zeroCount === 1) {
+    // A flat box: the missing direction is the normal of the other two.
+    Cartesian3.cross(
+      result[(zeroIndex + 1) % 3],
+      result[(zeroIndex + 2) % 3],
+      result[zeroIndex],
+    );
+  } else if (zeroCount === 2) {
+    // A line segment: any two directions perpendicular to it and to each
+    // other.
+    const direction = result[nonZeroIndex];
+    const second = result[(nonZeroIndex + 1) % 3];
+    const third = result[(nonZeroIndex + 2) % 3];
+    Cartesian3.mostOrthogonalAxis(direction, second);
+    Cartesian3.cross(direction, second, second);
+    Cartesian3.cross(direction, second, third);
+  } else if (zeroCount === 3) {
+    // A point: any three perpendicular directions.
+    Cartesian3.clone(Cartesian3.UNIT_X, result[0]);
+    Cartesian3.clone(Cartesian3.UNIT_Y, result[1]);
+    Cartesian3.clone(Cartesian3.UNIT_Z, result[2]);
+  }
+
+  return result;
+}
+
 const scratchRectangleCenterCartographic = new Cartographic();
 const scratchRectangleCenter = new Cartesian3();
 const scratchPerimeterCartographicNC = new Cartographic();
@@ -1246,6 +1407,19 @@ const scratchMaxY = new Cartesian3();
 const scratchMinY = new Cartesian3();
 const scratchZ = new Cartesian3();
 const scratchPlane = new Plane(Cartesian3.UNIT_X, 0.0);
+
+const scratchIntersectOffset = new Cartesian3();
+const scratchIntersectAxis = new Cartesian3();
+const scratchIntersectLeftDirections = [
+  new Cartesian3(),
+  new Cartesian3(),
+  new Cartesian3(),
+];
+const scratchIntersectRightDirections = [
+  new Cartesian3(),
+  new Cartesian3(),
+  new Cartesian3(),
+];
 
 const scratchCartesianU = new Cartesian3();
 const scratchCartesianV = new Cartesian3();

@@ -1503,6 +1503,180 @@ describe("Core/OrientedBoundingBox", function () {
     }).toThrowDeveloperError();
   });
 
+  function expectIntersection(left, right, expected) {
+    expect(OrientedBoundingBox.intersectOrientedBoundingBox(left, right)).toBe(
+      expected,
+    );
+    expect(OrientedBoundingBox.intersectOrientedBoundingBox(right, left)).toBe(
+      expected,
+    );
+  }
+
+  function createUnitBox(x, y, z) {
+    return new OrientedBoundingBox(
+      new Cartesian3(x, y, z),
+      Matrix3.clone(Matrix3.IDENTITY),
+    );
+  }
+
+  it("intersectOrientedBoundingBox works with overlapping, touching, and separate boxes", function () {
+    const box = createUnitBox(0.0, 0.0, 0.0);
+    expectIntersection(box, createUnitBox(1.5, 0.0, 0.0), true);
+    expectIntersection(box, createUnitBox(2.0, 0.0, 0.0), true);
+    expectIntersection(box, createUnitBox(3.0, 0.0, 0.0), false);
+    expectIntersection(box, createUnitBox(0.0, 0.0, -2.1), false);
+  });
+
+  it("intersectOrientedBoundingBox works with a box inside another", function () {
+    const box = new OrientedBoundingBox(
+      Cartesian3.ZERO,
+      Matrix3.fromScale(new Cartesian3(10.0, 10.0, 10.0), new Matrix3()),
+    );
+    expectIntersection(box, createUnitBox(1.0, 2.0, 3.0), true);
+  });
+
+  it("intersectOrientedBoundingBox works with rotated boxes", function () {
+    // At (1.8, 1.8, 0.0), only a face axis of the rotated box separates the
+    // boxes
+    const rotated = new OrientedBoundingBox(
+      new Cartesian3(2.3, 0.0, 0.0),
+      Matrix3.fromRotationZ(CesiumMath.PI_OVER_FOUR, new Matrix3()),
+    );
+    expectIntersection(createUnitBox(0.0, 0.0, 0.0), rotated, true);
+    rotated.center = new Cartesian3(1.8, 1.8, 0.0);
+    expectIntersection(createUnitBox(0.0, 0.0, 0.0), rotated, false);
+  });
+
+  it("intersectOrientedBoundingBox works with crossed boxes separated along their edges", function () {
+    // Two long, thin boxes that cross like an X. Only the cross product of
+    // their long edges separates them.
+    const scale = new Cartesian3(5.0, 0.5, 0.5);
+    const left = new OrientedBoundingBox(
+      Cartesian3.ZERO,
+      Matrix3.multiplyByScale(
+        Matrix3.multiply(
+          Matrix3.fromRotationZ(0.7),
+          Matrix3.fromRotationY(0.5),
+          new Matrix3(),
+        ),
+        scale,
+        new Matrix3(),
+      ),
+    );
+    const halfAxes = Matrix3.multiplyByScale(
+      Matrix3.multiply(
+        Matrix3.fromRotationZ(-0.7),
+        Matrix3.fromRotationY(-0.5),
+        new Matrix3(),
+      ),
+      scale,
+      new Matrix3(),
+    );
+
+    expectIntersection(
+      left,
+      new OrientedBoundingBox(new Cartesian3(0.0, 0.0, 1.6), halfAxes),
+      true,
+    );
+    expectIntersection(
+      left,
+      new OrientedBoundingBox(new Cartesian3(0.0, 0.0, 2.0), halfAxes),
+      false,
+    );
+  });
+
+  it("intersectOrientedBoundingBox works with a flat box", function () {
+    const flat = new OrientedBoundingBox(
+      Cartesian3.ZERO,
+      Matrix3.fromScale(new Cartesian3(100.0, 100.0, 0.0), new Matrix3()),
+    );
+    const rotation = Matrix3.multiply(
+      Matrix3.fromRotationY(CesiumMath.PI_OVER_FOUR),
+      Matrix3.fromRotationX(CesiumMath.PI_OVER_FOUR),
+      new Matrix3(),
+    );
+
+    expectIntersection(
+      flat,
+      new OrientedBoundingBox(new Cartesian3(0.0, 0.0, 3.0), rotation),
+      false,
+    );
+    expectIntersection(
+      flat,
+      new OrientedBoundingBox(new Cartesian3(0.0, 0.0, 0.5), rotation),
+      true,
+    );
+  });
+
+  it("intersectOrientedBoundingBox works with a line segment", function () {
+    const halfAxes = Matrix3.fromScale(
+      new Cartesian3(5.0, 0.0, 0.0),
+      new Matrix3(),
+    );
+    const segment = new OrientedBoundingBox(Cartesian3.ZERO, halfAxes);
+    const point = new OrientedBoundingBox(new Cartesian3(2.0, 1.0, 0.0));
+
+    expectIntersection(segment, point, false);
+    point.center = new Cartesian3(2.0, 0.0, 0.0);
+    expectIntersection(segment, point, true);
+    expectIntersection(
+      segment,
+      new OrientedBoundingBox(new Cartesian3(0.0, 0.0, 1.0), halfAxes),
+      false,
+    );
+  });
+
+  it("intersectOrientedBoundingBox works with points", function () {
+    expectIntersection(
+      new OrientedBoundingBox(new Cartesian3(0.0, 0.0, 0.0)),
+      new OrientedBoundingBox(new Cartesian3(0.6, 0.8, 0.0)),
+      false,
+    );
+    expectIntersection(
+      new OrientedBoundingBox(new Cartesian3(1.0, 2.0, 3.0)),
+      new OrientedBoundingBox(new Cartesian3(1.0, 2.0, 3.0)),
+      true,
+    );
+    expectIntersection(
+      createUnitBox(0.0, 0.0, 0.0),
+      new OrientedBoundingBox(new Cartesian3(0.5, -0.5, 0.5)),
+      true,
+    );
+    expectIntersection(
+      new OrientedBoundingBox(),
+      new OrientedBoundingBox(),
+      true,
+    );
+  });
+
+  it("intersectOrientedBoundingBox works as an instance method", function () {
+    const box = createUnitBox(0.0, 0.0, 0.0);
+    expect(box.intersectOrientedBoundingBox(createUnitBox(1.5, 0.0, 0.0))).toBe(
+      true,
+    );
+    expect(box.intersectOrientedBoundingBox(createUnitBox(3.0, 0.0, 0.0))).toBe(
+      false,
+    );
+  });
+
+  it("intersectOrientedBoundingBox throws without left", function () {
+    expect(function () {
+      OrientedBoundingBox.intersectOrientedBoundingBox(
+        undefined,
+        new OrientedBoundingBox(),
+      );
+    }).toThrowDeveloperError();
+  });
+
+  it("intersectOrientedBoundingBox throws without right", function () {
+    expect(function () {
+      OrientedBoundingBox.intersectOrientedBoundingBox(
+        new OrientedBoundingBox(),
+        undefined,
+      );
+    }).toThrowDeveloperError();
+  });
+
   it("distanceSquaredTo", function () {
     const r0 = Matrix3.fromRotationZ(CesiumMath.toRadians(-45.0));
     const r1 = Matrix3.fromRotationY(CesiumMath.toRadians(45.0));
