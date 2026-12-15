@@ -1,8 +1,15 @@
+// @ts-check
+
 import { Check, ComponentDatatype, Frozen, defined } from "@cesium/core";
 import DracoLoader from "./DracoLoader.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
+
+/** @import { Gltf2, KHR_draco_mesh_compression } from "@cesium/gltf"; */
+/** @import Resource from "../Core/Resource.js"; */
+/** @import { DracoBufferViewDecodeParameters } from "./DracoLoader.js"; */
+/** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
  * Load a draco buffer from a glTF.
@@ -16,9 +23,9 @@ class GltfDracoLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
-   * @param {object} options.gltf The glTF JSON.
-   * @param {object} options.primitive The primitive containing the Draco extension.
-   * @param {object} options.draco The Draco extension object.
+   * @param {Gltf2} options.gltf The glTF JSON.
+   * @param {Gltf2.Mesh.Primitive} options.primitive The primitive containing the Draco extension.
+   * @param {KHR_draco_mesh_compression.Mesh.Primitive} options.draco The Draco extension object.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {string} [options.cacheKey] The cache key of the resource.
@@ -63,7 +70,7 @@ class GltfDracoLoader extends ResourceLoader {
    *
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   get cacheKey() {
     return this._cacheKey;
@@ -75,7 +82,7 @@ class GltfDracoLoader extends ResourceLoader {
    *
    * @type {object}
    * @readonly
-   * @private
+   * @ignore
    */
   get decodedData() {
     return this._decodedData;
@@ -84,7 +91,7 @@ class GltfDracoLoader extends ResourceLoader {
   /**
    * Loads and decodes the resource.
    * @returns {Promise<GltfDracoLoader>} A promise which resolves to the loader when the Draco data is decoded.
-   * @private
+   * @ignore
    */
   async load() {
     if (defined(this._promise)) {
@@ -98,7 +105,7 @@ class GltfDracoLoader extends ResourceLoader {
 
   /**
    * Unloads the resource.
-   * @private
+   * @ignore
    */
   unload() {
     if (defined(this._bufferViewLoader)) {
@@ -112,6 +119,11 @@ class GltfDracoLoader extends ResourceLoader {
   }
 }
 
+/**
+ * @param {GltfDracoLoader} loader The loader.
+ * @returns {Promise<GltfDracoLoader>} A promise which resolves to the loader when the Draco data is decoded.
+ * @private
+ */
 async function loadResources(loader) {
   const resourceCache = loader._resourceCache;
   try {
@@ -155,6 +167,11 @@ async function loadResources(loader) {
   }
 }
 
+/**
+ * @param {GltfDracoLoader} dracoLoader The loader.
+ * @param {Error} error The error that caused the failure.
+ * @private
+ */
 function handleError(dracoLoader, error) {
   dracoLoader.unload();
   dracoLoader._state = ResourceLoaderState.FAILED;
@@ -167,7 +184,7 @@ function handleError(dracoLoader, error) {
  *
  * @param {GltfDracoLoader} loader The loader.
  * @param {Uint8Array} bufferViewTypedArray The Draco-compressed buffer view data.
- * @returns {object} The options for {@link DracoLoader.decodeBufferView}.
+ * @returns {DracoBufferViewDecodeParameters} The options for {@link DracoLoader.decodeBufferView}.
  * @private
  */
 function getDecodeOptions(loader, bufferViewTypedArray) {
@@ -181,6 +198,7 @@ function getDecodeOptions(loader, bufferViewTypedArray) {
 
   // Skip de-quantization transform if present for floating point attributes.
   // They will stay quantized in memory and be dequantized in the shader.
+  /** @type {string[]} */
   const attributesToSkipTransform = [];
 
   for (const attribute in primitive.attributes) {
@@ -210,12 +228,18 @@ function getDecodeOptions(loader, bufferViewTypedArray) {
   };
 }
 
-const SemanticToDracoAttributeType = {};
-SemanticToDracoAttributeType[VertexAttributeSemantic.POSITION] = "POSITION";
-SemanticToDracoAttributeType[VertexAttributeSemantic.NORMAL] = "NORMAL";
-SemanticToDracoAttributeType[VertexAttributeSemantic.COLOR] = "COLOR";
-SemanticToDracoAttributeType[VertexAttributeSemantic.TEXCOORD] = "TEX_COORD";
+const SemanticToDracoAttributeType = {
+  [VertexAttributeSemantic.POSITION]: "POSITION",
+  [VertexAttributeSemantic.NORMAL]: "NORMAL",
+  [VertexAttributeSemantic.COLOR]: "COLOR",
+  [VertexAttributeSemantic.TEXCOORD]: "TEX_COORD",
+};
 
+/**
+ * @param {string} attribute The glTF attribute semantic, e.g. <code>TEXCOORD_0</code>.
+ * @returns {string|undefined} The Draco attribute type, or <code>undefined</code> if Draco doesn't define one for the attribute.
+ * @private
+ */
 function getDracoAttributeType(attribute) {
   for (const semantic in SemanticToDracoAttributeType) {
     if (SemanticToDracoAttributeType.hasOwnProperty(semantic)) {
