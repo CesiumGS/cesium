@@ -49,6 +49,10 @@
 
 - `Cesium3DTileset.fromGltf` and `Cesium3DTilesVoxelProvider.fromGltf` have been deprecated and will be removed in 1.152. Use `fromUrl` instead. [#14136](https://github.com/CesiumGS/cesium/pull/14136)
 
+#### Fixes :wrench:
+
+- Reduced buffer uploads for consecutive sparse updates in `PointPrimitiveCollection`. [#13948](https://github.com/CesiumGS/cesium/pull/13948)
+
 ## 1.148 - 2026-12-01
 
 ### cesium
