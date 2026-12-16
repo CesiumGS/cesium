@@ -6,7 +6,7 @@ import RequestType from "./RequestType.js";
 
 /**
  * Options accepted by the {@link Request} constructor.
- * @typedef {object} RequestOptions
+ * @typedef {object} ConstructorOptions
  * @property {string} [url] Target url.
  * @property {Request.RequestCallback} [requestFunction] Performs the data request.
  * @property {Request.CancelCallback} [cancelFunction] Invoked on cancellation.
@@ -24,11 +24,11 @@ import RequestType from "./RequestType.js";
 
 export class Request {
   /**
-   * @param {RequestOptions} [options] Settings for this request.
+   * @param {ConstructorOptions} [options] Settings for this request.
    */
 
   constructor(options) {
-    /** @type {RequestOptions} */
+    /** @type {ConstructorOptions} */
     options = options ?? Frozen.EMPTY_OBJECT;
 
     const throttleByServer = options.throttleByServer ?? false;
@@ -79,7 +79,7 @@ export class Request {
      * request will be throttled and sent based on priority.
      *
      * @type {boolean}
-     * @readonly
+     * @constant
      *
      * @default false
      */
@@ -91,7 +91,7 @@ export class Request {
      * to <code>true</code> is preferable for requests going through HTTP/1 servers.
      *
      * @type {boolean}
-     * @readonly
+     * @constant
      *
      * @default false
      */
@@ -101,7 +101,7 @@ export class Request {
      * Type of request.
      *
      * @type {RequestType}
-     * @readonly
+     * @constant
      *
      * @default RequestType.OTHER
      */
@@ -120,7 +120,7 @@ export class Request {
      * The current state of the request.
      *
      * @type {RequestState}
-     * @readonly
+     * @constant
      */
     this.state = RequestState.UNISSUED;
 
@@ -164,25 +164,18 @@ export class Request {
       return new Request(this);
     }
 
-    // These fields are readonly in the public API, but clone updates them in place.
-    const mutable = /** @type {{
-     throttle: boolean,
-     throttleByServer: boolean,
-     type: RequestType,
-     state: RequestState
-   }} */ (result);
     result.url = this.url;
     result.requestFunction = this.requestFunction;
     result.cancelFunction = this.cancelFunction;
     result.priorityFunction = this.priorityFunction;
     result.priority = this.priority;
-    mutable.throttle = this.throttle;
-    mutable.throttleByServer = this.throttleByServer;
-    mutable.type = this.type;
+    result.throttle = this.throttle;
+    result.throttleByServer = this.throttleByServer;
+    result.type = this.type;
     result.serverKey = this.serverKey;
 
     // These get defaulted because the cloned request hasn't been issued
-    mutable.state = RequestState.UNISSUED;
+    result.state = RequestState.UNISSUED;
     result.deferred = undefined;
     result.cancelled = false;
 
