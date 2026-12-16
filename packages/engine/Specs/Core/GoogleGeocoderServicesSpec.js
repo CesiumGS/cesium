@@ -1,5 +1,6 @@
 import { Rectangle, createGuid } from "@cesium/core";
 import {
+  Credit,
   GeocoderService,
   GoogleGeocoderService,
   Resource,
@@ -62,12 +63,42 @@ describe("Core/GoogleGeocoderService", function () {
           -122.083183169709,
           37.4237349802915,
         ),
-        attribution: {
-          html: `<img alt="Google" src="https://assets.ion.cesium.com/google-credit.png" style="vertical-align:-5px">`,
-          collapsible: false,
-        },
+        attributions: [
+          {
+            html: `<img alt="Google" src="https://assets.ion.cesium.com/google-credit.png" style="vertical-align:-5px">`,
+            collapsible: false,
+          },
+        ],
       },
     ]);
+  });
+
+  it("geocode results provide credits through GeocoderService.getCreditsFromResult", async function () {
+    const service = new GoogleGeocoderService({ key: createGuid() });
+
+    spyOn(Resource.prototype, "fetchJson").and.resolveTo({
+      results: [
+        {
+          formatted_address: "Mountain View, CA, USA",
+          geometry: {
+            viewport: {
+              northeast: { lat: 37.4, lng: -122.0 },
+              southwest: { lat: 37.3, lng: -122.1 },
+            },
+          },
+        },
+      ],
+      status: "OK",
+    });
+
+    const results = await service.geocode("Mountain View");
+    const credits = GeocoderService.getCreditsFromResult(results[0]);
+
+    expect(credits).toBeDefined();
+    expect(credits.length).toBe(1);
+    expect(credits[0]).toBeInstanceOf(Credit);
+    expect(Credit.equals(credits[0], service.credit)).toBe(true);
+    expect(credits[0].showOnScreen).toBe(true);
   });
 
   it("returns empty array for status=ZERO_RESULTS", async function () {

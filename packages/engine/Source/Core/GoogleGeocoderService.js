@@ -122,10 +122,12 @@ class GoogleGeocoderService {
           northEast.lng,
           northEast.lat,
         ),
-        attribution: {
-          html: CREDIT_HTML,
-          collapsible: false,
-        },
+        attributions: [
+          {
+            html: CREDIT_HTML,
+            collapsible: false,
+          },
+        ],
       };
     });
 
