@@ -16,8 +16,6 @@ import Credit from "./Credit.js";
 /**
  * Provides geocoding through an external service. This type describes an interface and
  * is not intended to be used.
- * @alias GeocoderService
- * @constructor
  *
  * @see BingMapsGeocoderService
  * @see PeliasGeocoderService
