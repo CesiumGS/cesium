@@ -1,5 +1,4 @@
 import {
-  AttributeType,
   Check,
   DeveloperError,
   Frozen,
@@ -9,9 +8,10 @@ import {
 import Buffer from "../Renderer/Buffer.js";
 import BufferUsage from "../Renderer/BufferUsage.js";
 import JobType from "./JobType.js";
-import ModelComponents from "./ModelComponents.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
+
+/** @import { Quantization } from "./ModelComponents.js"; */
 
 /**
  * Loads a vertex buffer from a glTF buffer view.
@@ -165,7 +165,7 @@ class GltfVertexBufferLoader extends ResourceLoader {
    * The typed array containing vertex buffer data. This is only defined when <code>loadAsTypedArray</code> is true.
    *
    *
-   * @type {Uint8Array}
+   * @type {TypedArray}
    * @readonly
    * @private
    */
@@ -177,7 +177,7 @@ class GltfVertexBufferLoader extends ResourceLoader {
    * Information about the quantized vertex attribute after Draco decode.
    *
    *
-   * @type {ModelComponents.Quantization}
+   * @type {Quantization}
    * @readonly
    * @private
    */
@@ -295,57 +295,6 @@ function hasDracoCompression(draco, semantic) {
     defined(draco.attributes) &&
     defined(draco.attributes[semantic])
   );
-}
-
-function getQuantizationInformation(
-  dracoQuantization,
-  componentDatatype,
-  componentCount,
-  type,
-) {
-  const quantizationBits = dracoQuantization.quantizationBits;
-  const normalizationRange = (1 << quantizationBits) - 1;
-  const normalizationDivisor = 1.0 / normalizationRange;
-
-  const quantization = new ModelComponents.Quantization();
-  quantization.componentDatatype = componentDatatype;
-  quantization.octEncoded = dracoQuantization.octEncoded;
-  quantization.octEncodedZXY = true;
-  quantization.type = type;
-
-  if (quantization.octEncoded) {
-    quantization.type = AttributeType.VEC2;
-    quantization.normalizationRange = normalizationRange;
-  } else {
-    const MathType = AttributeType.getMathType(type);
-    if (MathType === Number) {
-      const dimensions = dracoQuantization.range;
-      quantization.quantizedVolumeOffset = dracoQuantization.minValues[0];
-      quantization.quantizedVolumeDimensions = dimensions;
-      quantization.normalizationRange = normalizationRange;
-      quantization.quantizedVolumeStepSize = dimensions * normalizationDivisor;
-    } else {
-      quantization.quantizedVolumeOffset = MathType.unpack(
-        dracoQuantization.minValues,
-      );
-      quantization.normalizationRange = MathType.unpack(
-        new Array(componentCount).fill(normalizationRange),
-      );
-      const packedDimensions = new Array(componentCount).fill(
-        dracoQuantization.range,
-      );
-      quantization.quantizedVolumeDimensions =
-        MathType.unpack(packedDimensions);
-
-      // Computing the step size
-      const packedSteps = packedDimensions.map(function (dimension) {
-        return dimension * normalizationDivisor;
-      });
-      quantization.quantizedVolumeStepSize = MathType.unpack(packedSteps);
-    }
-  }
-
-  return quantization;
 }
 
 async function loadFromSpz(vertexBufferLoader) {
@@ -505,29 +454,11 @@ function processDraco(vertexBufferLoader) {
   vertexBufferLoader._state = ResourceLoaderState.PROCESSING;
   const dracoLoader = vertexBufferLoader._dracoLoader;
 
-  // Get the typed array and quantization information
-  const decodedVertexAttributes = dracoLoader.decodedData.vertexAttributes;
   const attributeSemantic = vertexBufferLoader._attributeSemantic;
-  const dracoAttribute = decodedVertexAttributes[attributeSemantic];
-  const accessorId = vertexBufferLoader._accessorId;
-  const accessor = vertexBufferLoader._gltf.accessors[accessorId];
-  const type = accessor.type;
-  const typedArray = dracoAttribute.array;
-  const dracoQuantization = dracoAttribute.data.quantization;
-  if (defined(dracoQuantization)) {
-    vertexBufferLoader._quantization = getQuantizationInformation(
-      dracoQuantization,
-      dracoAttribute.data.componentDatatype,
-      dracoAttribute.data.componentsPerAttribute,
-      type,
-    );
-  }
-
-  vertexBufferLoader._typedArray = new Uint8Array(
-    typedArray.buffer,
-    typedArray.byteOffset,
-    typedArray.byteLength,
-  );
+  vertexBufferLoader._typedArray =
+    dracoLoader.vertexAttributes[attributeSemantic];
+  vertexBufferLoader._quantization =
+    dracoLoader.quantizations[attributeSemantic];
 }
 
 async function loadFromBufferView(vertexBufferLoader) {
