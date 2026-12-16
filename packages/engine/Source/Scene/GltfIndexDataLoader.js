@@ -3,26 +3,20 @@
 import {
   Check,
   ComponentDatatype,
-  DeveloperError,
   Frozen,
   IndexDatatype,
   defined,
   deprecationWarning,
 } from "@cesium/core";
-import Buffer from "../Renderer/Buffer.js";
-import BufferUsage from "../Renderer/BufferUsage.js";
-import JobType from "./JobType.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 
 /** @import { Gltf2, KHR_draco_mesh_compression } from "@cesium/gltf"; */
 /** @import Resource from "../Core/Resource.js"; */
-/** @import Context from "../Renderer/Context.js"; */
-/** @import FrameState from "./FrameState.js"; */
 /** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
- * Loads an index buffer from a glTF accessor.
+ * Loads the indices of a glTF accessor, or of Draco data.
  * <p>
  * Implements the {@link ResourceLoader} interface.
  * </p>
@@ -34,15 +28,12 @@ class GltfIndexDataLoader extends ResourceLoader {
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
    * @param {Gltf2} options.gltf The glTF JSON.
-   * @param {number} options.accessorId The accessor ID corresponding to the index buffer.
+   * @param {number} options.accessorId The accessor ID of the indices.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {Gltf2.Mesh.Primitive} [options.primitive] The primitive containing the Draco extension.
    * @param {KHR_draco_mesh_compression.Mesh.Primitive} [options.draco] The Draco extension object.
    * @param {string} [options.cacheKey] The cache key of the resource.
-   * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
-   * @param {boolean} [options.loadBuffer=false] Load the index buffer as a GPU index buffer.
-   * @param {boolean} [options.loadTypedArray=false] Load the index buffer as a typed array.
    */
   constructor(options) {
     super();
@@ -56,9 +47,6 @@ class GltfIndexDataLoader extends ResourceLoader {
     const primitive = options.primitive;
     const draco = options.draco;
     const cacheKey = options.cacheKey;
-    const asynchronous = options.asynchronous ?? true;
-    const loadBuffer = options.loadBuffer ?? false;
-    const loadTypedArray = options.loadTypedArray ?? false;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
@@ -66,11 +54,6 @@ class GltfIndexDataLoader extends ResourceLoader {
     Check.typeOf.number("options.accessorId", accessorId);
     Check.typeOf.object("options.gltfResource", gltfResource);
     Check.typeOf.object("options.baseResource", baseResource);
-    if (!loadBuffer && !loadTypedArray) {
-      throw new DeveloperError(
-        "At least one of loadBuffer and loadTypedArray must be true.",
-      );
-    }
     //>>includeEnd('debug');
 
     const indexDatatype = gltf.accessors[accessorId].componentType;
@@ -84,14 +67,10 @@ class GltfIndexDataLoader extends ResourceLoader {
     this._primitive = primitive;
     this._draco = draco;
     this._cacheKey = cacheKey;
-    this._asynchronous = asynchronous;
-    this._loadBuffer = loadBuffer;
-    this._loadTypedArray = loadTypedArray;
     this._bufferViewLoader = undefined;
     this._dracoLoader = undefined;
     /** @type {Uint8Array|Uint16Array|Uint32Array} */
     this._typedArray = undefined;
-    this._buffer = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
   }
@@ -109,19 +88,7 @@ class GltfIndexDataLoader extends ResourceLoader {
   }
 
   /**
-   * The index buffer. This is only defined when <code>loadBuffer</code> is true.
-   *
-   *
-   * @type {Buffer}
-   * @readonly
-   * @private
-   */
-  get buffer() {
-    return this._buffer;
-  }
-
-  /**
-   * The typed array containing indices. This is only defined when <code>loadTypedArray</code> is true.
+   * The typed array containing indices.
    *
    *
    * @type {Uint8Array|Uint16Array|Uint32Array}
@@ -164,61 +131,10 @@ class GltfIndexDataLoader extends ResourceLoader {
   }
 
   /**
-   * Processes the resource until it becomes ready.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @ignore
-   */
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (this._state === ResourceLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state !== ResourceLoaderState.PROCESSING) {
-      return false;
-    }
-
-    const typedArray = this._typedArray;
-    const indexDatatype = this._indexDatatype;
-
-    let buffer;
-    if (this._loadBuffer && this._asynchronous) {
-      const indexBufferJob = scratchIndexBufferJob;
-      indexBufferJob.set(typedArray, indexDatatype, frameState.context);
-      const jobScheduler = frameState.jobScheduler;
-      if (!jobScheduler.execute(indexBufferJob, JobType.BUFFER)) {
-        // Job scheduler is full. Try again next frame.
-        return false;
-      }
-      buffer = indexBufferJob.buffer;
-    } else if (this._loadBuffer) {
-      buffer = createIndexBuffer(typedArray, indexDatatype, frameState.context);
-    }
-
-    // Unload everything except the index buffer and/or typed array.
-    this.unload();
-
-    this._buffer = buffer;
-    this._typedArray = this._loadTypedArray ? typedArray : undefined;
-    this._state = ResourceLoaderState.READY;
-
-    this._resourceCache.statistics.addGeometryLoader(this);
-    return true;
-  }
-
-  /**
    * Unloads the resource.
    * @ignore
    */
   unload() {
-    if (defined(this._buffer)) {
-      this._buffer.destroy();
-    }
-
     const resourceCache = this._resourceCache;
 
     if (
@@ -235,60 +151,10 @@ class GltfIndexDataLoader extends ResourceLoader {
     this._bufferViewLoader = undefined;
     this._dracoLoader = undefined;
     this._typedArray = undefined;
-    this._buffer = undefined;
     this._gltf = undefined;
     this._primitive = undefined;
   }
 }
-
-class CreateIndexBufferJob {
-  constructor() {
-    this.typedArray = undefined;
-    this.indexDatatype = undefined;
-    this.context = undefined;
-    this.buffer = undefined;
-  }
-
-  /**
-   * @param {Uint8Array|Uint16Array|Uint32Array} typedArray The indices.
-   * @param {IndexDatatype} indexDatatype The datatype of the indices.
-   * @param {Context} context The context to create the buffer in.
-   * @ignore
-   */
-  set(typedArray, indexDatatype, context) {
-    this.typedArray = typedArray;
-    this.indexDatatype = indexDatatype;
-    this.context = context;
-  }
-
-  execute() {
-    this.buffer = createIndexBuffer(
-      this.typedArray,
-      this.indexDatatype,
-      this.context,
-    );
-  }
-}
-
-/**
- * @param {Uint8Array|Uint16Array|Uint32Array} typedArray The indices.
- * @param {IndexDatatype} indexDatatype The datatype of the indices.
- * @param {Context} context The context to create the buffer in.
- * @returns {Buffer} The index buffer.
- * @private
- */
-function createIndexBuffer(typedArray, indexDatatype, context) {
-  const buffer = Buffer.createIndexBuffer({
-    typedArray: typedArray,
-    context: context,
-    usage: BufferUsage.STATIC_DRAW,
-    indexDatatype: indexDatatype,
-  });
-  buffer.vertexArrayDestroyable = false;
-  return buffer;
-}
-
-const scratchIndexBufferJob = new CreateIndexBufferJob();
 
 /**
  * @param {GltfIndexDataLoader} indexDataLoader The loader.
@@ -320,7 +186,7 @@ async function loadFromDraco(indexDataLoader) {
     indexDataLoader._indexDatatype =
       // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
       ComponentDatatype.fromTypedArray(typedArray);
-    indexDataLoader._state = ResourceLoaderState.PROCESSING;
+    indexDataLoader._state = ResourceLoaderState.READY;
     return indexDataLoader;
   } catch (error) {
     if (indexDataLoader.isDestroyed()) {
@@ -363,7 +229,7 @@ async function loadFromBufferView(indexDataLoader) {
       indexDataLoader,
       bufferViewTypedArray,
     );
-    indexDataLoader._state = ResourceLoaderState.PROCESSING;
+    indexDataLoader._state = ResourceLoaderState.READY;
     return indexDataLoader;
   } catch (error) {
     if (indexDataLoader.isDestroyed()) {
@@ -424,7 +290,7 @@ function createIndicesTypedArray(indexDataLoader, bufferViewTypedArray) {
 function handleError(indexDataLoader, error) {
   indexDataLoader.unload();
   indexDataLoader._state = ResourceLoaderState.FAILED;
-  const errorMessage = "Failed to load index buffer";
+  const errorMessage = "Failed to load index data";
   throw indexDataLoader.getError(errorMessage, error);
 }
 

@@ -3,6 +3,7 @@ import {
   GltfBufferViewLoader,
   GltfDracoLoader,
   GltfImageLoader,
+  GltfIndexBufferLoader,
   GltfIndexDataLoader,
   GltfJsonLoader,
   GltfSpzLoader,
@@ -1152,22 +1153,18 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("gets index data loader for accessor as buffer", function () {
+  it("gets index data loader for accessor", function () {
     const expectedCacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfUncompressed,
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: gltfResource,
-      frameState: mockFrameState,
-      loadBuffer: true,
     });
     const indexDataLoader = ResourceCache.getIndexDataLoader({
       gltf: gltfUncompressed,
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: gltfResource,
-      frameState: mockFrameState,
-      loadBuffer: true,
     });
 
     const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
@@ -1182,33 +1179,27 @@ describe("ResourceCache", function () {
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       }),
     ).toBe(indexDataLoader);
 
     expect(cacheEntry.referenceCount).toBe(2);
   });
 
-  it("loads index buffer from draco", function () {
+  it("loads index data from draco", function () {
     const expectedCacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfDraco,
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: gltfResource,
-      frameState: mockFrameState,
       draco: dracoExtension,
-      loadBuffer: true,
     });
     const indexDataLoader = ResourceCache.getIndexDataLoader({
       gltf: gltfDraco,
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: gltfResource,
-      frameState: mockFrameState,
       primitive: primitive,
       draco: dracoExtension,
-      loadBuffer: true,
     });
 
     const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
@@ -1223,39 +1214,12 @@ describe("ResourceCache", function () {
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
         primitive: primitive,
         draco: dracoExtension,
-        loadBuffer: true,
       }),
     ).toBe(indexDataLoader);
 
     expect(cacheEntry.referenceCount).toBe(2);
-  });
-
-  it("gets index data loaders on different contexts", function () {
-    const indexDataLoader1 = ResourceCache.getIndexDataLoader({
-      gltf: gltfUncompressed,
-      accessorId: 2,
-      gltfResource: gltfResource,
-      baseResource: gltfResource,
-      frameState: mockFrameState,
-      loadBuffer: true,
-    });
-
-    const indexDataLoader2 = ResourceCache.getIndexDataLoader({
-      gltf: gltfUncompressed,
-      accessorId: 2,
-      gltfResource: gltfResource,
-      baseResource: gltfResource,
-      frameState: mockFrameState2,
-      loadBuffer: true,
-    });
-
-    expect(indexDataLoader1).toBeDefined();
-    expect(indexDataLoader2).toBeDefined();
-
-    expect(indexDataLoader1).not.toBe(indexDataLoader2);
   });
 
   it("getIndexDataLoader throws if gltf is undefined", function () {
@@ -1265,8 +1229,6 @@ describe("ResourceCache", function () {
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       }),
     ).toThrowDeveloperError();
   });
@@ -1278,8 +1240,6 @@ describe("ResourceCache", function () {
         accessorId: undefined,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       }),
     ).toThrowDeveloperError();
   });
@@ -1291,8 +1251,6 @@ describe("ResourceCache", function () {
         accessorId: 2,
         gltfResource: undefined,
         baseResource: gltfResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       }),
     ).toThrowDeveloperError();
   });
@@ -1304,35 +1262,100 @@ describe("ResourceCache", function () {
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: undefined,
-        frameState: mockFrameState,
-        loadBuffer: true,
       }),
     ).toThrowDeveloperError();
   });
 
-  it("getIndexDataLoader throws if frameState is undefined", function () {
+  it("gets index buffer loader", function () {
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(bufferTypedArray.buffer),
+    );
+
+    const indexDataLoader = ResourceCache.getIndexDataLoader({
+      gltf: gltfUncompressed,
+      accessorId: 2,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+    });
+    const expectedCacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+      indexDataLoader: indexDataLoader,
+      frameState: mockFrameState,
+    });
+    const indexBufferLoader = ResourceCache.getIndexBufferLoader({
+      indexDataLoader: indexDataLoader,
+      frameState: mockFrameState,
+    });
+
+    const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
+    expect(indexBufferLoader.cacheKey).toBe(expectedCacheKey);
+    expect(cacheEntry.referenceCount).toBe(1);
+    expect(indexBufferLoader).toBeInstanceOf(GltfIndexBufferLoader);
+
+    // The index buffer loader holds its own reference to the index data loader
+    expect(
+      ResourceCache.cacheEntries[indexDataLoader.cacheKey].referenceCount,
+    ).toBe(2);
+
+    // The existing resource is returned if the computed cache key is the same
+    expect(
+      ResourceCache.getIndexBufferLoader({
+        indexDataLoader: indexDataLoader,
+        frameState: mockFrameState,
+      }),
+    ).toBe(indexBufferLoader);
+
+    expect(cacheEntry.referenceCount).toBe(2);
+  });
+
+  it("gets index buffer loaders on different contexts", function () {
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(bufferTypedArray.buffer),
+    );
+
+    const indexDataLoader = ResourceCache.getIndexDataLoader({
+      gltf: gltfUncompressed,
+      accessorId: 2,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+    });
+
+    const indexBufferLoader1 = ResourceCache.getIndexBufferLoader({
+      indexDataLoader: indexDataLoader,
+      frameState: mockFrameState,
+    });
+
+    const indexBufferLoader2 = ResourceCache.getIndexBufferLoader({
+      indexDataLoader: indexDataLoader,
+      frameState: mockFrameState2,
+    });
+
+    expect(indexBufferLoader1).toBeDefined();
+    expect(indexBufferLoader2).toBeDefined();
+
+    expect(indexBufferLoader1).not.toBe(indexBufferLoader2);
+  });
+
+  it("getIndexBufferLoader throws if indexDataLoader is undefined", function () {
     expect(() =>
-      ResourceCache.getIndexDataLoader({
-        gltf: gltfUncompressed,
-        accessorId: 2,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
+      ResourceCache.getIndexBufferLoader({
+        indexDataLoader: undefined,
+        frameState: mockFrameState,
+      }),
+    ).toThrowDeveloperError();
+  });
+
+  it("getIndexBufferLoader throws if frameState is undefined", function () {
+    const indexDataLoader = ResourceCache.getIndexDataLoader({
+      gltf: gltfUncompressed,
+      accessorId: 2,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+    });
+
+    expect(() =>
+      ResourceCache.getIndexBufferLoader({
+        indexDataLoader: indexDataLoader,
         frameState: undefined,
-        loadBuffer: true,
-      }),
-    ).toThrowDeveloperError();
-  });
-
-  it("getIndexDataLoader throws if both loadBuffer and loadTypedArray are false", function () {
-    expect(() =>
-      ResourceCache.getIndexDataLoader({
-        gltf: gltfUncompressed,
-        accessorId: 2,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        frameState: mockFrameState,
-        loadBuffer: false,
-        loadTypedArray: false,
       }),
     ).toThrowDeveloperError();
   });

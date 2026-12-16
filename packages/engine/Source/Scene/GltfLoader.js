@@ -274,6 +274,7 @@ class GltfLoader extends ResourceLoader {
     this._texturesPromises = [];
     this._textureCallbacks = [];
     this._bufferViewLoaders = [];
+    this._dataLoaders = [];
     this._geometryLoaders = [];
     this._geometryCallbacks = [];
     this._structuralMetadataLoader = undefined;
@@ -742,29 +743,27 @@ function getVertexBufferLoader(
   return vertexBufferLoader;
 }
 
-function getIndexDataLoader(
-  loader,
-  accessorId,
-  primitive,
-  draco,
-  loadBuffer,
-  loadTypedArray,
-  frameState,
-) {
+function getIndexDataLoader(loader, accessorId, primitive, draco) {
   const indexDataLoader = ResourceCache.getIndexDataLoader({
     gltf: loader.gltfJson,
     accessorId: accessorId,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
     primitive: primitive,
     draco: draco,
-    asynchronous: loader._asynchronous,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
   });
 
   return indexDataLoader;
+}
+
+function getIndexBufferLoader(loader, indexDataLoader, frameState) {
+  const indexBufferLoader = ResourceCache.getIndexBufferLoader({
+    indexDataLoader: indexDataLoader,
+    frameState: frameState,
+    asynchronous: loader._asynchronous,
+  });
+
+  return indexBufferLoader;
 }
 
 function getBufferViewLoader(loader, bufferViewId) {
@@ -1487,6 +1486,16 @@ function loadInstancedAttribute(
   );
 }
 
+async function loadIndicesTypedArray(loader, indices, indexDataLoader) {
+  await indexDataLoader.load();
+  if (loader.isDestroyed() || indexDataLoader.isDestroyed()) {
+    return;
+  }
+
+  indices.indexDatatype = indexDataLoader.indexDatatype;
+  indices.typedArray = indexDataLoader.typedArray;
+}
+
 function loadIndices(
   loader,
   accessorId,
@@ -1544,23 +1553,34 @@ function loadIndices(
     accessorId,
     primitive,
     draco,
-    loadBuffer,
-    loadTypedArray,
-    frameState,
   );
 
-  const index = loader._geometryLoaders.length;
-  loader._geometryLoaders.push(indexDataLoader);
-  const promise = indexDataLoader.load();
-  loader._loaderPromises.push(promise);
-  // This can only execute once indexDataLoader.process() has run and returns true
-  // Save this finish callback by the loader index so it can be called
-  // in process().
-  loader._geometryCallbacks[index] = () => {
-    indices.indexDatatype = indexDataLoader.indexDatatype;
-    indices.buffer = indexDataLoader.buffer;
-    indices.typedArray = indexDataLoader.typedArray;
-  };
+  if (loadBuffer) {
+    const indexBufferLoader = getIndexBufferLoader(
+      loader,
+      indexDataLoader,
+      frameState,
+    );
+
+    const index = loader._geometryLoaders.length;
+    loader._geometryLoaders.push(indexBufferLoader);
+    // This can only execute once indexBufferLoader.process() has run and returns true
+    // Save this finish callback by the loader index so it can be called
+    // in process().
+    loader._geometryCallbacks[index] = () => {
+      indices.indexDatatype = indexBufferLoader.indexDatatype;
+      indices.buffer = indexBufferLoader.buffer;
+    };
+  }
+
+  if (loadTypedArray) {
+    loader._dataLoaders.push(indexDataLoader);
+    const promise = loadIndicesTypedArray(loader, indices, indexDataLoader);
+    loader._loaderPromises.push(promise);
+  } else {
+    // The index buffer loader holds its own reference to the data loader
+    ResourceCache.unload(indexDataLoader);
+  }
 
   const indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(indices);
   indicesPlan.loadBuffer = outputBuffer;
@@ -3332,6 +3352,14 @@ function unloadBufferViewLoaders(loader) {
       ResourceCache.unload(bufferViewLoaders[i]);
   }
   loader._bufferViewLoaders.length = 0;
+
+  const dataLoaders = loader._dataLoaders;
+  for (let i = 0; i < dataLoaders.length; ++i) {
+    if (!dataLoaders[i].isDestroyed()) {
+      ResourceCache.unload(dataLoaders[i]);
+    }
+  }
+  loader._dataLoaders.length = 0;
 }
 
 function unloadGeometry(loader) {

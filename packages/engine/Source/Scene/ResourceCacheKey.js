@@ -437,53 +437,24 @@ function hasDracoCompression(draco, semantic) {
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
- * @param {number} options.accessorId The accessor ID corresponding to the index buffer.
+ * @param {number} options.accessorId The accessor ID of the indices.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {FrameState} options.frameState The frame state.
  * @param {object} [options.draco] The Draco extension object.
- * @param {boolean} [options.loadBuffer=false] Load index buffer as a GPU index buffer.
- * @param {boolean} [options.loadTypedArray=false] Load index buffer as a typed array.
  *
  * @returns {string} The index data cache key.
  * @private
  */
 ResourceCacheKey.getIndexDataCacheKey = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const {
-    gltf,
-    accessorId,
-    gltfResource,
-    baseResource,
-    frameState,
-    draco,
-    loadBuffer = false,
-    loadTypedArray = false,
-  } = options;
+  const { gltf, accessorId, gltfResource, baseResource, draco } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.number("options.accessorId", accessorId);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.frameState", frameState);
-
-  if (!loadBuffer && !loadTypedArray) {
-    throw new DeveloperError(
-      "At least one of loadBuffer and loadTypedArray must be true.",
-    );
-  }
   //>>includeEnd('debug');
-
-  let cacheKeySuffix = "";
-  if (loadBuffer) {
-    cacheKeySuffix += "-buffer";
-    cacheKeySuffix += `-context-${frameState.context.id}`;
-  }
-
-  if (loadTypedArray) {
-    cacheKeySuffix += "-typed-array";
-  }
 
   if (defined(draco)) {
     const dracoCacheKey = getDracoCacheKey(
@@ -492,7 +463,7 @@ ResourceCacheKey.getIndexDataCacheKey = function (options) {
       gltfResource,
       baseResource,
     );
-    return `index-buffer:${dracoCacheKey}-draco${cacheKeySuffix}`;
+    return `index-data:${dracoCacheKey}-draco`;
   }
 
   const accessor = gltf.accessors[accessorId];
@@ -510,7 +481,29 @@ ResourceCacheKey.getIndexDataCacheKey = function (options) {
 
   const accessorCacheKey = getAccessorCacheKey(accessor, bufferView);
 
-  return `index-buffer:${bufferCacheKey}-accessor-${accessorCacheKey}${cacheKeySuffix}`;
+  return `index-data:${bufferCacheKey}-accessor-${accessorCacheKey}`;
+};
+
+/**
+ * Gets the index buffer cache key.
+ *
+ * @param {object} options Object with the following properties:
+ * @param {GltfIndexDataLoader} options.indexDataLoader The loader holding the indices.
+ * @param {FrameState} options.frameState The frame state.
+ *
+ * @returns {string} The index buffer cache key.
+ * @private
+ */
+ResourceCacheKey.getIndexBufferCacheKey = function (options) {
+  options = options ?? Frozen.EMPTY_OBJECT;
+  const { indexDataLoader, frameState } = options;
+
+  //>>includeStart('debug', pragmas.debug);
+  Check.typeOf.object("options.indexDataLoader", indexDataLoader);
+  Check.typeOf.object("options.frameState", frameState);
+  //>>includeEnd('debug');
+
+  return `index-buffer:${indexDataLoader.cacheKey}-context-${frameState.context.id}`;
 };
 
 /**

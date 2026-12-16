@@ -897,12 +897,10 @@ describe("ResourceCacheKey", function () {
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-buffer-context-01234",
+      "index-data:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36",
     );
   });
 
@@ -915,44 +913,11 @@ describe("ResourceCacheKey", function () {
       accessorId: 2,
       gltfResource: gltfResource,
       baseResource: baseResource,
-      frameState: mockFrameState,
       draco: draco,
-      loadBuffer: true,
     });
 
     expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-range-0-100-draco-buffer-context-01234",
-    );
-  });
-
-  it("getIndexDataCacheKey works with loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
-      gltf: gltfUncompressed,
-      accessorId: 2,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-      loadTypedArray: true,
-    });
-
-    expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-typed-array",
-    );
-  });
-
-  it("getIndexDataCacheKey works with loadBuffer and loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
-      gltf: gltfUncompressed,
-      accessorId: 2,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-      loadBuffer: true,
-      loadTypedArray: true,
-    });
-
-    expect(cacheKey).toBe(
-      "index-buffer:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-buffer-context-01234-typed-array",
+      "index-data:https://example.com/resources/external.bin-range-0-100-draco",
     );
   });
 
@@ -963,8 +928,6 @@ describe("ResourceCacheKey", function () {
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: baseResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       });
     }).toThrowDeveloperError();
   });
@@ -976,8 +939,6 @@ describe("ResourceCacheKey", function () {
         accessorId: 2,
         gltfResource: undefined,
         baseResource: baseResource,
-        frameState: mockFrameState,
-        loadBuffer: true,
       });
     }).toThrowDeveloperError();
   });
@@ -989,35 +950,41 @@ describe("ResourceCacheKey", function () {
         accessorId: 2,
         gltfResource: gltfResource,
         baseResource: undefined,
-        frameState: mockFrameState,
-        loadBuffer: true,
       });
     }).toThrowDeveloperError();
   });
 
-  it("getIndexDataCacheKey throws if frameState is undefined", function () {
+  it("getIndexBufferCacheKey works", function () {
+    const indexDataLoader = {
+      cacheKey:
+        "index-data:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36",
+    };
+    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+      indexDataLoader: indexDataLoader,
+      frameState: mockFrameState,
+    });
+
+    expect(cacheKey).toBe(
+      "index-buffer:index-data:https://example.com/resources/external.bin-accessor-80-5123-SCALAR-36-context-01234",
+    );
+  });
+
+  it("getIndexBufferCacheKey throws if indexDataLoader is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexDataCacheKey({
-        gltf: gltfUncompressed,
-        accessorId: 2,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
+      ResourceCacheKey.getIndexBufferCacheKey({
+        indexDataLoader: undefined,
+        frameState: mockFrameState,
+      });
+    }).toThrowDeveloperError();
+  });
+
+  it("getIndexBufferCacheKey throws if frameState is undefined", function () {
+    expect(function () {
+      ResourceCacheKey.getIndexBufferCacheKey({
+        indexDataLoader: {
+          cacheKey: "index-data:https://example.com/resources/external.bin",
+        },
         frameState: undefined,
-        loadBuffer: true,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getIndexDataCacheKey throws if both loadBuffer and loadTypedArray are false", function () {
-    expect(function () {
-      ResourceCacheKey.getIndexDataCacheKey({
-        gltf: gltfUncompressed,
-        accessorId: 2,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-        loadBuffer: false,
-        loadTypedArray: false,
       });
     }).toThrowDeveloperError();
   });
