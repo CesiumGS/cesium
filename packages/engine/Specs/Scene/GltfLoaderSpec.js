@@ -19,7 +19,7 @@ import {
   ArticulationStageType,
   Axis,
   GltfStructuralMetadataLoader,
-  GltfIndexBufferLoader,
+  GltfIndexDataLoader,
   GltfJsonLoader,
   GltfLoader,
   GltfTextureLoader,
@@ -3464,8 +3464,8 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const destroyIndexBufferLoader = spyOn(
-        GltfIndexBufferLoader.prototype,
+      const destroyIndexDataLoader = spyOn(
+        GltfIndexDataLoader.prototype,
         "destroy",
       ).and.callThrough();
 
@@ -3484,7 +3484,7 @@ describe(
 
         expect(destroyStructuralMetadataLoader.calls.count()).toBe(1);
         expect(destroyVertexBufferLoader.calls.count()).toBe(3);
-        expect(destroyIndexBufferLoader.calls.count()).toBe(1);
+        expect(destroyIndexDataLoader.calls.count()).toBe(1);
         expect(destroyTextureLoader.calls.count()).toBe(3);
       });
     });
@@ -3500,8 +3500,8 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const destroyIndexBufferLoader = spyOn(
-        GltfIndexBufferLoader.prototype,
+      const destroyIndexDataLoader = spyOn(
+        GltfIndexDataLoader.prototype,
         "destroy",
       ).and.callThrough();
 
@@ -3526,7 +3526,7 @@ describe(
       );
 
       expect(destroyVertexBufferLoader.calls.count()).toBe(2);
-      expect(destroyIndexBufferLoader.calls.count()).toBe(1);
+      expect(destroyIndexDataLoader.calls.count()).toBe(1);
       expect(destroyTextureLoader.calls.count()).toBe(1);
     });
 

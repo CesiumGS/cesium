@@ -433,7 +433,7 @@ function hasDracoCompression(draco, semantic) {
 }
 
 /**
- * Gets the index buffer cache key.
+ * Gets the index data cache key.
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
@@ -445,10 +445,10 @@ function hasDracoCompression(draco, semantic) {
  * @param {boolean} [options.loadBuffer=false] Load index buffer as a GPU index buffer.
  * @param {boolean} [options.loadTypedArray=false] Load index buffer as a typed array.
  *
- * @returns {string} The index buffer cache key.
+ * @returns {string} The index data cache key.
  * @private
  */
-ResourceCacheKey.getIndexBufferCacheKey = function (options) {
+ResourceCacheKey.getIndexDataCacheKey = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const {
     gltf,

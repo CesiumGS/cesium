@@ -71,7 +71,7 @@ function createClassificationBatches(primitive, runtimePrimitive) {
   if (hasIndices) {
     indicesArray = indices.typedArray;
     // Unload the typed array. This is just a pointer to the array in
-    // the index buffer loader.
+    // the index data loader.
     indices.typedArray = undefined;
   }
 

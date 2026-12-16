@@ -4,7 +4,7 @@ import {
   DracoLoader,
   GltfBufferViewLoader,
   GltfDracoLoader,
-  GltfIndexBufferLoader,
+  GltfIndexDataLoader,
   JobScheduler,
   Resource,
   ResourceCache,
@@ -15,7 +15,7 @@ import loaderProcess from "../../../../Specs/loaderProcess.js";
 import waitForLoaderProcess from "../../../../Specs/waitForLoaderProcess.js";
 
 describe(
-  "Scene/GltfIndexBufferLoader",
+  "Scene/GltfIndexDataLoader",
   function () {
     const dracoBufferTypedArray = new Uint8Array([
       1, 3, 7, 15, 31, 63, 127, 255,
@@ -263,7 +263,7 @@ describe(
 
     it("throws if resourceCache is undefined", function () {
       expect(function () {
-        return new GltfIndexBufferLoader({
+        return new GltfIndexDataLoader({
           resourceCache: undefined,
           gltf: gltfUncompressed,
           accessorId: 3,
@@ -276,7 +276,7 @@ describe(
 
     it("throws if gltf is undefined", function () {
       expect(function () {
-        return new GltfIndexBufferLoader({
+        return new GltfIndexDataLoader({
           resourceCache: ResourceCache,
           gltf: undefined,
           accessorId: 3,
@@ -289,7 +289,7 @@ describe(
 
     it("throws if accessorId is undefined", function () {
       expect(function () {
-        return new GltfIndexBufferLoader({
+        return new GltfIndexDataLoader({
           resourceCache: ResourceCache,
           gltf: gltfUncompressed,
           accessorId: undefined,
@@ -302,7 +302,7 @@ describe(
 
     it("throws if gltfResource is undefined", function () {
       expect(function () {
-        return new GltfIndexBufferLoader({
+        return new GltfIndexDataLoader({
           resourceCache: ResourceCache,
           gltf: gltfUncompressed,
           accessorId: 3,
@@ -315,7 +315,7 @@ describe(
 
     it("throws if baseResource is undefined", function () {
       expect(function () {
-        return new GltfIndexBufferLoader({
+        return new GltfIndexDataLoader({
           resourceCache: ResourceCache,
           gltf: gltfUncompressed,
           accessorId: 3,
@@ -328,7 +328,7 @@ describe(
 
     it("throws if both loadBuffer and loadTypedArray are false", function () {
       expect(function () {
-        return new GltfIndexBufferLoader({
+        return new GltfIndexDataLoader({
           resourceCache: ResourceCache,
           gltf: gltfUncompressed,
           accessorId: 3,
@@ -345,7 +345,7 @@ describe(
         Promise.reject(new Error("404 Not Found")),
       );
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: 3,
@@ -354,7 +354,7 @@ describe(
         loadBuffer: true,
       });
 
-      await expectAsync(indexBufferLoader.load()).toBeRejectedWithError(
+      await expectAsync(indexDataLoader.load()).toBeRejectedWithError(
         RuntimeError,
         "Failed to load index buffer\nFailed to load buffer view\nFailed to load external buffer: https://example.com/external.bin\n404 Not Found",
       );
@@ -370,7 +370,7 @@ describe(
         return Promise.reject(error);
       });
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfDraco,
         accessorId: 2,
@@ -381,7 +381,7 @@ describe(
         loadBuffer: true,
       });
 
-      await expectAsync(indexBufferLoader.load()).toBeRejectedWithError(
+      await expectAsync(indexDataLoader.load()).toBeRejectedWithError(
         RuntimeError,
         "Failed to load index buffer\nFailed to load Draco\nDraco decode failed",
       );
@@ -406,7 +406,7 @@ describe(
         },
       );
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: 3,
@@ -415,16 +415,14 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(() => loaderProcess(indexBufferLoader, scene)).not.toThrow();
-      expect(indexBufferLoader.buffer.sizeInBytes).toBe(
-        indicesUint16.byteLength,
-      );
-      expect(indexBufferLoader.typedArray).toBeUndefined();
+      expect(() => loaderProcess(indexDataLoader, scene)).not.toThrow();
+      expect(indexDataLoader.buffer.sizeInBytes).toBe(indicesUint16.byteLength);
+      expect(indexDataLoader.typedArray).toBeUndefined();
       expect(ResourceCache.statistics.geometryByteLength).toBe(
-        indexBufferLoader.buffer.sizeInBytes,
+        indexDataLoader.buffer.sizeInBytes,
       );
     });
 
@@ -435,7 +433,7 @@ describe(
 
       spyOn(Buffer, "createIndexBuffer").and.callThrough();
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: 3,
@@ -444,16 +442,16 @@ describe(
         loadTypedArray: true,
       });
 
-      await indexBufferLoader.load();
+      await indexDataLoader.load();
 
-      await waitForLoaderProcess(indexBufferLoader, scene);
-      expect(indexBufferLoader.typedArray.byteLength).toBe(
+      await waitForLoaderProcess(indexDataLoader, scene);
+      expect(indexDataLoader.typedArray.byteLength).toBe(
         indicesUint16.byteLength,
       );
-      expect(indexBufferLoader.buffer).toBeUndefined();
+      expect(indexDataLoader.buffer).toBeUndefined();
       expect(Buffer.createIndexBuffer.calls.count()).toBe(0);
       expect(ResourceCache.statistics.geometryByteLength).toBe(
-        indexBufferLoader.typedArray.byteLength,
+        indexDataLoader.typedArray.byteLength,
       );
     });
 
@@ -462,7 +460,7 @@ describe(
         Promise.resolve(arrayBuffer),
       );
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: 3,
@@ -472,17 +470,15 @@ describe(
         loadTypedArray: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(indexBufferLoader.buffer.sizeInBytes).toBe(
-        indicesUint16.byteLength,
-      );
-      expect(indexBufferLoader.typedArray.byteLength).toBe(
+      expect(indexDataLoader.buffer.sizeInBytes).toBe(indicesUint16.byteLength);
+      expect(indexDataLoader.typedArray.byteLength).toBe(
         indicesUint16.byteLength,
       );
       expect(ResourceCache.statistics.geometryByteLength).toBe(
-        2 * indexBufferLoader.typedArray.byteLength,
+        2 * indexDataLoader.typedArray.byteLength,
       );
     });
 
@@ -491,7 +487,7 @@ describe(
         Promise.resolve(arrayBuffer),
       );
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: 3,
@@ -501,12 +497,10 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(indexBufferLoader.buffer.sizeInBytes).toBe(
-        indicesUint16.byteLength,
-      );
+      expect(indexDataLoader.buffer.sizeInBytes).toBe(indicesUint16.byteLength);
     });
 
     async function loadIndices(accessorId, expectedByteLength) {
@@ -514,7 +508,7 @@ describe(
         Promise.resolve(arrayBuffer),
       );
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: accessorId,
@@ -523,10 +517,10 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(indexBufferLoader.buffer.sizeInBytes).toBe(expectedByteLength);
+      expect(indexDataLoader.buffer.sizeInBytes).toBe(expectedByteLength);
     }
 
     it("loads uint32 indices", function () {
@@ -554,7 +548,7 @@ describe(
         Promise.resolve(decodeDracoResults),
       );
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfDraco,
         accessorId: 2,
@@ -565,15 +559,15 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(() => loaderProcess(indexBufferLoader, scene)).not.toThrow();
-      expect(indexBufferLoader.buffer.sizeInBytes).toBe(
+      expect(() => loaderProcess(indexDataLoader, scene)).not.toThrow();
+      expect(indexDataLoader.buffer.sizeInBytes).toBe(
         decodedIndices.byteLength,
       );
       expect(ResourceCache.statistics.geometryByteLength).toBe(
-        indexBufferLoader.buffer.sizeInBytes,
+        indexDataLoader.buffer.sizeInBytes,
       );
     });
 
@@ -589,7 +583,7 @@ describe(
       const clonedGltf = clone(gltfDraco, true);
       clonedGltf.accessors[2].componentType = 5125;
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: clonedGltf,
         accessorId: 2,
@@ -600,11 +594,11 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(indexBufferLoader.indexDatatype).toBe(5123);
-      expect(indexBufferLoader.buffer.indexDatatype).toBe(5123);
+      expect(indexDataLoader.indexDatatype).toBe(5123);
+      expect(indexDataLoader.buffer.indexDatatype).toBe(5123);
     });
 
     it("destroys index buffer loaded from buffer view", async function () {
@@ -622,7 +616,7 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: 3,
@@ -631,16 +625,16 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(indexBufferLoader.buffer).toBeDefined();
-      expect(indexBufferLoader.isDestroyed()).toBe(false);
+      expect(indexDataLoader.buffer).toBeDefined();
+      expect(indexDataLoader.isDestroyed()).toBe(false);
 
-      indexBufferLoader.destroy();
+      indexDataLoader.destroy();
 
-      expect(indexBufferLoader.buffer).not.toBeDefined();
-      expect(indexBufferLoader.isDestroyed()).toBe(true);
+      expect(indexDataLoader.buffer).not.toBeDefined();
+      expect(indexDataLoader.isDestroyed()).toBe(true);
       expect(unloadBufferView).toHaveBeenCalled();
       expect(destroyIndexBuffer).toHaveBeenCalled();
     });
@@ -664,7 +658,7 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfDraco,
         accessorId: 2,
@@ -675,22 +669,22 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await waitForLoaderProcess(indexBufferLoader, scene);
+      await indexDataLoader.load();
+      await waitForLoaderProcess(indexDataLoader, scene);
 
-      expect(indexBufferLoader.buffer).toBeDefined();
-      expect(indexBufferLoader.isDestroyed()).toBe(false);
+      expect(indexDataLoader.buffer).toBeDefined();
+      expect(indexDataLoader.isDestroyed()).toBe(false);
 
-      indexBufferLoader.destroy();
+      indexDataLoader.destroy();
 
-      expect(indexBufferLoader.buffer).not.toBeDefined();
-      expect(indexBufferLoader.isDestroyed()).toBe(true);
+      expect(indexDataLoader.buffer).not.toBeDefined();
+      expect(indexDataLoader.isDestroyed()).toBe(true);
       expect(unloadDraco).toHaveBeenCalled();
       expect(destroyIndexBuffer).toHaveBeenCalled();
     });
 
     async function resolveBufferViewAfterDestroy(rejectPromise) {
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
         accessorId: 3,
@@ -705,15 +699,15 @@ describe(
           : Promise.resolve(arrayBuffer),
       );
 
-      expect(indexBufferLoader.buffer).not.toBeDefined();
+      expect(indexDataLoader.buffer).not.toBeDefined();
 
-      const promise = indexBufferLoader.load();
-      indexBufferLoader.destroy();
+      const promise = indexDataLoader.load();
+      indexDataLoader.destroy();
 
       await expectAsync(promise).toBeResolved();
 
-      expect(indexBufferLoader.buffer).not.toBeDefined();
-      expect(indexBufferLoader.isDestroyed()).toBe(true);
+      expect(indexDataLoader.buffer).not.toBeDefined();
+      expect(indexDataLoader.isDestroyed()).toBe(true);
     }
 
     it("handles resolving buffer view after destroy", function () {
@@ -725,7 +719,7 @@ describe(
     });
 
     async function resolveDracoAfterDestroy(rejectPromise) {
-      const indexBufferLoader = new GltfIndexBufferLoader({
+      const indexDataLoader = new GltfIndexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfDraco,
         accessorId: 2,
@@ -744,21 +738,21 @@ describe(
         DracoLoader,
         "decodeBufferView",
       ).and.callFake(function () {
-        indexBufferLoader.destroy();
+        indexDataLoader.destroy();
         if (rejectPromise) {
           return Promise.reject(new Error("Draco decode failed"));
         }
         return Promise.resolve(decodeDracoResults);
       });
 
-      expect(indexBufferLoader.buffer).not.toBeDefined();
+      expect(indexDataLoader.buffer).not.toBeDefined();
 
       // Destroy is called in mock function above
-      await expectAsync(indexBufferLoader.load()).toBeResolved();
+      await expectAsync(indexDataLoader.load()).toBeResolved();
       expect(decodeBufferView).toHaveBeenCalled(); // Make sure the decode actually starts
 
-      expect(indexBufferLoader.buffer).not.toBeDefined();
-      expect(indexBufferLoader.isDestroyed()).toBe(true);
+      expect(indexDataLoader.buffer).not.toBeDefined();
+      expect(indexDataLoader.isDestroyed()).toBe(true);
     }
 
     it("handles resolving draco after destroy", function () {

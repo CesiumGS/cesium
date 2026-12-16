@@ -891,8 +891,8 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getIndexBufferCacheKey works from buffer view", function () {
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+  it("getIndexDataCacheKey works from buffer view", function () {
+    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfUncompressed,
       accessorId: 2,
       gltfResource: gltfResource,
@@ -906,11 +906,11 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getIndexBufferCacheKey works from draco", function () {
+  it("getIndexDataCacheKey works from draco", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
 
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfDraco,
       accessorId: 2,
       gltfResource: gltfResource,
@@ -925,8 +925,8 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getIndexBufferCacheKey works with loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+  it("getIndexDataCacheKey works with loadTypedArray", function () {
+    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfUncompressed,
       accessorId: 2,
       gltfResource: gltfResource,
@@ -940,8 +940,8 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getIndexBufferCacheKey works with loadBuffer and loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+  it("getIndexDataCacheKey works with loadBuffer and loadTypedArray", function () {
+    const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
       gltf: gltfUncompressed,
       accessorId: 2,
       gltfResource: gltfResource,
@@ -956,9 +956,9 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getIndexBufferCacheKey throws if gltf is undefined", function () {
+  it("getIndexDataCacheKey throws if gltf is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: undefined,
         accessorId: 2,
         gltfResource: gltfResource,
@@ -969,9 +969,9 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getIndexBufferCacheKey throws if gltfResource is undefined", function () {
+  it("getIndexDataCacheKey throws if gltfResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: gltfUncompressed,
         accessorId: 2,
         gltfResource: undefined,
@@ -982,9 +982,9 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getIndexBufferCacheKey throws if baseResource is undefined", function () {
+  it("getIndexDataCacheKey throws if baseResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: gltfUncompressed,
         accessorId: 2,
         gltfResource: gltfResource,
@@ -995,9 +995,9 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getIndexBufferCacheKey throws if frameState is undefined", function () {
+  it("getIndexDataCacheKey throws if frameState is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: gltfUncompressed,
         accessorId: 2,
         gltfResource: gltfResource,
@@ -1008,9 +1008,9 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getIndexBufferCacheKey throws if both loadBuffer and loadTypedArray are false", function () {
+  it("getIndexDataCacheKey throws if both loadBuffer and loadTypedArray are false", function () {
     expect(function () {
-      ResourceCacheKey.getIndexBufferCacheKey({
+      ResourceCacheKey.getIndexDataCacheKey({
         gltf: gltfUncompressed,
         accessorId: 2,
         gltfResource: gltfResource,

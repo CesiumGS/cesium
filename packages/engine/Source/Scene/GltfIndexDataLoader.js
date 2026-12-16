@@ -21,7 +21,7 @@ import ResourceLoaderState from "./ResourceLoaderState.js";
  *
  * @private
  */
-class GltfIndexBufferLoader extends ResourceLoader {
+class GltfIndexDataLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
@@ -137,7 +137,7 @@ class GltfIndexBufferLoader extends ResourceLoader {
 
   /**
    * Loads the resource.
-   * @returns {Promise<GltfIndexBufferLoader>} A promise which resolves to the loader when the resource loading is completed.
+   * @returns {Promise<GltfIndexDataLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
   async load() {
@@ -268,82 +268,82 @@ function createIndexBuffer(typedArray, indexDatatype, context) {
 
 const scratchIndexBufferJob = new CreateIndexBufferJob();
 
-async function loadFromDraco(indexBufferLoader) {
-  indexBufferLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = indexBufferLoader._resourceCache;
+async function loadFromDraco(indexDataLoader) {
+  indexDataLoader._state = ResourceLoaderState.LOADING;
+  const resourceCache = indexDataLoader._resourceCache;
 
   try {
     const dracoLoader = resourceCache.getDracoLoader({
-      gltf: indexBufferLoader._gltf,
-      primitive: indexBufferLoader._primitive,
-      draco: indexBufferLoader._draco,
-      gltfResource: indexBufferLoader._gltfResource,
-      baseResource: indexBufferLoader._baseResource,
+      gltf: indexDataLoader._gltf,
+      primitive: indexDataLoader._primitive,
+      draco: indexDataLoader._draco,
+      gltfResource: indexDataLoader._gltfResource,
+      baseResource: indexDataLoader._baseResource,
     });
-    indexBufferLoader._dracoLoader = dracoLoader;
+    indexDataLoader._dracoLoader = dracoLoader;
     await dracoLoader.load();
 
-    if (indexBufferLoader.isDestroyed()) {
+    if (indexDataLoader.isDestroyed()) {
       return;
     }
 
     const typedArray = dracoLoader.indices;
-    indexBufferLoader._typedArray = typedArray;
+    indexDataLoader._typedArray = typedArray;
     // The index datatype may be a smaller datatype after draco decode
-    indexBufferLoader._indexDatatype =
+    indexDataLoader._indexDatatype =
       ComponentDatatype.fromTypedArray(typedArray);
-    indexBufferLoader._state = ResourceLoaderState.PROCESSING;
-    return indexBufferLoader;
+    indexDataLoader._state = ResourceLoaderState.PROCESSING;
+    return indexDataLoader;
   } catch (error) {
-    if (indexBufferLoader.isDestroyed()) {
+    if (indexDataLoader.isDestroyed()) {
       return;
     }
 
-    handleError(indexBufferLoader, error);
+    handleError(indexDataLoader, error);
   }
 }
 
-async function loadFromBufferView(indexBufferLoader) {
-  const gltf = indexBufferLoader._gltf;
-  const accessorId = indexBufferLoader._accessorId;
+async function loadFromBufferView(indexDataLoader) {
+  const gltf = indexDataLoader._gltf;
+  const accessorId = indexDataLoader._accessorId;
   const accessor = gltf.accessors[accessorId];
   const bufferViewId = accessor.bufferView;
 
-  indexBufferLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = indexBufferLoader._resourceCache;
+  indexDataLoader._state = ResourceLoaderState.LOADING;
+  const resourceCache = indexDataLoader._resourceCache;
   try {
     const bufferViewLoader = resourceCache.getBufferViewLoader({
       gltf: gltf,
       bufferViewId: bufferViewId,
-      gltfResource: indexBufferLoader._gltfResource,
-      baseResource: indexBufferLoader._baseResource,
+      gltfResource: indexDataLoader._gltfResource,
+      baseResource: indexDataLoader._baseResource,
     });
-    indexBufferLoader._bufferViewLoader = bufferViewLoader;
+    indexDataLoader._bufferViewLoader = bufferViewLoader;
 
     await bufferViewLoader.load();
-    if (indexBufferLoader.isDestroyed()) {
+    if (indexDataLoader.isDestroyed()) {
       return;
     }
 
     const bufferViewTypedArray = bufferViewLoader.typedArray;
-    indexBufferLoader._typedArray = createIndicesTypedArray(
-      indexBufferLoader,
+    indexDataLoader._typedArray = createIndicesTypedArray(
+      indexDataLoader,
       bufferViewTypedArray,
     );
-    indexBufferLoader._state = ResourceLoaderState.PROCESSING;
-    return indexBufferLoader;
+    indexDataLoader._state = ResourceLoaderState.PROCESSING;
+    return indexDataLoader;
   } catch (error) {
-    if (indexBufferLoader.isDestroyed()) {
+    if (indexDataLoader.isDestroyed()) {
       return;
     }
 
-    handleError(indexBufferLoader, error);
+    handleError(indexDataLoader, error);
   }
 }
 
-function createIndicesTypedArray(indexBufferLoader, bufferViewTypedArray) {
-  const gltf = indexBufferLoader._gltf;
-  const accessorId = indexBufferLoader._accessorId;
+function createIndicesTypedArray(indexDataLoader, bufferViewTypedArray) {
+  const gltf = indexDataLoader._gltf;
+  const accessorId = indexDataLoader._accessorId;
   const accessor = gltf.accessors[accessorId];
   const count = accessor.count;
   const indexDatatype = accessor.componentType;
@@ -376,11 +376,11 @@ function createIndicesTypedArray(indexBufferLoader, bufferViewTypedArray) {
   return typedArray;
 }
 
-function handleError(indexBufferLoader, error) {
-  indexBufferLoader.unload();
-  indexBufferLoader._state = ResourceLoaderState.FAILED;
+function handleError(indexDataLoader, error) {
+  indexDataLoader.unload();
+  indexDataLoader._state = ResourceLoaderState.FAILED;
   const errorMessage = "Failed to load index buffer";
-  throw indexBufferLoader.getError(errorMessage, error);
+  throw indexDataLoader.getError(errorMessage, error);
 }
 
-export default GltfIndexBufferLoader;
+export default GltfIndexDataLoader;

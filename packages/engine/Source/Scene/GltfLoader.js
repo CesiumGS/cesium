@@ -742,7 +742,7 @@ function getVertexBufferLoader(
   return vertexBufferLoader;
 }
 
-function getIndexBufferLoader(
+function getIndexDataLoader(
   loader,
   accessorId,
   primitive,
@@ -751,7 +751,7 @@ function getIndexBufferLoader(
   loadTypedArray,
   frameState,
 ) {
-  const indexBufferLoader = ResourceCache.getIndexBufferLoader({
+  const indexDataLoader = ResourceCache.getIndexDataLoader({
     gltf: loader.gltfJson,
     accessorId: accessorId,
     gltfResource: loader._gltfResource,
@@ -764,7 +764,7 @@ function getIndexBufferLoader(
     loadTypedArray: loadTypedArray,
   });
 
-  return indexBufferLoader;
+  return indexDataLoader;
 }
 
 function getBufferViewLoader(loader, bufferViewId) {
@@ -1539,7 +1539,7 @@ function loadIndices(
   const loadBuffer = needsPostProcessing ? false : outputBuffer;
   const loadTypedArray = needsPostProcessing ? true : outputTypedArray;
 
-  const indexBufferLoader = getIndexBufferLoader(
+  const indexDataLoader = getIndexDataLoader(
     loader,
     accessorId,
     primitive,
@@ -1550,16 +1550,16 @@ function loadIndices(
   );
 
   const index = loader._geometryLoaders.length;
-  loader._geometryLoaders.push(indexBufferLoader);
-  const promise = indexBufferLoader.load();
+  loader._geometryLoaders.push(indexDataLoader);
+  const promise = indexDataLoader.load();
   loader._loaderPromises.push(promise);
-  // This can only execute once indexBufferLoader.process() has run and returns true
+  // This can only execute once indexDataLoader.process() has run and returns true
   // Save this finish callback by the loader index so it can be called
   // in process().
   loader._geometryCallbacks[index] = () => {
-    indices.indexDatatype = indexBufferLoader.indexDatatype;
-    indices.buffer = indexBufferLoader.buffer;
-    indices.typedArray = indexBufferLoader.typedArray;
+    indices.indexDatatype = indexDataLoader.indexDatatype;
+    indices.buffer = indexDataLoader.buffer;
+    indices.typedArray = indexDataLoader.typedArray;
   };
 
   const indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(indices);

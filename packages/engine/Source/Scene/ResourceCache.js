@@ -3,7 +3,7 @@ import BufferLoader from "./BufferLoader.js";
 import GltfBufferViewLoader from "./GltfBufferViewLoader.js";
 import GltfDracoLoader from "./GltfDracoLoader.js";
 import GltfImageLoader from "./GltfImageLoader.js";
-import GltfIndexBufferLoader from "./GltfIndexBufferLoader.js";
+import GltfIndexDataLoader from "./GltfIndexDataLoader.js";
 import GltfJsonLoader from "./GltfJsonLoader.js";
 import GltfTextureLoader from "./GltfTextureLoader.js";
 import GltfVertexBufferLoader from "./GltfVertexBufferLoader.js";
@@ -590,7 +590,7 @@ function hasDracoCompression(draco, semantic) {
 }
 
 /**
- * Gets an existing glTF index buffer from the cache, or creates a new loader if one does not already exist.
+ * Gets an existing glTF index data loader from the cache, or creates a new loader if one does not already exist.
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
@@ -603,10 +603,10 @@ function hasDracoCompression(draco, semantic) {
  * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
  * @param {boolean} [options.loadBuffer=false] Load index buffer as a GPU index buffer.
  * @param {boolean} [options.loadTypedArray=false] Load index buffer as a typed array.
- * @returns {GltfIndexBufferLoader} The cached index buffer loader.
+ * @returns {GltfIndexDataLoader} The cached index data loader.
  * @private
  */
-ResourceCache.getIndexBufferLoader = function (options) {
+ResourceCache.getIndexDataLoader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const {
     gltf,
@@ -634,7 +634,7 @@ ResourceCache.getIndexBufferLoader = function (options) {
   }
   //>>includeEnd('debug');
 
-  const cacheKey = ResourceCacheKey.getIndexBufferCacheKey({
+  const cacheKey = ResourceCacheKey.getIndexDataCacheKey({
     gltf: gltf,
     accessorId: accessorId,
     gltfResource: gltfResource,
@@ -645,12 +645,12 @@ ResourceCache.getIndexBufferLoader = function (options) {
     loadTypedArray: loadTypedArray,
   });
 
-  let indexBufferLoader = ResourceCache.get(cacheKey);
-  if (defined(indexBufferLoader)) {
-    return indexBufferLoader;
+  let indexDataLoader = ResourceCache.get(cacheKey);
+  if (defined(indexDataLoader)) {
+    return indexDataLoader;
   }
 
-  indexBufferLoader = new GltfIndexBufferLoader({
+  indexDataLoader = new GltfIndexDataLoader({
     resourceCache: ResourceCache,
     gltf: gltf,
     accessorId: accessorId,
@@ -664,7 +664,7 @@ ResourceCache.getIndexBufferLoader = function (options) {
     loadTypedArray: loadTypedArray,
   });
 
-  return ResourceCache.add(indexBufferLoader);
+  return ResourceCache.add(indexDataLoader);
 };
 
 /**
@@ -788,7 +788,7 @@ ResourceCache.clearForSpecs = function () {
   // a resource that has already been unloaded.
   const precedence = [
     GltfVertexBufferLoader,
-    GltfIndexBufferLoader,
+    GltfIndexDataLoader,
     GltfDracoLoader,
     GltfTextureLoader,
     GltfImageLoader,
