@@ -27,6 +27,13 @@ function showRequests() {
   requestsElement.textContent = `Tile requests: ${requests.tiles}, model requests: ${requests.models}`;
 }
 
+// Requests under the directory of the loaded tileset or tile url template are tile requests.
+let tileDirectory;
+
+function directoryOf(url) {
+  return new URL(".", new URL(url.split("{")[0], window.location.href)).href;
+}
+
 const truckUrl = new URL(
   "../../SampleData/models/CesiumMilkTruck/CesiumMilkTruck.glb",
   window.location.href,
@@ -114,6 +121,7 @@ function reset() {
     }
   }
   source = undefined;
+  tileDirectory = undefined;
   requests.tiles = 0;
   requests.models = 0;
   showRequests();
@@ -215,6 +223,7 @@ async function loadGeoJson() {
 
 async function loadLayeredTileset() {
   reset();
+  tileDirectory = directoryOf(layeredTilesetUrl);
   // Lines and polygons are draped on the globe and terrain; points are not clamped yet.
   const tileset = await Cesium.Cesium3DTileset.fromUrl(layeredTilesetUrl, {
     vectorGeoJson: true,
@@ -282,6 +291,7 @@ async function loadLayeredTileset() {
 // Each point references its own model url.
 async function loadReferencedModels() {
   reset();
+  tileDirectory = directoryOf(modelsTilesetUrl);
   const tileset = await Cesium.Cesium3DTileset.fromUrl(modelsTilesetUrl, {
     vectorGeoJson: true,
   });
@@ -325,6 +335,7 @@ async function loadReferencedModels() {
 // MVT layers are added as their tiles load.
 async function loadMvt() {
   reset();
+  tileDirectory = directoryOf(mvtUrl);
   const provider = await Cesium.MVTDataProvider.fromUrl(mvtUrl, {
     maxZoom: 6,
     heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
@@ -449,7 +460,10 @@ new PerformanceObserver(function (list) {
   for (const entry of list.getEntries()) {
     if (/\.(glb|gltf)(\?|$)/.test(entry.name)) {
       requests.models++;
-    } else if (/\/Cesium3DTiles\/Layers\/|\.pbf(\?|$)/.test(entry.name)) {
+    } else if (
+      Cesium.defined(tileDirectory) &&
+      entry.name.startsWith(tileDirectory)
+    ) {
       requests.tiles++;
     }
   }
