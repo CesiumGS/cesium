@@ -15,7 +15,7 @@ import ResourceLoaderState from "./ResourceLoaderState.js";
  *
  * @private
  */
-class GltfVertexBufferLoader extends ResourceLoader {
+class GltfVertexDataLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
@@ -181,7 +181,7 @@ class GltfVertexBufferLoader extends ResourceLoader {
 
   /**
    * Loads the resource.
-   * @returns {Promise<GltfVertexBufferLoader>} A promise which resolves to the loader when the resource loading is completed.
+   * @returns {Promise<GltfVertexDataLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
   async load() {
@@ -291,116 +291,115 @@ function hasDracoCompression(draco, semantic) {
   );
 }
 
-async function loadFromSpz(vertexBufferLoader) {
-  vertexBufferLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = vertexBufferLoader._resourceCache;
+async function loadFromSpz(vertexDataLoader) {
+  vertexDataLoader._state = ResourceLoaderState.LOADING;
+  const resourceCache = vertexDataLoader._resourceCache;
   try {
     const spzLoader = resourceCache.getSpzLoader({
-      gltf: vertexBufferLoader._gltf,
-      primitive: vertexBufferLoader._primitive,
-      spz: vertexBufferLoader._spz,
-      gltfResource: vertexBufferLoader._gltfResource,
-      baseResource: vertexBufferLoader._baseResource,
+      gltf: vertexDataLoader._gltf,
+      primitive: vertexDataLoader._primitive,
+      spz: vertexDataLoader._spz,
+      gltfResource: vertexDataLoader._gltfResource,
+      baseResource: vertexDataLoader._baseResource,
     });
-    vertexBufferLoader._spzLoader = spzLoader;
+    vertexDataLoader._spzLoader = spzLoader;
     await spzLoader.load();
 
-    if (vertexBufferLoader.isDestroyed()) {
+    if (vertexDataLoader.isDestroyed()) {
       return;
     }
 
-    processSpz(vertexBufferLoader);
-    return vertexBufferLoader;
+    processSpz(vertexDataLoader);
+    return vertexDataLoader;
   } catch (error) {
-    if (vertexBufferLoader.isDestroyed()) {
+    if (vertexDataLoader.isDestroyed()) {
       return;
     }
 
-    handleError(vertexBufferLoader, error);
+    handleError(vertexDataLoader, error);
   }
 }
 
-function processSpz(vertexBufferLoader) {
-  vertexBufferLoader._state = ResourceLoaderState.PROCESSING;
-  const spzLoader = vertexBufferLoader._spzLoader;
-  vertexBufferLoader._typedArray =
-    spzLoader.vertexAttributes[vertexBufferLoader._attributeSemantic];
+function processSpz(vertexDataLoader) {
+  vertexDataLoader._state = ResourceLoaderState.PROCESSING;
+  const spzLoader = vertexDataLoader._spzLoader;
+  vertexDataLoader._typedArray =
+    spzLoader.vertexAttributes[vertexDataLoader._attributeSemantic];
 }
 
-async function loadFromDraco(vertexBufferLoader) {
-  vertexBufferLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = vertexBufferLoader._resourceCache;
+async function loadFromDraco(vertexDataLoader) {
+  vertexDataLoader._state = ResourceLoaderState.LOADING;
+  const resourceCache = vertexDataLoader._resourceCache;
   try {
     const dracoLoader = resourceCache.getDracoLoader({
-      gltf: vertexBufferLoader._gltf,
-      primitive: vertexBufferLoader._primitive,
-      draco: vertexBufferLoader._draco,
-      gltfResource: vertexBufferLoader._gltfResource,
-      baseResource: vertexBufferLoader._baseResource,
+      gltf: vertexDataLoader._gltf,
+      primitive: vertexDataLoader._primitive,
+      draco: vertexDataLoader._draco,
+      gltfResource: vertexDataLoader._gltfResource,
+      baseResource: vertexDataLoader._baseResource,
     });
-    vertexBufferLoader._dracoLoader = dracoLoader;
+    vertexDataLoader._dracoLoader = dracoLoader;
     await dracoLoader.load();
 
-    if (vertexBufferLoader.isDestroyed()) {
+    if (vertexDataLoader.isDestroyed()) {
       return;
     }
 
-    processDraco(vertexBufferLoader);
-    return vertexBufferLoader;
+    processDraco(vertexDataLoader);
+    return vertexDataLoader;
   } catch (error) {
-    if (vertexBufferLoader.isDestroyed()) {
+    if (vertexDataLoader.isDestroyed()) {
       return;
     }
 
-    handleError(vertexBufferLoader, error);
+    handleError(vertexDataLoader, error);
   }
 }
 
-function processDraco(vertexBufferLoader) {
-  vertexBufferLoader._state = ResourceLoaderState.PROCESSING;
-  const dracoLoader = vertexBufferLoader._dracoLoader;
+function processDraco(vertexDataLoader) {
+  vertexDataLoader._state = ResourceLoaderState.PROCESSING;
+  const dracoLoader = vertexDataLoader._dracoLoader;
 
-  const attributeSemantic = vertexBufferLoader._attributeSemantic;
-  vertexBufferLoader._typedArray =
+  const attributeSemantic = vertexDataLoader._attributeSemantic;
+  vertexDataLoader._typedArray =
     dracoLoader.vertexAttributes[attributeSemantic];
-  vertexBufferLoader._quantization =
-    dracoLoader.quantizations[attributeSemantic];
+  vertexDataLoader._quantization = dracoLoader.quantizations[attributeSemantic];
 }
 
-async function loadFromBufferView(vertexBufferLoader) {
-  vertexBufferLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = vertexBufferLoader._resourceCache;
+async function loadFromBufferView(vertexDataLoader) {
+  vertexDataLoader._state = ResourceLoaderState.LOADING;
+  const resourceCache = vertexDataLoader._resourceCache;
   try {
     const bufferViewLoader = resourceCache.getBufferViewLoader({
-      gltf: vertexBufferLoader._gltf,
-      bufferViewId: vertexBufferLoader._bufferViewId,
-      gltfResource: vertexBufferLoader._gltfResource,
-      baseResource: vertexBufferLoader._baseResource,
+      gltf: vertexDataLoader._gltf,
+      bufferViewId: vertexDataLoader._bufferViewId,
+      gltfResource: vertexDataLoader._gltfResource,
+      baseResource: vertexDataLoader._baseResource,
     });
-    vertexBufferLoader._bufferViewLoader = bufferViewLoader;
+    vertexDataLoader._bufferViewLoader = bufferViewLoader;
     await bufferViewLoader.load();
 
-    if (vertexBufferLoader.isDestroyed()) {
+    if (vertexDataLoader.isDestroyed()) {
       return;
     }
 
-    vertexBufferLoader._typedArray = bufferViewLoader.typedArray;
-    vertexBufferLoader._state = ResourceLoaderState.PROCESSING;
-    return vertexBufferLoader;
+    vertexDataLoader._typedArray = bufferViewLoader.typedArray;
+    vertexDataLoader._state = ResourceLoaderState.PROCESSING;
+    return vertexDataLoader;
   } catch (error) {
-    if (vertexBufferLoader.isDestroyed()) {
+    if (vertexDataLoader.isDestroyed()) {
       return;
     }
 
-    handleError(vertexBufferLoader, error);
+    handleError(vertexDataLoader, error);
   }
 }
 
-function handleError(vertexBufferLoader, error) {
-  vertexBufferLoader.unload();
-  vertexBufferLoader._state = ResourceLoaderState.FAILED;
+function handleError(vertexDataLoader, error) {
+  vertexDataLoader.unload();
+  vertexDataLoader._state = ResourceLoaderState.FAILED;
   const errorMessage = "Failed to load vertex buffer";
-  throw vertexBufferLoader.getError(errorMessage, error);
+  throw vertexDataLoader.getError(errorMessage, error);
 }
 
 class CreateVertexBufferJob {
@@ -432,4 +431,4 @@ function createVertexBuffer(typedArray, context) {
 
 const scratchVertexBufferJob = new CreateVertexBufferJob();
 
-export default GltfVertexBufferLoader;
+export default GltfVertexDataLoader;

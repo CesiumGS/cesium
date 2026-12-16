@@ -23,7 +23,7 @@ import {
   GltfJsonLoader,
   GltfLoader,
   GltfTextureLoader,
-  GltfVertexBufferLoader,
+  GltfVertexDataLoader,
   InstanceAttributeSemantic,
   JobScheduler,
   MetadataComponentType,
@@ -173,7 +173,7 @@ describe(
 
     it("throws if gltfResource is undefined", function () {
       expect(function () {
-        return new GltfVertexBufferLoader({
+        return new GltfLoader({
           gltfResource: undefined,
         });
       }).toThrowDeveloperError();
@@ -3460,7 +3460,7 @@ describe(
       ).and.callThrough();
 
       const destroyVertexBufferLoader = spyOn(
-        GltfVertexBufferLoader.prototype,
+        GltfVertexDataLoader.prototype,
         "destroy",
       ).and.callThrough();
 
@@ -3496,7 +3496,7 @@ describe(
       });
 
       const destroyVertexBufferLoader = spyOn(
-        GltfVertexBufferLoader.prototype,
+        GltfVertexDataLoader.prototype,
         "destroy",
       ).and.callThrough();
 

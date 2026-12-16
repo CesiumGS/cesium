@@ -603,8 +603,8 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey works from buffer view", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+  it("getVertexDataCacheKey works from buffer view", function () {
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: baseResource,
@@ -618,11 +618,11 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getVertexBufferCacheKey works from draco", function () {
+  it("getVertexDataCacheKey works from draco", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
 
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: baseResource,
@@ -637,12 +637,12 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getVertexBufferCacheKey works from spz", function () {
+  it("getVertexDataCacheKey works from spz", function () {
     const spz = {
       bufferView: 1,
     };
 
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: baseResource,
@@ -657,14 +657,14 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getVertexBufferCacheKey works from spz with unrelated primitive draco", function () {
+  it("getVertexDataCacheKey works from spz with unrelated primitive draco", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
     const spz = {
       bufferView: 0,
     };
 
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: baseResource,
@@ -681,7 +681,7 @@ describe("ResourceCacheKey", function () {
   });
 
   it("getVertexBufferCacheKey works with dequantize", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: baseResource,
@@ -697,7 +697,7 @@ describe("ResourceCacheKey", function () {
   });
 
   it("getVertexBufferCacheKey works with loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: baseResource,
@@ -712,7 +712,7 @@ describe("ResourceCacheKey", function () {
   });
 
   it("getVertexBufferCacheKey works with loadBuffer and loadTypedArray", function () {
-    const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: baseResource,
@@ -727,9 +727,9 @@ describe("ResourceCacheKey", function () {
     );
   });
 
-  it("getVertexBufferCacheKey throws if gltf is undefined", function () {
+  it("getVertexDataCacheKey throws if gltf is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: undefined,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -739,9 +739,9 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if gltfResource is undefined", function () {
+  it("getVertexDataCacheKey throws if gltfResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: undefined,
         baseResource: baseResource,
@@ -751,9 +751,9 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if baseResource is undefined", function () {
+  it("getVertexDataCacheKey throws if baseResource is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: undefined,
@@ -765,7 +765,7 @@ describe("ResourceCacheKey", function () {
 
   it("getVertexBufferCacheKey throws if frameState is undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -775,9 +775,9 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if bufferViewId, draco, and spz are undefined", function () {
+  it("getVertexDataCacheKey throws if bufferViewId, draco, and spz are undefined", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -786,12 +786,12 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if both bufferViewId and draco are defined", function () {
+  it("getVertexDataCacheKey throws if both bufferViewId and draco are defined", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
 
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -803,13 +803,13 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if both bufferViewId and spz are defined", function () {
+  it("getVertexDataCacheKey throws if both bufferViewId and spz are defined", function () {
     const spz = {
       bufferView: 1,
     };
 
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -820,7 +820,7 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if both draco and spz are defined", function () {
+  it("getVertexDataCacheKey throws if both draco and spz are defined", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
     const spz = {
@@ -828,7 +828,7 @@ describe("ResourceCacheKey", function () {
     };
 
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -840,7 +840,7 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if bufferViewId, draco, and spz are defined", function () {
+  it("getVertexDataCacheKey throws if bufferViewId, draco, and spz are defined", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
     const spz = {
@@ -848,7 +848,7 @@ describe("ResourceCacheKey", function () {
     };
 
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -861,12 +861,12 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getVertexBufferCacheKey throws if both draco is defined and attributeSemantic is undefined", function () {
+  it("getVertexDataCacheKey throws if both draco is defined and attributeSemantic is undefined", function () {
     const draco =
       gltfDraco.meshes[0].primitives[0].extensions.KHR_draco_mesh_compression;
 
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: baseResource,
@@ -879,7 +879,7 @@ describe("ResourceCacheKey", function () {
 
   it("getIndexBufferCacheKey throws if both loadBuffer and loadTypedArray are false", function () {
     expect(function () {
-      ResourceCacheKey.getVertexBufferCacheKey({
+      ResourceCacheKey.getVertexDataCacheKey({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: baseResource,

@@ -92,7 +92,7 @@ function createClassificationBatches(primitive, runtimePrimitive) {
 
   const featureIds = featureIdAttribute.typedArray;
   // Unload the typed array. This is just a pointer to the array in
-  // the vertex buffer loader, so if the typed array is shared by
+  // the vertex data loader, so if the typed array is shared by
   // multiple primitives (i.e. multiple instances of the same mesh),
   // this will not affect the other primitives.
   featureIdAttribute.typedArray = undefined;

@@ -306,7 +306,7 @@ ResourceCacheKey.getSpzCacheKey = function (options) {
   return `spz:${getSpzCacheKey(gltf, spz, gltfResource, baseResource)}`;
 };
 /**
- * Gets the vertex buffer cache key.
+ * Gets the vertex data cache key.
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
@@ -323,10 +323,10 @@ ResourceCacheKey.getSpzCacheKey = function (options) {
  * @exception {DeveloperError} Exactly one vertex buffer source must be effective: options.bufferViewId, options.spz, or options.draco for options.attributeSemantic.
  * @exception {DeveloperError} When options.draco is defined options.attributeSemantic must also be defined.
  *
- * @returns {string} The vertex buffer cache key.
+ * @returns {string} The vertex data cache key.
  * @private
  */
-ResourceCacheKey.getVertexBufferCacheKey = function (options) {
+ResourceCacheKey.getVertexDataCacheKey = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const {
     gltf,

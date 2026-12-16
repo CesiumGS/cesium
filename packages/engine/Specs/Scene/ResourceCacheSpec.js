@@ -8,7 +8,7 @@ import {
   GltfJsonLoader,
   GltfSpzLoader,
   GltfTextureLoader,
-  GltfVertexBufferLoader,
+  GltfVertexDataLoader,
   MetadataSchemaLoader,
   Resource,
   ResourceCache,
@@ -804,8 +804,8 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("gets vertex buffer loader for buffer view", function () {
-    const expectedCacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+  it("gets vertex data loader for buffer view", function () {
+    const expectedCacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -813,7 +813,7 @@ describe("ResourceCache", function () {
       bufferViewId: 0,
       loadBuffer: true,
     });
-    const vertexBufferLoader = ResourceCache.getVertexBufferLoader({
+    const vertexDataLoader = ResourceCache.getVertexDataLoader({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -824,13 +824,13 @@ describe("ResourceCache", function () {
     });
 
     const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
-    expect(vertexBufferLoader.cacheKey).toBe(expectedCacheKey);
+    expect(vertexDataLoader.cacheKey).toBe(expectedCacheKey);
     expect(cacheEntry.referenceCount).toBe(1);
-    expect(vertexBufferLoader).toBeInstanceOf(GltfVertexBufferLoader);
+    expect(vertexDataLoader).toBeInstanceOf(GltfVertexDataLoader);
 
     // The existing resource is returned if the computed cache key is the same
     expect(
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -838,13 +838,13 @@ describe("ResourceCache", function () {
         bufferViewId: 0,
         loadBuffer: true,
       }),
-    ).toBe(vertexBufferLoader);
+    ).toBe(vertexDataLoader);
 
     expect(cacheEntry.referenceCount).toBe(2);
   });
 
-  it("gets vertex buffer loader for draco", function () {
-    const expectedCacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+  it("gets vertex data loader for draco", function () {
+    const expectedCacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -853,7 +853,7 @@ describe("ResourceCache", function () {
       attributeSemantic: "POSITION",
       loadBuffer: true,
     });
-    const vertexBufferLoader = ResourceCache.getVertexBufferLoader({
+    const vertexDataLoader = ResourceCache.getVertexDataLoader({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -866,13 +866,13 @@ describe("ResourceCache", function () {
     });
 
     const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
-    expect(vertexBufferLoader.cacheKey).toBe(expectedCacheKey);
+    expect(vertexDataLoader.cacheKey).toBe(expectedCacheKey);
     expect(cacheEntry.referenceCount).toBe(1);
-    expect(vertexBufferLoader).toBeInstanceOf(GltfVertexBufferLoader);
+    expect(vertexDataLoader).toBeInstanceOf(GltfVertexDataLoader);
 
     // The existing resource is returned if the computed cache key is the same
     expect(
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -883,16 +883,16 @@ describe("ResourceCache", function () {
         accessorId: 0,
         loadBuffer: true,
       }),
-    ).toBe(vertexBufferLoader);
+    ).toBe(vertexDataLoader);
 
     expect(cacheEntry.referenceCount).toBe(2);
   });
 
-  it("gets vertex buffer loader for spz with unrelated primitive draco", function () {
+  it("gets vertex data loader for spz with unrelated primitive draco", function () {
     const spz = {
       bufferView: 0,
     };
-    const expectedCacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+    const expectedCacheKey = ResourceCacheKey.getVertexDataCacheKey({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -903,7 +903,7 @@ describe("ResourceCache", function () {
       loadBuffer: true,
     });
 
-    const vertexBufferLoader = ResourceCache.getVertexBufferLoader({
+    const vertexDataLoader = ResourceCache.getVertexDataLoader({
       gltf: gltfDraco,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -916,13 +916,13 @@ describe("ResourceCache", function () {
     });
 
     const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
-    expect(vertexBufferLoader.cacheKey).toBe(expectedCacheKey);
+    expect(vertexDataLoader.cacheKey).toBe(expectedCacheKey);
     expect(cacheEntry.referenceCount).toBe(1);
-    expect(vertexBufferLoader).toBeInstanceOf(GltfVertexBufferLoader);
+    expect(vertexDataLoader).toBeInstanceOf(GltfVertexDataLoader);
   });
 
   it("gets vertex buffer loaders on different contexts", function () {
-    const vertexBufferLoader1 = ResourceCache.getVertexBufferLoader({
+    const vertexBufferLoader1 = ResourceCache.getVertexDataLoader({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -932,7 +932,7 @@ describe("ResourceCache", function () {
       loadBuffer: true,
     });
 
-    const vertexBufferLoader2 = ResourceCache.getVertexBufferLoader({
+    const vertexBufferLoader2 = ResourceCache.getVertexDataLoader({
       gltf: gltfUncompressed,
       gltfResource: gltfResource,
       baseResource: gltfResource,
@@ -948,9 +948,9 @@ describe("ResourceCache", function () {
     expect(vertexBufferLoader1).not.toBe(vertexBufferLoader2);
   });
 
-  it("getVertexBufferLoader throws if gltf is undefined", function () {
+  it("getVertexDataLoader throws if gltf is undefined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: undefined,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -961,9 +961,9 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if gltfResource is undefined", function () {
+  it("getVertexDataLoader throws if gltfResource is undefined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfUncompressed,
         gltfResource: undefined,
         baseResource: gltfResource,
@@ -974,9 +974,9 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if baseResource is undefined", function () {
+  it("getVertexDataLoader throws if baseResource is undefined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: undefined,
@@ -989,7 +989,7 @@ describe("ResourceCache", function () {
 
   it("getVertexBufferLoader throws if frameState is undefined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1000,9 +1000,9 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if bufferViewId and draco are both defined", function () {
+  it("getVertexDataLoader throws if bufferViewId and draco are both defined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1017,9 +1017,9 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if bufferViewId, draco, and spz are undefined", function () {
+  it("getVertexDataLoader throws if bufferViewId, draco, and spz are undefined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1029,13 +1029,13 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if bufferViewId and spz are both defined", function () {
+  it("getVertexDataLoader throws if bufferViewId and spz are both defined", function () {
     const spz = {
       bufferView: 1,
     };
 
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1048,13 +1048,13 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if draco and spz are both defined", function () {
+  it("getVertexDataLoader throws if draco and spz are both defined", function () {
     const spz = {
       bufferView: 0,
     };
 
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1069,13 +1069,13 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if bufferViewId, draco, and spz are defined", function () {
+  it("getVertexDataLoader throws if bufferViewId, draco, and spz are defined", function () {
     const spz = {
       bufferView: 0,
     };
 
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1091,9 +1091,9 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if draco is defined and attributeSemantic is not defined", function () {
+  it("getVertexDataLoader throws if draco is defined and attributeSemantic is not defined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1107,9 +1107,9 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if draco is defined and accessorId is not defined", function () {
+  it("getVertexDataLoader throws if draco is defined and accessorId is not defined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1123,9 +1123,9 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getVertexBufferLoader throws if draco is defined and primitive is not defined", function () {
+  it("getVertexDataLoader throws if draco is defined and primitive is not defined", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfDraco,
         gltfResource: gltfResource,
         baseResource: gltfResource,
@@ -1141,7 +1141,7 @@ describe("ResourceCache", function () {
 
   it("getVertexBufferLoader throws if both loadBuffer and loadTypedArray are false", function () {
     expect(() =>
-      ResourceCache.getVertexBufferLoader({
+      ResourceCache.getVertexDataLoader({
         gltf: gltfUncompressed,
         gltfResource: gltfResource,
         baseResource: gltfResource,

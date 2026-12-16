@@ -7,7 +7,7 @@ import GltfIndexBufferLoader from "./GltfIndexBufferLoader.js";
 import GltfIndexDataLoader from "./GltfIndexDataLoader.js";
 import GltfJsonLoader from "./GltfJsonLoader.js";
 import GltfTextureLoader from "./GltfTextureLoader.js";
-import GltfVertexBufferLoader from "./GltfVertexBufferLoader.js";
+import GltfVertexDataLoader from "./GltfVertexDataLoader.js";
 import GltfSpzLoader from "./GltfSpzLoader.js";
 import MetadataSchemaLoader from "./MetadataSchemaLoader.js";
 import ResourceCacheKey from "./ResourceCacheKey.js";
@@ -447,7 +447,7 @@ ResourceCache.getSpzLoader = function (options) {
 };
 
 /**
- * Gets an existing glTF vertex buffer from the cache, or creates a new loader if one does not already exist.
+ * Gets an existing glTF vertex data loader from the cache, or creates a new loader if one does not already exist.
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
@@ -468,10 +468,10 @@ ResourceCache.getSpzLoader = function (options) {
  * @exception {DeveloperError} When options.draco is defined options.attributeSemantic must also be defined.
  * @exception {DeveloperError} When options.draco is defined options.accessorId must also be defined.
  *
- * @returns {GltfVertexBufferLoader} The cached vertex buffer loader.
+ * @returns {GltfVertexDataLoader} The cached vertex data loader.
  * @private
  */
-ResourceCache.getVertexBufferLoader = function (options) {
+ResourceCache.getVertexDataLoader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const {
     gltf,
@@ -542,7 +542,7 @@ ResourceCache.getVertexBufferLoader = function (options) {
 
   //>>includeEnd('debug');
 
-  const cacheKey = ResourceCacheKey.getVertexBufferCacheKey({
+  const cacheKey = ResourceCacheKey.getVertexDataCacheKey({
     gltf: gltf,
     gltfResource: gltfResource,
     baseResource: baseResource,
@@ -556,12 +556,12 @@ ResourceCache.getVertexBufferLoader = function (options) {
     loadTypedArray: loadTypedArray,
   });
 
-  let vertexBufferLoader = ResourceCache.get(cacheKey);
-  if (defined(vertexBufferLoader)) {
-    return vertexBufferLoader;
+  let vertexDataLoader = ResourceCache.get(cacheKey);
+  if (defined(vertexDataLoader)) {
+    return vertexDataLoader;
   }
 
-  vertexBufferLoader = new GltfVertexBufferLoader({
+  vertexDataLoader = new GltfVertexDataLoader({
     resourceCache: ResourceCache,
     gltf: gltf,
     gltfResource: gltfResource,
@@ -579,7 +579,7 @@ ResourceCache.getVertexBufferLoader = function (options) {
     loadTypedArray: loadTypedArray,
   });
 
-  return ResourceCache.add(vertexBufferLoader);
+  return ResourceCache.add(vertexDataLoader);
 };
 
 function hasDracoCompression(draco, semantic) {
@@ -802,7 +802,7 @@ ResourceCache.clearForSpecs = function () {
   // a resource that has already been unloaded.
   const precedence = [
     GltfIndexBufferLoader,
-    GltfVertexBufferLoader,
+    GltfVertexDataLoader,
     GltfIndexDataLoader,
     GltfDracoLoader,
     GltfTextureLoader,

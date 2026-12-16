@@ -709,7 +709,7 @@ function gatherPostProcessBuffers(loader, primitiveLoadPlan) {
   }
 }
 
-function getVertexBufferLoader(
+function getVertexDataLoader(
   loader,
   accessorId,
   semantic,
@@ -724,7 +724,7 @@ function getVertexBufferLoader(
   const accessor = gltf.accessors[accessorId];
   const bufferViewId = accessor.bufferView;
 
-  const vertexBufferLoader = ResourceCache.getVertexBufferLoader({
+  const vertexDataLoader = ResourceCache.getVertexDataLoader({
     gltf: gltf,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
@@ -740,7 +740,7 @@ function getVertexBufferLoader(
     loadTypedArray: loadTypedArray,
   });
 
-  return vertexBufferLoader;
+  return vertexDataLoader;
 }
 
 function getIndexDataLoader(loader, accessorId, primitive, draco) {
@@ -1297,7 +1297,7 @@ function loadAttribute(
     return attribute;
   }
 
-  const vertexBufferLoader = getVertexBufferLoader(
+  const vertexDataLoader = getVertexDataLoader(
     loader,
     accessorId,
     gltfSemantic,
@@ -1310,8 +1310,8 @@ function loadAttribute(
   );
 
   const index = loader._geometryLoaders.length;
-  loader._geometryLoaders.push(vertexBufferLoader);
-  const promise = vertexBufferLoader.load();
+  loader._geometryLoaders.push(vertexDataLoader);
+  const promise = vertexDataLoader.load();
   loader._loaderPromises.push(promise);
 
   // This can only execute once vertexBufferLoader.process() has run and returns true
@@ -1325,14 +1325,14 @@ function loadAttribute(
     ) {
       finalizeDracoAttribute(
         attribute,
-        vertexBufferLoader,
+        vertexDataLoader,
         loadBuffer,
         loadTypedArray,
       );
     } else if (defined(effectiveSpz)) {
       finalizeSpzAttribute(
         attribute,
-        vertexBufferLoader,
+        vertexDataLoader,
         loadBuffer,
         loadTypedArray,
       );
@@ -1341,7 +1341,7 @@ function loadAttribute(
         gltf,
         accessor,
         attribute,
-        vertexBufferLoader,
+        vertexDataLoader,
         loadBuffer,
         loadTypedArray,
       );
