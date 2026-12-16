@@ -1,3 +1,5 @@
+// @ts-check
+
 import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
 import Buffer from "../Renderer/Buffer.js";
 import BufferUsage from "../Renderer/BufferUsage.js";
@@ -5,7 +7,13 @@ import JobType from "./JobType.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 
+/** @import { TypedArray } from "@cesium/core"; */
+/** @import { Gltf2, KHR_draco_mesh_compression, KHR_gaussian_splatting_compression_spz_2 } from "@cesium/gltf"; */
+/** @import Resource from "../Core/Resource.js"; */
+/** @import Context from "../Renderer/Context.js"; */
+/** @import FrameState from "./FrameState.js"; */
 /** @import { Quantization } from "./ModelComponents.js"; */
+/** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
  * Loads a vertex buffer from a glTF buffer view.
@@ -19,13 +27,13 @@ class GltfVertexDataLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
-   * @param {object} options.gltf The glTF JSON.
+   * @param {Gltf2} options.gltf The glTF JSON.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {number} [options.bufferViewId] The bufferView ID corresponding to the vertex buffer.
-   * @param {object} [options.primitive] The primitive containing the Draco extension.
-   * @param {object} [options.draco] The Draco extension object.
-   * @param {object} [options.spz] The SPZ extension object.
+   * @param {Gltf2.Mesh.Primitive} [options.primitive] The primitive containing the Draco extension.
+   * @param {KHR_draco_mesh_compression.Mesh.Primitive} [options.draco] The Draco extension object.
+   * @param {KHR_gaussian_splatting_compression_spz_2.Mesh.Primitive} [options.spz] The SPZ extension object.
    * @param {string} [options.attributeSemantic] The attribute semantic, e.g. POSITION or NORMAL.
    * @param {number} [options.accessorId] The accessor id.
    * @param {string} [options.cacheKey] The cache key of the resource.
@@ -125,6 +133,7 @@ class GltfVertexDataLoader extends ResourceLoader {
     this._bufferViewLoader = undefined;
     this._dracoLoader = undefined;
     this._quantization = undefined;
+    /** @type {TypedArray} */
     this._typedArray = undefined;
     this._buffer = undefined;
     this._state = ResourceLoaderState.UNLOADED;
@@ -137,7 +146,7 @@ class GltfVertexDataLoader extends ResourceLoader {
    *
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   get cacheKey() {
     return this._cacheKey;
@@ -161,7 +170,7 @@ class GltfVertexDataLoader extends ResourceLoader {
    *
    * @type {TypedArray}
    * @readonly
-   * @private
+   * @ignore
    */
   get typedArray() {
     return this._typedArray;
@@ -173,7 +182,7 @@ class GltfVertexDataLoader extends ResourceLoader {
    *
    * @type {Quantization}
    * @readonly
-   * @private
+   * @ignore
    */
   get quantization() {
     return this._quantization;
@@ -182,7 +191,7 @@ class GltfVertexDataLoader extends ResourceLoader {
   /**
    * Loads the resource.
    * @returns {Promise<GltfVertexDataLoader>} A promise which resolves to the loader when the resource loading is completed.
-   * @private
+   * @ignore
    */
   async load() {
     if (defined(this._promise)) {
@@ -207,7 +216,7 @@ class GltfVertexDataLoader extends ResourceLoader {
    * Processes the resource until it becomes ready.
    *
    * @param {FrameState} frameState The frame state.
-   * @private
+   * @ignore
    */
   process(frameState) {
     //>>includeStart('debug', pragmas.debug);
@@ -249,7 +258,7 @@ class GltfVertexDataLoader extends ResourceLoader {
 
   /**
    * Unloads the resource.
-   * @private
+   * @ignore
    */
   unload() {
     if (defined(this._buffer)) {
@@ -283,6 +292,12 @@ class GltfVertexDataLoader extends ResourceLoader {
   }
 }
 
+/**
+ * @param {KHR_draco_mesh_compression.Mesh.Primitive} draco The Draco extension object.
+ * @param {string} semantic The attribute semantic.
+ * @returns {boolean} <code>true</code> if the Draco extension compresses the attribute.
+ * @private
+ */
 function hasDracoCompression(draco, semantic) {
   return (
     defined(draco) &&
@@ -291,6 +306,11 @@ function hasDracoCompression(draco, semantic) {
   );
 }
 
+/**
+ * @param {GltfVertexDataLoader} vertexDataLoader The loader.
+ * @returns {Promise<GltfVertexDataLoader>} A promise which resolves to the loader when the SPZ data is decoded.
+ * @private
+ */
 async function loadFromSpz(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.LOADING;
   const resourceCache = vertexDataLoader._resourceCache;
@@ -320,6 +340,10 @@ async function loadFromSpz(vertexDataLoader) {
   }
 }
 
+/**
+ * @param {GltfVertexDataLoader} vertexDataLoader The loader.
+ * @private
+ */
 function processSpz(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.PROCESSING;
   const spzLoader = vertexDataLoader._spzLoader;
@@ -327,6 +351,11 @@ function processSpz(vertexDataLoader) {
     spzLoader.vertexAttributes[vertexDataLoader._attributeSemantic];
 }
 
+/**
+ * @param {GltfVertexDataLoader} vertexDataLoader The loader.
+ * @returns {Promise<GltfVertexDataLoader>} A promise which resolves to the loader when the Draco data is decoded.
+ * @private
+ */
 async function loadFromDraco(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.LOADING;
   const resourceCache = vertexDataLoader._resourceCache;
@@ -356,6 +385,10 @@ async function loadFromDraco(vertexDataLoader) {
   }
 }
 
+/**
+ * @param {GltfVertexDataLoader} vertexDataLoader The loader.
+ * @private
+ */
 function processDraco(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.PROCESSING;
   const dracoLoader = vertexDataLoader._dracoLoader;
@@ -366,6 +399,11 @@ function processDraco(vertexDataLoader) {
   vertexDataLoader._quantization = dracoLoader.quantizations[attributeSemantic];
 }
 
+/**
+ * @param {GltfVertexDataLoader} vertexDataLoader The loader.
+ * @returns {Promise<GltfVertexDataLoader>} A promise which resolves to the loader when the buffer view is loaded.
+ * @private
+ */
 async function loadFromBufferView(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.LOADING;
   const resourceCache = vertexDataLoader._resourceCache;
@@ -395,6 +433,11 @@ async function loadFromBufferView(vertexDataLoader) {
   }
 }
 
+/**
+ * @param {GltfVertexDataLoader} vertexDataLoader The loader.
+ * @param {Error} error The error that caused the failure.
+ * @private
+ */
 function handleError(vertexDataLoader, error) {
   vertexDataLoader.unload();
   vertexDataLoader._state = ResourceLoaderState.FAILED;
@@ -409,6 +452,11 @@ class CreateVertexBufferJob {
     this.buffer = undefined;
   }
 
+  /**
+   * @param {TypedArray} typedArray The vertex attribute values.
+   * @param {Context} context The context to create the buffer in.
+   * @ignore
+   */
   set(typedArray, context) {
     this.typedArray = typedArray;
     this.context = context;
@@ -419,6 +467,12 @@ class CreateVertexBufferJob {
   }
 }
 
+/**
+ * @param {TypedArray} typedArray The vertex attribute values.
+ * @param {Context} context The context to create the buffer in.
+ * @returns {Buffer} The vertex buffer.
+ * @private
+ */
 function createVertexBuffer(typedArray, context) {
   const buffer = Buffer.createVertexBuffer({
     typedArray: typedArray,
