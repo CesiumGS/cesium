@@ -1,6 +1,18 @@
 import * as Cesium from "cesium";
 import Sandcastle from "Sandcastle";
 
+// To try other data, change these values.
+const layeredTilesetUrl =
+  "../../SampleData/Cesium3DTiles/Layers/geojson/tileset.json";
+// Layers of the layered tileset that hold only lines or polygons.
+const hiddenLayers = ["Lines NE", "Polygons SW"];
+const modelsTilesetUrl =
+  "../../SampleData/Cesium3DTiles/Layers/models/tileset.json";
+// The feature property that holds the model url.
+const modelProperty = "model";
+const mvtUrl = "https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf";
+const mvtPointLayer = "centroids";
+
 const viewer = new Cesium.Viewer("cesiumContainer");
 const scene = viewer.scene;
 const logElement = document.getElementById("log");
@@ -17,6 +29,7 @@ const balloonUrl = new URL(
 const options = {
   showStyle: true,
   models: true,
+  terrain: false,
 };
 
 let source;
@@ -189,10 +202,9 @@ async function loadGeoJson() {
 
 async function loadLayeredTileset() {
   reset();
-  const tileset = await Cesium.Cesium3DTileset.fromUrl(
-    "../../SampleData/Cesium3DTiles/Layers/geojson/tileset.json",
-    { vectorGeoJson: true },
-  );
+  const tileset = await Cesium.Cesium3DTileset.fromUrl(layeredTilesetUrl, {
+    vectorGeoJson: true,
+  });
   // Only points are shown.
   tileset.style = new Cesium.Cesium3DTileStyle({
     show: "${kind} === 'well' || ${kind} === 'hydrant'",
@@ -222,7 +234,7 @@ async function loadLayeredTileset() {
   const layers = tileset.featureLayers;
   for (let i = 0; i < layers.length; i++) {
     const layer = layers.get(i);
-    if (layer.name === "Lines NE" || layer.name === "Polygons SW") {
+    if (hiddenLayers.includes(layer.name)) {
       continue;
     }
     source.styledLayers.push(layer);
@@ -239,10 +251,9 @@ async function loadLayeredTileset() {
 // Each point references its own model url.
 async function loadReferencedModels() {
   reset();
-  const tileset = await Cesium.Cesium3DTileset.fromUrl(
-    "../../SampleData/Cesium3DTiles/Layers/models/tileset.json",
-    { vectorGeoJson: true },
-  );
+  const tileset = await Cesium.Cesium3DTileset.fromUrl(modelsTilesetUrl, {
+    vectorGeoJson: true,
+  });
   source = {
     primitive: scene.primitives.add(tileset),
     groups: [],
@@ -251,9 +262,9 @@ async function loadReferencedModels() {
       new Cesium.VectorStyle({
         rules: [
           new Cesium.VectorStyleRule({
-            condition: "${model} !== undefined",
+            condition: `\${${modelProperty}} !== undefined`,
             symbolizers: modelOrCircle(
-              { url: "${model}", scale: 8.0 },
+              { url: `\${${modelProperty}}`, scale: 8.0 },
               "color('orange')",
             ),
           }),
@@ -275,10 +286,9 @@ async function loadReferencedModels() {
 // MVT layers are added as their tiles load. Only the point layer is shown.
 async function loadMvt() {
   reset();
-  const provider = await Cesium.MVTDataProvider.fromUrl(
-    "https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf",
-    { maxZoom: 6 },
-  );
+  const provider = await Cesium.MVTDataProvider.fromUrl(mvtUrl, {
+    maxZoom: 6,
+  });
   source = {
     primitive: scene.primitives.add(provider),
     groups: [],
@@ -305,7 +315,7 @@ async function loadMvt() {
     if (source !== currentSource) {
       return;
     }
-    if (layer.name !== "centroids") {
+    if (layer.name !== mvtPointLayer) {
       layer.show = false;
       return;
     }
@@ -355,6 +365,17 @@ Sandcastle.addToggleButton(
   function (checked) {
     options.models = checked;
     restyle();
+  },
+  "styleToggles",
+);
+Sandcastle.addToggleButton(
+  "Terrain",
+  options.terrain,
+  async function (checked) {
+    options.terrain = checked;
+    viewer.terrainProvider = checked
+      ? await Cesium.createWorldTerrainAsync()
+      : new Cesium.EllipsoidTerrainProvider();
   },
   "styleToggles",
 );
