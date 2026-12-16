@@ -1,18 +1,14 @@
 import { Cartesian3, ComponentDatatype, RuntimeError } from "@cesium/core";
 import {
-  Buffer,
   DracoLoader,
   GltfBufferViewLoader,
   GltfDracoLoader,
   GltfVertexDataLoader,
-  JobScheduler,
   Resource,
   ResourceCache,
 } from "../../index.js";
 import concatTypedArrays from "../../../../Specs/concatTypedArrays.js";
 import createScene from "../../../../Specs/createScene.js";
-import loaderProcess from "../../../../Specs/loaderProcess.js";
-import waitForLoaderProcess from "../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/GltfVertexDataLoader",
@@ -227,7 +223,6 @@ describe(
           gltfResource: gltfResource,
           baseResource: gltfResource,
           bufferViewId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -240,7 +235,6 @@ describe(
           gltfResource: gltfResource,
           baseResource: gltfResource,
           bufferViewId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -253,7 +247,6 @@ describe(
           gltfResource: undefined,
           baseResource: gltfResource,
           bufferViewId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -266,7 +259,6 @@ describe(
           gltfResource: gltfResource,
           baseResource: undefined,
           bufferViewId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -283,7 +275,6 @@ describe(
           draco: dracoExtension,
           attributeSemantic: "POSITION",
           accessorId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -295,7 +286,6 @@ describe(
           gltf: gltfDraco,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -314,7 +304,6 @@ describe(
           bufferViewId: 0,
           spz: spz,
           attributeSemantic: "POSITION",
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -335,7 +324,6 @@ describe(
           spz: spz,
           attributeSemantic: "POSITION",
           accessorId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -355,7 +343,6 @@ describe(
           draco: dracoExtension,
           spz: spz,
           attributeSemantic: "TANGENT",
-          loadBuffer: true,
         });
       }).not.toThrowDeveloperError();
     });
@@ -377,7 +364,6 @@ describe(
           spz: spz,
           attributeSemantic: "POSITION",
           accessorId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -393,7 +379,6 @@ describe(
           draco: dracoExtension,
           attributeSemantic: undefined,
           accessorId: 0,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -409,7 +394,6 @@ describe(
           draco: dracoExtension,
           attributeSemantic: "POSITION",
           accessorId: undefined,
-          loadBuffer: true,
         });
       }).toThrowDeveloperError();
     });
@@ -425,21 +409,6 @@ describe(
           draco: dracoExtension,
           attributeSemantic: "POSITION",
           accessorId: 0,
-          loadBuffer: true,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if both loadBuffer and loadTypedArray are false", function () {
-      expect(function () {
-        return new GltfVertexDataLoader({
-          resourceCache: ResourceCache,
-          gltf: gltfUncompressed,
-          gltfResource: gltfResource,
-          baseResource: undefined,
-          bufferViewId: 0,
-          loadBuffer: false,
-          loadTypedArray: false,
         });
       }).toThrowDeveloperError();
     });
@@ -455,12 +424,11 @@ describe(
         gltfResource: gltfResource,
         baseResource: gltfResource,
         bufferViewId: 0,
-        loadBuffer: true,
       });
 
       await expectAsync(vertexDataLoader.load()).toBeRejectedWithError(
         RuntimeError,
-        "Failed to load vertex buffer\nFailed to load buffer view\nFailed to load external buffer: https://example.com/external.bin\n404 Not Found",
+        "Failed to load vertex data\nFailed to load buffer view\nFailed to load external buffer: https://example.com/external.bin\n404 Not Found",
       );
     });
 
@@ -478,12 +446,11 @@ describe(
         spz: {
           bufferView: 0,
         },
-        loadBuffer: true,
       });
 
       await expectAsync(vertexDataLoader.load()).toBeRejectedWithError(
         RuntimeError,
-        "Failed to load vertex buffer\nFailed to load SPZ\nFailed to load buffer view\nFailed to load external buffer: https://example.com/external.bin\n404 Not Found",
+        "Failed to load vertex data\nFailed to load SPZ\nFailed to load buffer view\nFailed to load external buffer: https://example.com/external.bin\n404 Not Found",
       );
     });
 
@@ -506,52 +473,11 @@ describe(
         draco: dracoExtension,
         attributeSemantic: "POSITION",
         accessorId: 0,
-        loadBuffer: true,
       });
 
       await expectAsync(vertexDataLoader.load()).toBeRejectedWithError(
         RuntimeError,
-        "Failed to load vertex buffer\nFailed to load Draco\nDraco decode failed",
-      );
-    });
-
-    it("loads as buffer", async function () {
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
-        Promise.resolve(arrayBuffer),
-      );
-
-      // Simulate JobScheduler not being ready for a few frames
-      const processCallsTotal = 3;
-      let processCallsCount = 0;
-      const jobScheduler = scene.frameState.jobScheduler;
-      const originalJobSchedulerExecute = jobScheduler.execute;
-      spyOn(JobScheduler.prototype, "execute").and.callFake(
-        function (job, jobType) {
-          if (processCallsCount++ >= processCallsTotal) {
-            return originalJobSchedulerExecute.call(jobScheduler, job, jobType);
-          }
-          return false;
-        },
-      );
-
-      const vertexDataLoader = new GltfVertexDataLoader({
-        resourceCache: ResourceCache,
-        gltf: gltfUncompressed,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        bufferViewId: 0,
-        accessorId: 0,
-        loadBuffer: true,
-      });
-
-      await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
-
-      expect(() => loaderProcess(vertexDataLoader, scene)).not.toThrowError();
-      expect(vertexDataLoader.buffer.sizeInBytes).toBe(positions.byteLength);
-      expect(vertexDataLoader.typedArray).toBeUndefined();
-      expect(ResourceCache.statistics.geometryByteLength).toBe(
-        vertexDataLoader.buffer.sizeInBytes,
+        "Failed to load vertex data\nFailed to load Draco\nDraco decode failed",
       );
     });
 
@@ -560,8 +486,6 @@ describe(
         Promise.resolve(arrayBuffer),
       );
 
-      spyOn(Buffer, "createVertexBuffer").and.callThrough();
-
       const vertexDataLoader = new GltfVertexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
@@ -569,84 +493,11 @@ describe(
         baseResource: gltfResource,
         bufferViewId: 0,
         accessorId: 0,
-        loadTypedArray: true,
       });
 
       await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
 
-      expect(() => loaderProcess(vertexDataLoader, scene)).not.toThrowError();
       expect(vertexDataLoader.typedArray.byteLength).toBe(positions.byteLength);
-      expect(vertexDataLoader.buffer).toBeUndefined();
-      expect(Buffer.createVertexBuffer.calls.count()).toBe(0);
-
-      expect(ResourceCache.statistics.geometryByteLength).toBe(
-        vertexDataLoader.typedArray.byteLength,
-      );
-    });
-
-    it("loads as both buffer and typed array", async function () {
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
-        Promise.resolve(arrayBuffer),
-      );
-
-      // Simulate JobScheduler not being ready for a few frames
-      const processCallsTotal = 3;
-      let processCallsCount = 0;
-      const jobScheduler = scene.frameState.jobScheduler;
-      const originalJobSchedulerExecute = jobScheduler.execute;
-      spyOn(JobScheduler.prototype, "execute").and.callFake(
-        function (job, jobType) {
-          if (processCallsCount++ >= processCallsTotal) {
-            return originalJobSchedulerExecute.call(jobScheduler, job, jobType);
-          }
-          return false;
-        },
-      );
-
-      const vertexDataLoader = new GltfVertexDataLoader({
-        resourceCache: ResourceCache,
-        gltf: gltfUncompressed,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        bufferViewId: 0,
-        accessorId: 0,
-        loadBuffer: true,
-        loadTypedArray: true,
-      });
-
-      await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
-
-      expect(() => loaderProcess(vertexDataLoader, scene)).not.toThrowError();
-      expect(vertexDataLoader.buffer.sizeInBytes).toBe(positions.byteLength);
-      expect(vertexDataLoader.typedArray.byteLength).toBe(positions.byteLength);
-      const totalSize =
-        vertexDataLoader.typedArray.byteLength +
-        vertexDataLoader.buffer.sizeInBytes;
-      expect(ResourceCache.statistics.geometryByteLength).toBe(totalSize);
-    });
-
-    it("creates vertex buffer synchronously", async function () {
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
-        Promise.resolve(arrayBuffer),
-      );
-
-      const vertexDataLoader = new GltfVertexDataLoader({
-        resourceCache: ResourceCache,
-        gltf: gltfUncompressed,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        bufferViewId: 0,
-        asynchronous: false,
-        accessorId: 0,
-        loadBuffer: true,
-      });
-
-      await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
-      expect(vertexDataLoader.buffer.sizeInBytes).toBe(positions.byteLength);
-      expect(vertexDataLoader.typedArray).toBeUndefined();
     });
 
     it("loads positions from draco", async function () {
@@ -667,17 +518,11 @@ describe(
         draco: dracoExtension,
         attributeSemantic: "POSITION",
         accessorId: 0,
-        loadBuffer: true,
       });
 
       await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
 
-      expect(() => loaderProcess(vertexDataLoader, scene)).not.toThrowError();
-      expect(vertexDataLoader.buffer.sizeInBytes).toBe(
-        decodedPositions.byteLength,
-      );
-      expect(vertexDataLoader.typedArray).toBeUndefined();
+      expect(vertexDataLoader.typedArray).toBe(decodedPositions);
       const quantization = vertexDataLoader.quantization;
       expect(quantization.octEncoded).toBe(false);
       expect(quantization.quantizedVolumeOffset).toEqual(
@@ -691,9 +536,6 @@ describe(
       );
       expect(quantization.componentDatatype).toBe(
         ComponentDatatype.UNSIGNED_SHORT,
-      );
-      expect(ResourceCache.statistics.geometryByteLength).toBe(
-        vertexDataLoader.buffer.sizeInBytes,
       );
     });
 
@@ -715,15 +557,11 @@ describe(
         draco: dracoExtension,
         attributeSemantic: "NORMAL",
         accessorId: 1,
-        loadBuffer: true,
       });
 
       await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
 
-      expect(vertexDataLoader.buffer.sizeInBytes).toBe(
-        decodedNormals.byteLength,
-      );
+      expect(vertexDataLoader.typedArray).toBe(decodedNormals);
 
       const quantization = vertexDataLoader.quantization;
       expect(quantization.octEncoded).toBe(true);
@@ -736,7 +574,7 @@ describe(
       );
     });
 
-    it("destroys vertex buffer loaded from buffer view", async function () {
+    it("destroys vertex data loaded from buffer view", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(arrayBuffer),
       );
@@ -746,11 +584,6 @@ describe(
         "unload",
       ).and.callThrough();
 
-      const destroyVertexBuffer = spyOn(
-        Buffer.prototype,
-        "destroy",
-      ).and.callThrough();
-
       const vertexDataLoader = new GltfVertexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfUncompressed,
@@ -758,23 +591,20 @@ describe(
         baseResource: gltfResource,
         bufferViewId: 0,
         accessorId: 0,
-        loadBuffer: true,
       });
 
       await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
-      expect(vertexDataLoader.buffer).toBeDefined();
+      expect(vertexDataLoader.typedArray).toBeDefined();
       expect(vertexDataLoader.isDestroyed()).toBe(false);
 
       vertexDataLoader.destroy();
 
-      expect(vertexDataLoader.buffer).not.toBeDefined();
+      expect(vertexDataLoader.typedArray).not.toBeDefined();
       expect(vertexDataLoader.isDestroyed()).toBe(true);
       expect(unloadBufferView).toHaveBeenCalled();
-      expect(destroyVertexBuffer).toHaveBeenCalled();
     });
 
-    it("destroys vertex buffer loaded from draco", async function () {
+    it("destroys vertex data loaded from draco", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(arrayBuffer),
       );
@@ -788,11 +618,6 @@ describe(
         "unload",
       ).and.callThrough();
 
-      const destroyVertexBuffer = spyOn(
-        Buffer.prototype,
-        "destroy",
-      ).and.callThrough();
-
       const vertexDataLoader = new GltfVertexDataLoader({
         resourceCache: ResourceCache,
         gltf: gltfDraco,
@@ -802,21 +627,18 @@ describe(
         draco: dracoExtension,
         attributeSemantic: "POSITION",
         accessorId: 0,
-        loadBuffer: true,
       });
 
       await vertexDataLoader.load();
-      await waitForLoaderProcess(vertexDataLoader, scene);
 
-      expect(vertexDataLoader.buffer).toBeDefined();
+      expect(vertexDataLoader.typedArray).toBeDefined();
       expect(vertexDataLoader.isDestroyed()).toBe(false);
 
       vertexDataLoader.destroy();
 
-      expect(vertexDataLoader.buffer).not.toBeDefined();
+      expect(vertexDataLoader.typedArray).not.toBeDefined();
       expect(vertexDataLoader.isDestroyed()).toBe(true);
       expect(unloadDraco).toHaveBeenCalled();
-      expect(destroyVertexBuffer).toHaveBeenCalled();
     });
 
     async function resolveBufferViewAfterDestroy(rejectPromise) {
@@ -832,17 +654,16 @@ describe(
         gltfResource: gltfResource,
         baseResource: gltfResource,
         bufferViewId: 0,
-        loadBuffer: true,
       });
 
-      expect(vertexDataLoader.buffer).not.toBeDefined();
+      expect(vertexDataLoader.typedArray).not.toBeDefined();
 
       const promise = vertexDataLoader.load();
       vertexDataLoader.destroy();
 
       await expectAsync(promise).toBeResolved();
 
-      expect(vertexDataLoader.buffer).not.toBeDefined();
+      expect(vertexDataLoader.typedArray).not.toBeDefined();
       expect(vertexDataLoader.isDestroyed()).toBe(true);
     }
 
@@ -864,7 +685,6 @@ describe(
         draco: dracoExtension,
         attributeSemantic: "POSITION",
         accessorId: 0,
-        loadBuffer: true,
       });
 
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
@@ -882,13 +702,13 @@ describe(
         return Promise.resolve(decodeDracoResults);
       });
 
-      expect(vertexDataLoader.buffer).not.toBeDefined();
+      expect(vertexDataLoader.typedArray).not.toBeDefined();
 
       // Destroy happens in mock function above
       await expectAsync(vertexDataLoader.load()).toBeResolved();
 
       expect(decodeBufferView).toHaveBeenCalled(); // Make sure the decode actually starts
-      expect(vertexDataLoader.buffer).not.toBeDefined();
+      expect(vertexDataLoader.typedArray).not.toBeDefined();
       expect(vertexDataLoader.isDestroyed()).toBe(true);
     }
 

@@ -312,14 +312,10 @@ ResourceCacheKey.getSpzCacheKey = function (options) {
  * @param {object} options.gltf The glTF JSON.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {FrameState} options.frameState The frame state.
- * @param {number} [options.bufferViewId] The bufferView ID corresponding to the vertex buffer.
+ * @param {number} [options.bufferViewId] The bufferView ID containing the vertex attribute values.
  * @param {object} [options.draco] The Draco extension object.
  * @param {object} [options.spz] The SPZ extension object.
  * @param {string} [options.attributeSemantic] The attribute semantic, e.g. POSITION or NORMAL.
- * @param {boolean} [options.dequantize=false] Determines whether or not the vertex buffer will be dequantized on the CPU.
- * @param {boolean} [options.loadBuffer=false] Load vertex buffer as a GPU vertex buffer.
- * @param {boolean} [options.loadTypedArray=false] Load vertex buffer as a typed array.
  * @exception {DeveloperError} Exactly one vertex buffer source must be effective: options.bufferViewId, options.spz, or options.draco for options.attributeSemantic.
  * @exception {DeveloperError} When options.draco is defined options.attributeSemantic must also be defined.
  *
@@ -332,21 +328,16 @@ ResourceCacheKey.getVertexDataCacheKey = function (options) {
     gltf,
     gltfResource,
     baseResource,
-    frameState,
     bufferViewId,
     draco,
     spz,
     attributeSemantic,
-    dequantize = false,
-    loadBuffer = false,
-    loadTypedArray = false,
   } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.frameState", frameState);
 
   const hasBufferViewId = defined(bufferViewId);
   const hasDraco = hasDracoCompression(draco, attributeSemantic);
@@ -371,31 +362,11 @@ ResourceCacheKey.getVertexDataCacheKey = function (options) {
     Check.typeOf.object("options.draco", draco);
     Check.typeOf.string("options.attributeSemantic", attributeSemantic);
   }
-
-  if (!loadBuffer && !loadTypedArray) {
-    throw new DeveloperError(
-      "At least one of loadBuffer and loadTypedArray must be true.",
-    );
-  }
   //>>includeEnd('debug');
-
-  let cacheKeySuffix = "";
-  if (dequantize) {
-    cacheKeySuffix += "-dequantize";
-  }
-
-  if (loadBuffer) {
-    cacheKeySuffix += "-buffer";
-    cacheKeySuffix += `-context-${frameState.context.id}`;
-  }
-
-  if (loadTypedArray) {
-    cacheKeySuffix += "-typed-array";
-  }
 
   if (defined(spz)) {
     const spzCacheKey = getSpzCacheKey(gltf, spz, gltfResource, baseResource);
-    return `vertex-buffer:${spzCacheKey}-spz-${attributeSemantic}${cacheKeySuffix}`;
+    return `vertex-data:${spzCacheKey}-spz-${attributeSemantic}`;
   }
 
   if (defined(draco)) {
@@ -405,7 +376,7 @@ ResourceCacheKey.getVertexDataCacheKey = function (options) {
       gltfResource,
       baseResource,
     );
-    return `vertex-buffer:${dracoCacheKey}-draco-${attributeSemantic}${cacheKeySuffix}`;
+    return `vertex-data:${dracoCacheKey}-draco-${attributeSemantic}`;
   }
 
   const bufferView = gltf.bufferViews[bufferViewId];
@@ -421,7 +392,29 @@ ResourceCacheKey.getVertexDataCacheKey = function (options) {
 
   const bufferViewCacheKey = getBufferViewCacheKey(bufferView);
 
-  return `vertex-buffer:${bufferCacheKey}-range-${bufferViewCacheKey}${cacheKeySuffix}`;
+  return `vertex-data:${bufferCacheKey}-range-${bufferViewCacheKey}`;
+};
+
+/**
+ * Gets the vertex buffer cache key.
+ *
+ * @param {object} options Object with the following properties:
+ * @param {GltfVertexDataLoader} options.vertexDataLoader The loader holding the vertex attribute values.
+ * @param {FrameState} options.frameState The frame state.
+ *
+ * @returns {string} The vertex buffer cache key.
+ * @private
+ */
+ResourceCacheKey.getVertexBufferCacheKey = function (options) {
+  options = options ?? Frozen.EMPTY_OBJECT;
+  const { vertexDataLoader, frameState } = options;
+
+  //>>includeStart('debug', pragmas.debug);
+  Check.typeOf.object("options.vertexDataLoader", vertexDataLoader);
+  Check.typeOf.object("options.frameState", frameState);
+  //>>includeEnd('debug');
+
+  return `vertex-buffer:${vertexDataLoader.cacheKey}-context-${frameState.context.id}`;
 };
 
 function hasDracoCompression(draco, semantic) {

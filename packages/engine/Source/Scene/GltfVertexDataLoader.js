@@ -1,22 +1,17 @@
 // @ts-check
 
 import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
-import Buffer from "../Renderer/Buffer.js";
-import BufferUsage from "../Renderer/BufferUsage.js";
-import JobType from "./JobType.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 
 /** @import { TypedArray } from "@cesium/core"; */
 /** @import { Gltf2, KHR_draco_mesh_compression, KHR_gaussian_splatting_compression_spz_2 } from "@cesium/gltf"; */
 /** @import Resource from "../Core/Resource.js"; */
-/** @import Context from "../Renderer/Context.js"; */
-/** @import FrameState from "./FrameState.js"; */
 /** @import { Quantization } from "./ModelComponents.js"; */
 /** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
- * Loads a vertex buffer from a glTF buffer view.
+ * Loads the values of a vertex attribute from a glTF buffer view, or from Draco or SPZ data.
  * <p>
  * Implements the {@link ResourceLoader} interface.
  * </p>
@@ -30,16 +25,13 @@ class GltfVertexDataLoader extends ResourceLoader {
    * @param {Gltf2} options.gltf The glTF JSON.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
-   * @param {number} [options.bufferViewId] The bufferView ID corresponding to the vertex buffer.
+   * @param {number} [options.bufferViewId] The bufferView ID containing the vertex attribute values.
    * @param {Gltf2.Mesh.Primitive} [options.primitive] The primitive containing the Draco extension.
    * @param {KHR_draco_mesh_compression.Mesh.Primitive} [options.draco] The Draco extension object.
    * @param {KHR_gaussian_splatting_compression_spz_2.Mesh.Primitive} [options.spz] The SPZ extension object.
    * @param {string} [options.attributeSemantic] The attribute semantic, e.g. POSITION or NORMAL.
    * @param {number} [options.accessorId] The accessor id.
    * @param {string} [options.cacheKey] The cache key of the resource.
-   * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
-   * @param {boolean} [options.loadBuffer=false] Load vertex buffer as a GPU vertex buffer.
-   * @param {boolean} [options.loadTypedArray=false] Load vertex buffer as a typed array.
    *
    * @exception {DeveloperError} Exactly one vertex buffer source must be effective: options.bufferViewId, options.spz, or options.draco for options.attributeSemantic.
    * @exception {DeveloperError} When options.draco is defined options.attributeSemantic must also be defined.
@@ -60,20 +52,12 @@ class GltfVertexDataLoader extends ResourceLoader {
     const accessorId = options.accessorId;
     const cacheKey = options.cacheKey;
     const spz = options.spz;
-    const asynchronous = options.asynchronous ?? true;
-    const loadBuffer = options.loadBuffer ?? false;
-    const loadTypedArray = options.loadTypedArray ?? false;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
     Check.typeOf.object("options.gltf", gltf);
     Check.typeOf.object("options.gltfResource", gltfResource);
     Check.typeOf.object("options.baseResource", baseResource);
-    if (!loadBuffer && !loadTypedArray) {
-      throw new DeveloperError(
-        "At least one of loadBuffer and loadTypedArray must be true.",
-      );
-    }
 
     const hasBufferViewId = defined(bufferViewId);
     const hasPrimitive = defined(primitive);
@@ -127,15 +111,11 @@ class GltfVertexDataLoader extends ResourceLoader {
     this._attributeSemantic = attributeSemantic;
     this._accessorId = accessorId;
     this._cacheKey = cacheKey;
-    this._asynchronous = asynchronous;
-    this._loadBuffer = loadBuffer;
-    this._loadTypedArray = loadTypedArray;
     this._bufferViewLoader = undefined;
     this._dracoLoader = undefined;
     this._quantization = undefined;
     /** @type {TypedArray} */
     this._typedArray = undefined;
-    this._buffer = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
   }
@@ -153,19 +133,7 @@ class GltfVertexDataLoader extends ResourceLoader {
   }
 
   /**
-   * The vertex buffer. This is only defined when <code>loadAsTypedArray</code> is false.
-   *
-   *
-   * @type {Buffer}
-   * @readonly
-   * @private
-   */
-  get buffer() {
-    return this._buffer;
-  }
-
-  /**
-   * The typed array containing vertex buffer data. This is only defined when <code>loadAsTypedArray</code> is true.
+   * The vertex attribute values: the bytes of the buffer view, or the decoded Draco or SPZ values.
    *
    *
    * @type {TypedArray}
@@ -213,58 +181,10 @@ class GltfVertexDataLoader extends ResourceLoader {
   }
 
   /**
-   * Processes the resource until it becomes ready.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @ignore
-   */
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (this._state === ResourceLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state !== ResourceLoaderState.PROCESSING) {
-      return false;
-    }
-
-    let buffer;
-    const typedArray = this._typedArray;
-    if (this._loadBuffer && this._asynchronous) {
-      const vertexBufferJob = scratchVertexBufferJob;
-      vertexBufferJob.set(typedArray, frameState.context);
-      const jobScheduler = frameState.jobScheduler;
-      if (!jobScheduler.execute(vertexBufferJob, JobType.BUFFER)) {
-        // Job scheduler is full. Try again next frame.
-        return false;
-      }
-      buffer = vertexBufferJob.buffer;
-    } else if (this._loadBuffer) {
-      buffer = createVertexBuffer(typedArray, frameState.context);
-    }
-
-    // Unload everything except the vertex buffer
-    this.unload();
-
-    this._buffer = buffer;
-    this._typedArray = this._loadTypedArray ? typedArray : undefined;
-    this._state = ResourceLoaderState.READY;
-    this._resourceCache.statistics.addGeometryLoader(this);
-    return true;
-  }
-
-  /**
    * Unloads the resource.
    * @ignore
    */
   unload() {
-    if (defined(this._buffer)) {
-      this._buffer.destroy();
-    }
-
     const resourceCache = this._resourceCache;
 
     if (
@@ -286,7 +206,6 @@ class GltfVertexDataLoader extends ResourceLoader {
     this._dracoLoader = undefined;
     this._spzLoader = undefined;
     this._typedArray = undefined;
-    this._buffer = undefined;
     this._gltf = undefined;
     this._primitive = undefined;
   }
@@ -345,7 +264,7 @@ async function loadFromSpz(vertexDataLoader) {
  * @private
  */
 function processSpz(vertexDataLoader) {
-  vertexDataLoader._state = ResourceLoaderState.PROCESSING;
+  vertexDataLoader._state = ResourceLoaderState.READY;
   const spzLoader = vertexDataLoader._spzLoader;
   vertexDataLoader._typedArray =
     spzLoader.vertexAttributes[vertexDataLoader._attributeSemantic];
@@ -390,7 +309,7 @@ async function loadFromDraco(vertexDataLoader) {
  * @private
  */
 function processDraco(vertexDataLoader) {
-  vertexDataLoader._state = ResourceLoaderState.PROCESSING;
+  vertexDataLoader._state = ResourceLoaderState.READY;
   const dracoLoader = vertexDataLoader._dracoLoader;
 
   const attributeSemantic = vertexDataLoader._attributeSemantic;
@@ -422,7 +341,7 @@ async function loadFromBufferView(vertexDataLoader) {
     }
 
     vertexDataLoader._typedArray = bufferViewLoader.typedArray;
-    vertexDataLoader._state = ResourceLoaderState.PROCESSING;
+    vertexDataLoader._state = ResourceLoaderState.READY;
     return vertexDataLoader;
   } catch (error) {
     if (vertexDataLoader.isDestroyed()) {
@@ -441,48 +360,8 @@ async function loadFromBufferView(vertexDataLoader) {
 function handleError(vertexDataLoader, error) {
   vertexDataLoader.unload();
   vertexDataLoader._state = ResourceLoaderState.FAILED;
-  const errorMessage = "Failed to load vertex buffer";
+  const errorMessage = "Failed to load vertex data";
   throw vertexDataLoader.getError(errorMessage, error);
 }
-
-class CreateVertexBufferJob {
-  constructor() {
-    this.typedArray = undefined;
-    this.context = undefined;
-    this.buffer = undefined;
-  }
-
-  /**
-   * @param {TypedArray} typedArray The vertex attribute values.
-   * @param {Context} context The context to create the buffer in.
-   * @ignore
-   */
-  set(typedArray, context) {
-    this.typedArray = typedArray;
-    this.context = context;
-  }
-
-  execute() {
-    this.buffer = createVertexBuffer(this.typedArray, this.context);
-  }
-}
-
-/**
- * @param {TypedArray} typedArray The vertex attribute values.
- * @param {Context} context The context to create the buffer in.
- * @returns {Buffer} The vertex buffer.
- * @private
- */
-function createVertexBuffer(typedArray, context) {
-  const buffer = Buffer.createVertexBuffer({
-    typedArray: typedArray,
-    context: context,
-    usage: BufferUsage.STATIC_DRAW,
-  });
-  buffer.vertexArrayDestroyable = false;
-  return buffer;
-}
-
-const scratchVertexBufferJob = new CreateVertexBufferJob();
 
 export default GltfVertexDataLoader;

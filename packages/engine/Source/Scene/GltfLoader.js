@@ -716,9 +716,6 @@ function getVertexDataLoader(
   primitive,
   draco,
   spzExtension,
-  loadBuffer,
-  loadTypedArray,
-  frameState,
 ) {
   const gltf = loader.gltfJson;
   const accessor = gltf.accessors[accessorId];
@@ -728,19 +725,25 @@ function getVertexDataLoader(
     gltf: gltf,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
     bufferViewId: bufferViewId,
     primitive: primitive,
     draco: draco,
     spz: spzExtension,
     attributeSemantic: semantic,
     accessorId: accessorId,
-    asynchronous: loader._asynchronous,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
   });
 
   return vertexDataLoader;
+}
+
+function getVertexBufferLoader(loader, vertexDataLoader, frameState) {
+  const vertexBufferLoader = ResourceCache.getVertexBufferLoader({
+    vertexDataLoader: vertexDataLoader,
+    frameState: frameState,
+    asynchronous: loader._asynchronous,
+  });
+
+  return vertexBufferLoader;
 }
 
 function getIndexDataLoader(loader, accessorId, primitive, draco) {
@@ -1153,43 +1156,13 @@ function isClassificationAttribute(attributeSemantic) {
   return isPositionAttribute || isFeatureIdAttribute || isTexcoordAttribute;
 }
 
-function finalizeDracoAttribute(
-  attribute,
-  vertexBufferLoader,
-  loadBuffer,
-  loadTypedArray,
-) {
-  // The accessor's byteOffset and byteStride should be ignored for draco.
-  // Each attribute is tightly packed in its own buffer after decode.
-  attribute.byteOffset = 0;
-  attribute.byteStride = undefined;
-  attribute.quantization = vertexBufferLoader.quantization;
-
-  if (loadBuffer) {
-    attribute.buffer = vertexBufferLoader.buffer;
-  }
-
-  if (loadTypedArray) {
-    attribute.typedArray = vertexBufferLoader.typedArray;
-  }
+function finalizeDracoAttribute(attribute, vertexDataLoader) {
+  attribute.quantization = vertexDataLoader.quantization;
+  attribute.typedArray = vertexDataLoader.typedArray;
 }
 
-function finalizeSpzAttribute(
-  attribute,
-  vertexBufferLoader,
-  loadBuffer,
-  loadTypedArray,
-) {
-  attribute.byteOffset = 0;
-  attribute.byteStride = undefined;
-
-  if (loadBuffer) {
-    attribute.buffer = vertexBufferLoader.buffer;
-  }
-
-  if (loadTypedArray) {
-    attribute.typedArray = vertexBufferLoader.typedArray;
-  }
+function finalizeSpzAttribute(attribute, vertexDataLoader) {
+  attribute.typedArray = vertexDataLoader.typedArray;
 
   if (attribute.semantic === VertexAttributeSemantic.POSITION) {
     const findMinMaxXY = (flatArray) => {
@@ -1227,29 +1200,22 @@ function finalizeAttribute(
   gltf,
   accessor,
   attribute,
-  vertexBufferLoader,
+  vertexDataLoader,
   loadBuffer,
-  loadTypedArray,
 ) {
-  if (loadBuffer) {
-    attribute.buffer = vertexBufferLoader.buffer;
-  }
+  const bufferViewTypedArray = vertexDataLoader.typedArray;
+  attribute.typedArray = getPackedTypedArray(
+    gltf,
+    accessor,
+    bufferViewTypedArray,
+  );
 
-  if (loadTypedArray) {
-    const bufferViewTypedArray = vertexBufferLoader.typedArray;
-    attribute.typedArray = getPackedTypedArray(
-      gltf,
-      accessor,
-      bufferViewTypedArray,
-    );
-
-    if (!loadBuffer) {
-      // If the buffer isn't loaded, then the accessor's byteOffset and
-      // byteStride should be ignored, since values are only available in a
-      // tightly packed typed array
-      attribute.byteOffset = 0;
-      attribute.byteStride = undefined;
-    }
+  if (!loadBuffer) {
+    // If the buffer isn't loaded, then the accessor's byteOffset and
+    // byteStride should be ignored, since values are only available in a
+    // tightly packed typed array
+    attribute.byteOffset = 0;
+    attribute.byteStride = undefined;
   }
 }
 
@@ -1297,6 +1263,19 @@ function loadAttribute(
     return attribute;
   }
 
+  const isDraco =
+    defined(draco) &&
+    defined(draco.attributes) &&
+    defined(draco.attributes[gltfSemantic]);
+  const isSpz = defined(effectiveSpz);
+
+  if (isDraco || isSpz) {
+    // The accessor's byteOffset and byteStride should be ignored for Draco
+    // and SPZ. Each attribute is tightly packed in its own buffer after decode.
+    attribute.byteOffset = 0;
+    attribute.byteStride = undefined;
+  }
+
   const vertexDataLoader = getVertexDataLoader(
     loader,
     accessorId,
@@ -1304,49 +1283,55 @@ function loadAttribute(
     primitive,
     draco,
     effectiveSpz,
-    loadBuffer,
-    loadTypedArray,
-    frameState,
   );
 
-  const index = loader._geometryLoaders.length;
-  loader._geometryLoaders.push(vertexDataLoader);
-  const promise = vertexDataLoader.load();
-  loader._loaderPromises.push(promise);
+  if (loadBuffer) {
+    const vertexBufferLoader = getVertexBufferLoader(
+      loader,
+      vertexDataLoader,
+      frameState,
+    );
 
-  // This can only execute once vertexBufferLoader.process() has run and returns true
-  // Save this finish callback by the loader index so it can be called
-  // in process().
-  loader._geometryCallbacks[index] = () => {
-    if (
-      defined(draco) &&
-      defined(draco.attributes) &&
-      defined(draco.attributes[gltfSemantic])
-    ) {
-      finalizeDracoAttribute(
-        attribute,
-        vertexDataLoader,
-        loadBuffer,
-        loadTypedArray,
-      );
-    } else if (defined(effectiveSpz)) {
-      finalizeSpzAttribute(
-        attribute,
-        vertexDataLoader,
-        loadBuffer,
-        loadTypedArray,
-      );
-    } else {
-      finalizeAttribute(
-        gltf,
-        accessor,
-        attribute,
-        vertexDataLoader,
-        loadBuffer,
-        loadTypedArray,
-      );
-    }
-  };
+    const index = loader._geometryLoaders.length;
+    loader._geometryLoaders.push(vertexBufferLoader);
+
+    // This can only execute once vertexBufferLoader.process() has run and returns true
+    // Save this finish callback by the loader index so it can be called
+    // in process().
+    loader._geometryCallbacks[index] = () => {
+      attribute.buffer = vertexBufferLoader.buffer;
+      if (isDraco) {
+        attribute.quantization = vertexBufferLoader.quantization;
+      }
+    };
+  }
+
+  if (loadTypedArray) {
+    loader._dataLoaders.push(vertexDataLoader);
+    const promise = vertexDataLoader.load().then(() => {
+      if (loader.isDestroyed() || vertexDataLoader.isDestroyed()) {
+        return;
+      }
+
+      if (isDraco) {
+        finalizeDracoAttribute(attribute, vertexDataLoader);
+      } else if (isSpz) {
+        finalizeSpzAttribute(attribute, vertexDataLoader);
+      } else {
+        finalizeAttribute(
+          gltf,
+          accessor,
+          attribute,
+          vertexDataLoader,
+          loadBuffer,
+        );
+      }
+    });
+    loader._loaderPromises.push(promise);
+  } else {
+    // The vertex buffer loader holds its own reference to the data loader
+    ResourceCache.unload(vertexDataLoader);
+  }
 
   return attribute;
 }

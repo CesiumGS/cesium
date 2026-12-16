@@ -23,7 +23,7 @@ import {
   GltfJsonLoader,
   GltfLoader,
   GltfTextureLoader,
-  GltfVertexDataLoader,
+  GltfVertexBufferLoader,
   InstanceAttributeSemantic,
   JobScheduler,
   MetadataComponentType,
@@ -3460,7 +3460,7 @@ describe(
       ).and.callThrough();
 
       const destroyVertexBufferLoader = spyOn(
-        GltfVertexDataLoader.prototype,
+        GltfVertexBufferLoader.prototype,
         "destroy",
       ).and.callThrough();
 
@@ -3496,7 +3496,7 @@ describe(
       });
 
       const destroyVertexBufferLoader = spyOn(
-        GltfVertexDataLoader.prototype,
+        GltfVertexBufferLoader.prototype,
         "destroy",
       ).and.callThrough();
 
