@@ -108,6 +108,61 @@ describe(
       expect({ scene, time }).toRender(background);
     });
 
+    it("picks the pick object of the point a model is drawn at", async function () {
+      const pickable = new BufferPointCollection({ allowPicking: true });
+      const pickObjectA = { name: "A" };
+      const pickObjectB = { name: "B" };
+      pickable.add(
+        { position: positionA, pickObject: pickObjectA },
+        new BufferPoint(),
+      );
+      pickable.add(
+        { position: positionB, pickObject: pickObjectB },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection: pickable, url: boxUrl }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect(scene).toPickAndCall(function (result) {
+        expect(result).toBe(pickObjectA);
+      });
+
+      scene.camera.lookAt(positionB, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect(scene).toPickAndCall(function (result) {
+        expect(result).toBe(pickObjectB);
+      });
+
+      scene.primitives.remove(primitive);
+      pickable.destroy();
+    });
+
+    it("does not pick models when the collection does not allow picking", async function () {
+      collection.add(
+        { position: positionA, pickObject: { name: "A" } },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect(scene).toPickAndCall(function (result) {
+        expect(result).toBeUndefined();
+      });
+    });
+
     it("draws the points of each url with one model instance collection", async function () {
       collection.add(
         { position: positionA, pickObject: { url: boxUrl } },

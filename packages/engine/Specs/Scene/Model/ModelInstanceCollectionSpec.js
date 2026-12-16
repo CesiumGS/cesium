@@ -283,6 +283,91 @@ describe(
       expect({ scene, time }).notToRender(background);
     });
 
+    it("picks the pick object of each instance", async function () {
+      const pickObjectA = { name: "A" };
+      const pickObjectB = { name: "B" };
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+            pickObject: pickObjectA,
+          },
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionB),
+            pickObject: pickObjectB,
+          },
+        ],
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect(scene).toPickAndCall(function (result) {
+        expect(result).toBe(pickObjectA);
+      });
+
+      scene.camera.lookAt(positionB, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect(scene).toPickAndCall(function (result) {
+        expect(result).toBe(pickObjectB);
+      });
+    });
+
+    it("picks the collection and instance ID by default", async function () {
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+          },
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionB),
+          },
+        ],
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      scene.camera.lookAt(positionB, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect(scene).toPickAndCall(function (result) {
+        expect(result.primitive).toBe(collection);
+        expect(result.instanceId).toBe(1);
+      });
+    });
+
+    it("does not pick when allowPicking is false", async function () {
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+          },
+        ],
+        allowPicking: false,
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect(scene).toPickAndCall(function (result) {
+        expect(result).toBeUndefined();
+      });
+    });
+
     it("does not render when show is false", async function () {
       const collection = await ModelInstanceCollection.fromGltfAsync({
         url: boxUrl,
