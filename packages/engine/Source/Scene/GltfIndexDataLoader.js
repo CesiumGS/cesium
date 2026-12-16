@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
   Check,
   ComponentDatatype,
@@ -13,6 +15,12 @@ import JobType from "./JobType.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 
+/** @import { Gltf2, KHR_draco_mesh_compression } from "@cesium/gltf"; */
+/** @import Resource from "../Core/Resource.js"; */
+/** @import Context from "../Renderer/Context.js"; */
+/** @import FrameState from "./FrameState.js"; */
+/** @import ResourceCache from "./ResourceCache.js"; */
+
 /**
  * Loads an index buffer from a glTF accessor.
  * <p>
@@ -25,12 +33,12 @@ class GltfIndexDataLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
-   * @param {object} options.gltf The glTF JSON.
+   * @param {Gltf2} options.gltf The glTF JSON.
    * @param {number} options.accessorId The accessor ID corresponding to the index buffer.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
-   * @param {object} [options.primitive] The primitive containing the Draco extension.
-   * @param {object} [options.draco] The Draco extension object.
+   * @param {Gltf2.Mesh.Primitive} [options.primitive] The primitive containing the Draco extension.
+   * @param {KHR_draco_mesh_compression.Mesh.Primitive} [options.draco] The Draco extension object.
    * @param {string} [options.cacheKey] The cache key of the resource.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    * @param {boolean} [options.loadBuffer=false] Load the index buffer as a GPU index buffer.
@@ -81,6 +89,7 @@ class GltfIndexDataLoader extends ResourceLoader {
     this._loadTypedArray = loadTypedArray;
     this._bufferViewLoader = undefined;
     this._dracoLoader = undefined;
+    /** @type {Uint8Array|Uint16Array|Uint32Array} */
     this._typedArray = undefined;
     this._buffer = undefined;
     this._state = ResourceLoaderState.UNLOADED;
@@ -93,7 +102,7 @@ class GltfIndexDataLoader extends ResourceLoader {
    *
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   get cacheKey() {
     return this._cacheKey;
@@ -117,7 +126,7 @@ class GltfIndexDataLoader extends ResourceLoader {
    *
    * @type {Uint8Array|Uint16Array|Uint32Array}
    * @readonly
-   * @private
+   * @ignore
    */
   get typedArray() {
     return this._typedArray;
@@ -129,7 +138,7 @@ class GltfIndexDataLoader extends ResourceLoader {
    *
    * @type {IndexDatatype}
    * @readonly
-   * @private
+   * @ignore
    */
   get indexDatatype() {
     return this._indexDatatype;
@@ -138,7 +147,7 @@ class GltfIndexDataLoader extends ResourceLoader {
   /**
    * Loads the resource.
    * @returns {Promise<GltfIndexDataLoader>} A promise which resolves to the loader when the resource loading is completed.
-   * @private
+   * @ignore
    */
   async load() {
     if (defined(this._promise)) {
@@ -158,7 +167,7 @@ class GltfIndexDataLoader extends ResourceLoader {
    * Processes the resource until it becomes ready.
    *
    * @param {FrameState} frameState The frame state.
-   * @private
+   * @ignore
    */
   process(frameState) {
     //>>includeStart('debug', pragmas.debug);
@@ -203,7 +212,7 @@ class GltfIndexDataLoader extends ResourceLoader {
 
   /**
    * Unloads the resource.
-   * @private
+   * @ignore
    */
   unload() {
     if (defined(this._buffer)) {
@@ -240,6 +249,12 @@ class CreateIndexBufferJob {
     this.buffer = undefined;
   }
 
+  /**
+   * @param {Uint8Array|Uint16Array|Uint32Array} typedArray The indices.
+   * @param {IndexDatatype} indexDatatype The datatype of the indices.
+   * @param {Context} context The context to create the buffer in.
+   * @ignore
+   */
   set(typedArray, indexDatatype, context) {
     this.typedArray = typedArray;
     this.indexDatatype = indexDatatype;
@@ -255,6 +270,13 @@ class CreateIndexBufferJob {
   }
 }
 
+/**
+ * @param {Uint8Array|Uint16Array|Uint32Array} typedArray The indices.
+ * @param {IndexDatatype} indexDatatype The datatype of the indices.
+ * @param {Context} context The context to create the buffer in.
+ * @returns {Buffer} The index buffer.
+ * @private
+ */
 function createIndexBuffer(typedArray, indexDatatype, context) {
   const buffer = Buffer.createIndexBuffer({
     typedArray: typedArray,
@@ -268,6 +290,11 @@ function createIndexBuffer(typedArray, indexDatatype, context) {
 
 const scratchIndexBufferJob = new CreateIndexBufferJob();
 
+/**
+ * @param {GltfIndexDataLoader} indexDataLoader The loader.
+ * @returns {Promise<GltfIndexDataLoader>} A promise which resolves to the loader when the indices are decoded.
+ * @private
+ */
 async function loadFromDraco(indexDataLoader) {
   indexDataLoader._state = ResourceLoaderState.LOADING;
   const resourceCache = indexDataLoader._resourceCache;
@@ -291,6 +318,7 @@ async function loadFromDraco(indexDataLoader) {
     indexDataLoader._typedArray = typedArray;
     // The index datatype may be a smaller datatype after draco decode
     indexDataLoader._indexDatatype =
+      // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
       ComponentDatatype.fromTypedArray(typedArray);
     indexDataLoader._state = ResourceLoaderState.PROCESSING;
     return indexDataLoader;
@@ -303,6 +331,11 @@ async function loadFromDraco(indexDataLoader) {
   }
 }
 
+/**
+ * @param {GltfIndexDataLoader} indexDataLoader The loader.
+ * @returns {Promise<GltfIndexDataLoader>} A promise which resolves to the loader when the buffer view is loaded.
+ * @private
+ */
 async function loadFromBufferView(indexDataLoader) {
   const gltf = indexDataLoader._gltf;
   const accessorId = indexDataLoader._accessorId;
@@ -341,12 +374,19 @@ async function loadFromBufferView(indexDataLoader) {
   }
 }
 
+/**
+ * @param {GltfIndexDataLoader} indexDataLoader The loader.
+ * @param {Uint8Array} bufferViewTypedArray The bytes of the accessor's buffer view.
+ * @returns {Uint8Array|Uint16Array|Uint32Array} The indices.
+ * @private
+ */
 function createIndicesTypedArray(indexDataLoader, bufferViewTypedArray) {
   const gltf = indexDataLoader._gltf;
   const accessorId = indexDataLoader._accessorId;
   const accessor = gltf.accessors[accessorId];
   const count = accessor.count;
   const indexDatatype = accessor.componentType;
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const indexSize = IndexDatatype.getSizeInBytes(indexDatatype);
 
   let arrayBuffer = bufferViewTypedArray.buffer;
@@ -376,6 +416,11 @@ function createIndicesTypedArray(indexDataLoader, bufferViewTypedArray) {
   return typedArray;
 }
 
+/**
+ * @param {GltfIndexDataLoader} indexDataLoader The loader.
+ * @param {Error} error The error that caused the failure.
+ * @private
+ */
 function handleError(indexDataLoader, error) {
   indexDataLoader.unload();
   indexDataLoader._state = ResourceLoaderState.FAILED;

@@ -55,7 +55,7 @@ ResourceCacheStatistics.prototype.clear = function () {
  * </ul>
  * @param {GltfVertexBufferLoader|GltfIndexBufferLoader} loader The geometry buffer with resources to track
  *
- * @private
+ * @ignore
  */
 ResourceCacheStatistics.prototype.addGeometryLoader = function (loader) {
   //>>includeStart('debug', pragmas.debug);
