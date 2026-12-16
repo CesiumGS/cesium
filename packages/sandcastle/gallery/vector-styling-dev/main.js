@@ -4,8 +4,6 @@ import Sandcastle from "Sandcastle";
 // To try other data, change these values.
 const layeredTilesetUrl =
   "../../SampleData/Cesium3DTiles/Layers/geojson/tileset.json";
-// Layers of the layered tileset that hold only lines or polygons; they are not loaded.
-const hiddenLayers = ["Lines NE", "Polygons SW"];
 // Layers that start hidden; their tiles are requested once toggled on.
 const initiallyHiddenLayers = ["Mixed SE"];
 const modelsTilesetUrl =
@@ -15,7 +13,9 @@ const modelProperty = "model";
 // Model urls that match are drawn as models, and the rest as circles.
 const modelPattern = "id=[0-9]*[05]$";
 const mvtUrl = "https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf";
-const mvtPointLayer = "centroids";
+// The MVT feature property `_layer` holds the name of the feature's layer.
+const mvtPolygonLayer = "countries";
+const mvtLineLayer = "geolines";
 
 const viewer = new Cesium.Viewer("cesiumContainer");
 const scene = viewer.scene;
@@ -215,12 +215,32 @@ async function loadGeoJson() {
 
 async function loadLayeredTileset() {
   reset();
+  // Lines and polygons are draped on the globe and terrain; points are not clamped yet.
   const tileset = await Cesium.Cesium3DTileset.fromUrl(layeredTilesetUrl, {
     vectorGeoJson: true,
+    heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+    scene: scene,
   });
-  // Only points are shown.
+  // Lines and polygons use Cesium3DTileStyle until VectorStyle has line and polygon symbolizers.
   tileset.style = new Cesium.Cesium3DTileStyle({
-    show: "${kind} === 'well' || ${kind} === 'hydrant'",
+    color: {
+      conditions: [
+        ["${kind} === 'road'", "color('gold')"],
+        ["${kind} === 'path'", "color('white')"],
+        ["${kind} === 'fence'", "color('saddlebrown')"],
+        ["${kind} === 'parcel'", "color('limegreen', 0.4)"],
+        ["${kind} === 'water'", "color('dodgerblue', 0.6)"],
+        ["${kind} === 'boundary'", "color('red', 0.3)"],
+        ["true", "color('white')"],
+      ],
+    },
+    lineWidth: {
+      conditions: [
+        ["${kind} === 'road'", "6.0"],
+        ["${kind} === 'fence'", "3.0"],
+        ["true", "2.0"],
+      ],
+    },
   });
   source = {
     primitive: scene.primitives.add(tileset),
@@ -247,10 +267,6 @@ async function loadLayeredTileset() {
   const layers = tileset.featureLayers;
   for (let i = 0; i < layers.length; i++) {
     const layer = layers.get(i);
-    if (hiddenLayers.includes(layer.name)) {
-      layer.show = false;
-      continue;
-    }
     layer.show = !initiallyHiddenLayers.includes(layer.name);
     source.styledLayers.push(layer);
     addLayerToggle(layer);
@@ -306,11 +322,23 @@ async function loadReferencedModels() {
   viewer.zoomTo(tileset);
 }
 
-// MVT layers are added as their tiles load. Only the point layer is shown.
+// MVT layers are added as their tiles load.
 async function loadMvt() {
   reset();
   const provider = await Cesium.MVTDataProvider.fromUrl(mvtUrl, {
     maxZoom: 6,
+    heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
+    scene: scene,
+  });
+  provider.tileset.style = new Cesium.Cesium3DTileStyle({
+    color: {
+      conditions: [
+        [`\${_layer} === '${mvtPolygonLayer}'`, "color('wheat')"],
+        [`\${_layer} === '${mvtLineLayer}'`, "color('cyan')"],
+        ["true", "color('white')"],
+      ],
+    },
+    lineWidth: "2.0",
   });
   source = {
     primitive: scene.primitives.add(provider),
@@ -336,10 +364,6 @@ async function loadMvt() {
   const currentSource = source;
   function onLayerAdded(layer) {
     if (source !== currentSource) {
-      return;
-    }
-    if (layer.name !== mvtPointLayer) {
-      layer.show = false;
       return;
     }
     source.styledLayers.push(layer);
