@@ -417,7 +417,6 @@ function appendBufferPolygonsDeprecated(
 
   const vertexCount = collectionPositions.length / 3;
   const polygonCount = polygonAttributeOffsets.length;
-  let holeOffsetStart = 0;
   for (let i = 0; i < polygonCount; i++) {
     const polygonVertexStart = polygonAttributeOffsets[i];
     const polygonVertexEnd =
@@ -431,11 +430,7 @@ function appendBufferPolygonsDeprecated(
     let holes;
     if (defined(polygonHoleCounts) && polygonHoleCounts[i] > 0) {
       const holeCount = polygonHoleCounts[i];
-      holes = polygonHoleOffsets.slice(
-        holeOffsetStart,
-        holeOffsetStart + holeCount,
-      );
-      holeOffsetStart += holeCount;
+      holes = polygonHoleOffsets.slice(i, i + holeCount);
       for (let h = 0; h < holeCount; h++) {
         holes[h] -= polygonVertexStart;
       }
