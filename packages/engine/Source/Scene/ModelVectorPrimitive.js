@@ -50,7 +50,8 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {string|Resource} url
  * @property {Axis|undefined} upAxis
  * @property {Axis|undefined} forwardAxis
- * @property {Array<{modelMatrix: Matrix4}>} instances
+ * @property {Array<{modelMatrix: Matrix4, pickObject: object|undefined}>} instances
+ * @property {boolean} allowPicking
  * @property {string} key
  * @property {string|undefined} serverKey Undefined for data and blob uris, which are not throttled.
  * @property {Cartesian3} position World position of the first instance.
@@ -77,6 +78,9 @@ const headingPitchRoll = new HeadingPitchRoll();
  *
  * <p>Models are loaded nearest to the camera first, and a model waits while
  * its server has as many active requests as {@link RequestScheduler} allows.</p>
+ *
+ * <p>When the collection allows picking, {@link Scene#pick} returns the
+ * {@link BufferPrimitive#pickObject} of the point a picked model is drawn at.</p>
  *
  * @example
  * viewer.scene.primitives.add(
@@ -237,6 +241,7 @@ class ModelVectorPrimitive extends VectorPrimitive {
           upAxis: tileset?._modelUpAxis,
           forwardAxis: tileset?._modelForwardAxis,
           instances: [],
+          allowPicking: collection._allowPicking,
           key,
           serverKey:
             isDataUri(urlString) || isBlobUri(urlString)
@@ -265,7 +270,7 @@ class ModelVectorPrimitive extends VectorPrimitive {
         new Matrix4(),
       );
       Matrix4.multiplyByUniformScale(modelMatrix, scale, modelMatrix);
-      batch.instances.push({ modelMatrix });
+      batch.instances.push({ modelMatrix, pickObject: point.pickObject });
     }
     return batches;
   }
@@ -362,6 +367,7 @@ function startLoads(renderContext, frameState) {
     ModelInstanceCollection.fromGltfAsync({
       url: batch.url,
       instances: batch.instances,
+      allowPicking: batch.allowPicking,
       upAxis: batch.upAxis,
       forwardAxis: batch.forwardAxis,
     })

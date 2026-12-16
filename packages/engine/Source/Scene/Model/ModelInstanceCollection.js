@@ -176,6 +176,7 @@ class ModelInstanceCollection {
    * @param {string|Resource} options.url The url to the .gltf or .glb file.
    * @param {ModelInstanceCollection.Instance[]} options.instances The instances to draw. Must contain at least one instance.
    * @param {boolean} [options.show=true] Whether or not to render the instances.
+   * @param {boolean} [options.allowPicking=true] When <code>true</code>, each instance is pickable with {@link Scene#pick}.
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the model is loaded.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until completion once all glTF files are loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
@@ -244,12 +245,16 @@ class ModelInstanceCollection {
       throw ModelUtility.getError("model", gltfResource, error);
     }
 
+    const instancePickObjects = instances.map(
+      (instance) => instance.pickObject,
+    );
     const model = new Model({
       loader,
       resource: gltfResource,
       type: ModelType.GLTF,
       show: options.show,
-      allowPicking: false,
+      allowPicking: options.allowPicking,
+      instancePickObjects,
     });
 
     const resourceCredits = gltfResource.credits;
@@ -259,13 +264,21 @@ class ModelInstanceCollection {
       }
     }
 
-    return new ModelInstanceCollection(model, instances.length);
+    const collection = new ModelInstanceCollection(model, instances.length);
+    for (let i = 0; i < instancePickObjects.length; i++) {
+      instancePickObjects[i] = instancePickObjects[i] ?? {
+        primitive: collection,
+        instanceId: i,
+      };
+    }
+    return collection;
   }
 }
 
 /**
  * @typedef {object} ModelInstanceCollection.Instance
  * @property {Matrix4} modelMatrix The 4x4 transformation matrix that transforms the instance from model to world coordinates. Must have a positive scale on every axis.
+ * @property {object} [pickObject] The object {@link Scene#pick} returns for the instance. Defaults to an object whose <code>primitive</code> is the collection and whose <code>instanceId</code> is the index of the instance.
  */
 
 export default ModelInstanceCollection;
