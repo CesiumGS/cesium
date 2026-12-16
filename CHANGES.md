@@ -15,6 +15,7 @@
 - Added `ModelPrimitive` and `ModelNode.primitives` for programmatic access to a model's primitives, including a per-primitive `show` flag. [#13971](https://github.com/CesiumGS/cesium/pull/13971)
 - Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
 - Added experimental `ModelInstanceCollection` for drawing many copies of a glTF model with GPU instancing. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
+- Added picking to `ModelInstanceCollection` with `ModelInstanceCollection.Instance.pickObject`, so models drawn by `ModelSymbolizer` pick the feature of their point. [#14193](https://github.com/CesiumGS/cesium/pull/14193)
 
 #### Fixes :wrench:
 
