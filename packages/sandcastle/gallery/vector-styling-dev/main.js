@@ -4,18 +4,28 @@ import Sandcastle from "Sandcastle";
 // To try other data, change these values.
 const layeredTilesetUrl =
   "../../SampleData/Cesium3DTiles/Layers/geojson/tileset.json";
-// Layers of the layered tileset that hold only lines or polygons.
+// Layers of the layered tileset that hold only lines or polygons; they are not loaded.
 const hiddenLayers = ["Lines NE", "Polygons SW"];
+// Layers that start hidden; their tiles are requested once toggled on.
+const initiallyHiddenLayers = ["Mixed SE"];
 const modelsTilesetUrl =
   "../../SampleData/Cesium3DTiles/Layers/models/tileset.json";
 // The feature property that holds the model url.
 const modelProperty = "model";
+// Model urls that match are drawn as models, and the rest as circles.
+const modelPattern = "id=[0-9]*[05]$";
 const mvtUrl = "https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf";
 const mvtPointLayer = "centroids";
 
 const viewer = new Cesium.Viewer("cesiumContainer");
 const scene = viewer.scene;
 const logElement = document.getElementById("log");
+const requestsElement = document.getElementById("requests");
+const requests = { tiles: 0, models: 0 };
+
+function showRequests() {
+  requestsElement.textContent = `Tile requests: ${requests.tiles}, model requests: ${requests.models}`;
+}
 
 const truckUrl = new URL(
   "../../SampleData/models/CesiumMilkTruck/CesiumMilkTruck.glb",
@@ -104,6 +114,9 @@ function reset() {
     }
   }
   source = undefined;
+  requests.tiles = 0;
+  requests.models = 0;
+  showRequests();
   document.getElementById("layerToggles").innerHTML = "";
   logElement.textContent = "Click a point to see its properties.";
 }
@@ -235,8 +248,10 @@ async function loadLayeredTileset() {
   for (let i = 0; i < layers.length; i++) {
     const layer = layers.get(i);
     if (hiddenLayers.includes(layer.name)) {
+      layer.show = false;
       continue;
     }
+    layer.show = !initiallyHiddenLayers.includes(layer.name);
     source.styledLayers.push(layer);
     addLayerToggle(layer);
     compile(layer);
@@ -262,11 +277,19 @@ async function loadReferencedModels() {
       new Cesium.VectorStyle({
         rules: [
           new Cesium.VectorStyleRule({
-            condition: `\${${modelProperty}} !== undefined`,
+            condition: `regExp('${modelPattern}').test(\${${modelProperty}})`,
             symbolizers: modelOrCircle(
               { url: `\${${modelProperty}}`, scale: 8.0 },
               "color('orange')",
             ),
+          }),
+          new Cesium.VectorStyleRule({
+            symbolizers: [
+              new Cesium.CircleSymbolizer({
+                radius: 6,
+                color: "color('orange')",
+              }),
+            ],
           }),
         ],
       }),
@@ -360,7 +383,7 @@ Sandcastle.addToggleButton(
   "styleToggles",
 );
 Sandcastle.addToggleButton(
-  "Models",
+  "Draw models",
   options.models,
   function (checked) {
     options.models = checked;
@@ -397,3 +420,14 @@ handler.setInputAction(function (movement) {
   }
   logElement.textContent = JSON.stringify(properties, undefined, 2);
 }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+new PerformanceObserver(function (list) {
+  for (const entry of list.getEntries()) {
+    if (/\.(glb|gltf)(\?|$)/.test(entry.name)) {
+      requests.models++;
+    } else if (/\/Cesium3DTiles\/Layers\/|\.pbf(\?|$)/.test(entry.name)) {
+      requests.tiles++;
+    }
+  }
+  showRequests();
+}).observe({ type: "resource" });
