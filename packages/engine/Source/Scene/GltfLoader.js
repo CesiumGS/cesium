@@ -1188,11 +1188,8 @@ function finalizeSpzAttribute(
     attribute.buffer = vertexBufferLoader.buffer;
   }
 
-  if (loadTypedArray && defined(vertexBufferLoader.typedArray)) {
-    attribute.typedArray = ComponentDatatype.createArrayBufferView(
-      attribute.componentDatatype,
-      vertexBufferLoader.typedArray.buffer,
-    );
+  if (loadTypedArray) {
+    attribute.typedArray = vertexBufferLoader.typedArray;
   }
 
   if (attribute.semantic === VertexAttributeSemantic.POSITION) {
