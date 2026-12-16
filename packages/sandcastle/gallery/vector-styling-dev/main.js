@@ -13,9 +13,17 @@ const modelProperty = "model";
 // Model urls that match are drawn as models, and the rest as circles.
 const modelPattern = "id=[0-9]*[05]$";
 const mvtUrl = "https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf";
-// The MVT feature property `_layer` holds the name of the feature's layer.
-const mvtPolygonLayer = "countries";
-const mvtLineLayer = "geolines";
+// Colors of lines and polygons by feature layer name, as CSS colors.
+const layerColors = {
+  "Lines NE": "gold",
+  "Polygons SW": "rgba(50, 205, 50, 0.5)",
+  "Mixed SE": "rgba(30, 144, 255, 0.6)",
+  countries: "wheat",
+  geolines: "cyan",
+};
+// Lines and polygons of other layers, or of no layer.
+const defaultLayerColor = "rgba(255, 255, 255, 0.5)";
+const lineWidth = 3.0;
 
 const viewer = new Cesium.Viewer("cesiumContainer");
 const scene = viewer.scene;
@@ -50,6 +58,27 @@ const options = {
 };
 
 let source;
+
+// Lines and polygons use Cesium3DTileStyle until VectorStyle has line and polygon symbolizers.
+function createLayerStyle() {
+  const defaultColor = Cesium.Color.fromCssColorString(defaultLayerColor);
+  const colors = new Map(
+    Object.entries(layerColors).map(([name, color]) => [
+      name,
+      Cesium.Color.fromCssColorString(color),
+    ]),
+  );
+  // A custom expression reads the feature's layer, which the styling language cannot.
+  const evaluate = (feature, result) =>
+    Cesium.Color.clone(
+      colors.get(feature.featureLayer?.name) ?? defaultColor,
+      result,
+    );
+  return new Cesium.Cesium3DTileStyle({
+    color: { evaluate, evaluateColor: evaluate },
+    lineWidth: lineWidth,
+  });
+}
 
 // A white halo below a point. Opaque layers are ordered by zIndex.
 function haloAndPoint(color) {
@@ -230,27 +259,7 @@ async function loadLayeredTileset() {
     heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
     scene: scene,
   });
-  // Lines and polygons use Cesium3DTileStyle until VectorStyle has line and polygon symbolizers.
-  tileset.style = new Cesium.Cesium3DTileStyle({
-    color: {
-      conditions: [
-        ["${kind} === 'road'", "color('gold')"],
-        ["${kind} === 'path'", "color('white')"],
-        ["${kind} === 'fence'", "color('saddlebrown')"],
-        ["${kind} === 'parcel'", "color('limegreen', 0.4)"],
-        ["${kind} === 'water'", "color('dodgerblue', 0.6)"],
-        ["${kind} === 'boundary'", "color('red', 0.3)"],
-        ["true", "color('white')"],
-      ],
-    },
-    lineWidth: {
-      conditions: [
-        ["${kind} === 'road'", "6.0"],
-        ["${kind} === 'fence'", "3.0"],
-        ["true", "2.0"],
-      ],
-    },
-  });
+  tileset.style = createLayerStyle();
   source = {
     primitive: scene.primitives.add(tileset),
     groups: [],
@@ -341,16 +350,7 @@ async function loadMvt() {
     heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
     scene: scene,
   });
-  provider.tileset.style = new Cesium.Cesium3DTileStyle({
-    color: {
-      conditions: [
-        [`\${_layer} === '${mvtPolygonLayer}'`, "color('wheat')"],
-        [`\${_layer} === '${mvtLineLayer}'`, "color('cyan')"],
-        ["true", "color('white')"],
-      ],
-    },
-    lineWidth: "2.0",
-  });
+  provider.tileset.style = createLayerStyle();
   source = {
     primitive: scene.primitives.add(provider),
     groups: [],
