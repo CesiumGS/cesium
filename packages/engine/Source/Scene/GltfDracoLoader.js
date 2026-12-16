@@ -1,14 +1,23 @@
 // @ts-check
 
-import { Check, ComponentDatatype, Frozen, defined } from "@cesium/core";
+import {
+  AttributeType,
+  Check,
+  ComponentDatatype,
+  Frozen,
+  defined,
+} from "@cesium/core";
 import DracoLoader from "./DracoLoader.js";
+import ModelComponents from "./ModelComponents.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
 
+/** @import { TypedArray } from "@cesium/core"; */
 /** @import { Gltf2, KHR_draco_mesh_compression } from "@cesium/gltf"; */
 /** @import Resource from "../Core/Resource.js"; */
-/** @import { DracoBufferViewDecodeParameters, DracoDecodedAttribute } from "./DracoLoader.js"; */
+/** @import { DracoBufferViewDecodeParameters, DracoDecodedAttribute, DracoQuantization } from "./DracoLoader.js"; */
+/** @import { Quantization } from "./ModelComponents.js"; */
 /** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
@@ -60,7 +69,8 @@ class GltfDracoLoader extends ResourceLoader {
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
     this._indices = undefined;
-    this._decodedData = undefined;
+    this._vertexAttributes = undefined;
+    this._quantizations = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
   }
@@ -89,15 +99,25 @@ class GltfDracoLoader extends ResourceLoader {
   }
 
   /**
-   * The decoded data.
+   * The decoded vertex attributes, by glTF attribute semantic.
    *
-   *
-   * @type {{vertexAttributes: Object<string, DracoDecodedAttribute>}}
+   * @type {Object<string, TypedArray>}
    * @readonly
    * @ignore
    */
-  get decodedData() {
-    return this._decodedData;
+  get vertexAttributes() {
+    return this._vertexAttributes;
+  }
+
+  /**
+   * The quantization of each decoded vertex attribute that is still quantized, by glTF attribute semantic.
+   *
+   * @type {Object<string, Quantization>}
+   * @readonly
+   * @ignore
+   */
+  get quantizations() {
+    return this._quantizations;
   }
 
   /**
@@ -126,7 +146,8 @@ class GltfDracoLoader extends ResourceLoader {
 
     this._bufferViewLoader = undefined;
     this._indices = undefined;
-    this._decodedData = undefined;
+    this._vertexAttributes = undefined;
+    this._quantizations = undefined;
     this._gltf = undefined;
     this._primitive = undefined;
   }
@@ -162,13 +183,14 @@ async function loadResources(loader) {
       return;
     }
 
+    const quantizations = getQuantizations(loader, results.attributeData);
+
     // Unload everything except the decoded data
     loader.unload();
 
     loader._indices = results.indexArray.typedArray;
-    loader._decodedData = {
-      vertexAttributes: results.attributeData,
-    };
+    loader._vertexAttributes = getVertexAttributes(results.attributeData);
+    loader._quantizations = quantizations;
     loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
@@ -190,6 +212,111 @@ function handleError(dracoLoader, error) {
   dracoLoader._state = ResourceLoaderState.FAILED;
   const errorMessage = "Failed to load Draco";
   throw dracoLoader.getError(errorMessage, error);
+}
+
+/**
+ * @param {Object<string, DracoDecodedAttribute>} attributeData The decoded attributes, by glTF attribute semantic.
+ * @returns {Object<string, TypedArray>} The decoded values of each vertex attribute, by glTF attribute semantic.
+ * @private
+ */
+function getVertexAttributes(attributeData) {
+  return Object.fromEntries(
+    Object.entries(attributeData).map(([semantic, dracoAttribute]) => [
+      semantic,
+      dracoAttribute.array,
+    ]),
+  );
+}
+
+/**
+ * @param {GltfDracoLoader} loader The loader.
+ * @param {Object<string, DracoDecodedAttribute>} attributeData The decoded attributes, by glTF attribute semantic.
+ * @returns {Object<string, Quantization>} The quantization of each vertex attribute that is still quantized, by glTF attribute semantic.
+ * @private
+ */
+function getQuantizations(loader, attributeData) {
+  const accessors = loader._gltf.accessors;
+  const primitiveAttributes = loader._primitive.attributes;
+
+  /** @type {Object<string, Quantization>} */
+  const quantizations = {};
+  for (const [semantic, dracoAttribute] of Object.entries(attributeData)) {
+    const dracoQuantization = dracoAttribute.data.quantization;
+    if (!defined(dracoQuantization)) {
+      continue;
+    }
+
+    const accessor = accessors[primitiveAttributes[semantic]];
+    quantizations[semantic] = getQuantizationInformation(
+      dracoQuantization,
+      dracoAttribute.data.componentDatatype,
+      dracoAttribute.data.componentsPerAttribute,
+      // AttributeType's values are the glTF accessor types
+      /** @type {AttributeType} */ (accessor.type),
+    );
+  }
+
+  return quantizations;
+}
+
+/**
+ * @param {DracoQuantization} dracoQuantization The quantization of the decoded attribute.
+ * @param {number} componentDatatype The {@link ComponentDatatype} of the quantized values.
+ * @param {number} componentCount The number of components per value.
+ * @param {AttributeType} type The type of the accessor.
+ * @returns {Quantization} The quantization for dequantizing the values in the shader.
+ * @private
+ */
+function getQuantizationInformation(
+  dracoQuantization,
+  componentDatatype,
+  componentCount,
+  type,
+) {
+  const quantizationBits = dracoQuantization.quantizationBits;
+  const normalizationRange = (1 << quantizationBits) - 1;
+  const normalizationDivisor = 1.0 / normalizationRange;
+
+  const quantization = new ModelComponents.Quantization();
+  quantization.componentDatatype = componentDatatype;
+  quantization.octEncoded = dracoQuantization.octEncoded;
+  quantization.octEncodedZXY = true;
+  quantization.type = type;
+
+  if (quantization.octEncoded) {
+    quantization.type = AttributeType.VEC2;
+    quantization.normalizationRange = normalizationRange;
+  } else {
+    // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+    const MathType = AttributeType.getMathType(type);
+    if (MathType === Number) {
+      const dimensions = dracoQuantization.range;
+      quantization.quantizedVolumeOffset = dracoQuantization.minValues[0];
+      quantization.quantizedVolumeDimensions = dimensions;
+      quantization.normalizationRange = normalizationRange;
+      quantization.quantizedVolumeStepSize = dimensions * normalizationDivisor;
+    } else {
+      quantization.quantizedVolumeOffset = MathType.unpack(
+        dracoQuantization.minValues,
+      );
+      quantization.normalizationRange = MathType.unpack(
+        new Array(componentCount).fill(normalizationRange),
+      );
+      const packedDimensions = new Array(componentCount).fill(
+        dracoQuantization.range,
+      );
+      quantization.quantizedVolumeDimensions =
+        MathType.unpack(packedDimensions);
+
+      // Computing the step size
+      const packedSteps = packedDimensions.map(function (dimension) {
+        return dimension * normalizationDivisor;
+      });
+      quantization.quantizedVolumeStepSize = MathType.unpack(packedSteps);
+    }
+  }
+
+  return quantization;
 }
 
 /**

@@ -1171,14 +1171,7 @@ function finalizeDracoAttribute(
   }
 
   if (loadTypedArray) {
-    const componentDatatype = defined(vertexBufferLoader.quantization)
-      ? vertexBufferLoader.quantization.componentDatatype
-      : attribute.componentDatatype;
-
-    attribute.typedArray = ComponentDatatype.createArrayBufferView(
-      componentDatatype,
-      vertexBufferLoader.typedArray.buffer,
-    );
+    attribute.typedArray = vertexBufferLoader.typedArray;
   }
 }
 
