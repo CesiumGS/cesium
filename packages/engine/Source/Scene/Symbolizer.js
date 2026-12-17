@@ -1,6 +1,11 @@
 // @ts-check
 
-import { Color, DeveloperError, oneTimeWarning } from "@cesium/core";
+import {
+  Cartesian3,
+  Color,
+  DeveloperError,
+  oneTimeWarning,
+} from "@cesium/core";
 import Expression from "./Expression.js";
 
 /** @import BlendOption from "./BlendOption.js"; */
@@ -98,9 +103,9 @@ class Symbolizer {
   }
 
   /**
-   * @param {number|string} value A number, or an expression.
-   * @param {number} defaultValue Used for features the expression does not evaluate to a number for.
-   * @returns {number|function(BufferPrimitive): number}
+   * @param {number|string|undefined} value A number, or an expression.
+   * @param {number|undefined} defaultValue Used for features the expression does not evaluate to a number for.
+   * @returns {number|undefined|function(BufferPrimitive): (number|undefined)}
    * @protected
    * @ignore
    */
@@ -144,6 +149,34 @@ class Symbolizer {
       oneTimeWarning(
         `vector-style-color-${value}`,
         `Expression "${value}" did not evaluate to a color for a feature; using ${defaultValue.toCssColorString()}.`,
+      );
+      return defaultValue;
+    };
+  }
+
+  /**
+   * @param {Cartesian3|string|undefined} value A vector, or an expression evaluating to a <code>vec3</code>.
+   * @param {Cartesian3|undefined} defaultValue Used for features the expression does not evaluate to a vector for.
+   * @returns {Cartesian3|undefined|function(BufferPrimitive): (Cartesian3|undefined)}
+   * @protected
+   * @ignore
+   */
+  static _createCartesian3Style(value, defaultValue) {
+    if (typeof value !== "string") {
+      return value;
+    }
+
+    const expression = new Expression(value);
+    const result = new Cartesian3();
+    return (primitive) => {
+      if (
+        expression.evaluate(primitive.pickObject, result) instanceof Cartesian3
+      ) {
+        return result;
+      }
+      oneTimeWarning(
+        `vector-style-vec3-${value}`,
+        `Expression "${value}" did not evaluate to a vec3 for a feature; using ${defaultValue}.`,
       );
       return defaultValue;
     };

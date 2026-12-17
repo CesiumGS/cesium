@@ -217,17 +217,26 @@ class ModelInstanceCollection {
           `options.instances[${i}].modelMatrix must have a positive scale on every axis.`,
         );
       }
+      const size = instances[i].size;
+      if (defined(size) && !(size > 0.0)) {
+        throw new DeveloperError(
+          `options.instances[${i}].size must be greater than 0.0.`,
+        );
+      }
     }
     //>>includeEnd('debug');
 
     const instanceTransforms = new Array(instances.length);
+    const instanceSizes = new Array(instances.length);
     for (let i = 0; i < instances.length; i++) {
       instanceTransforms[i] = Matrix4.clone(instances[i].modelMatrix);
+      instanceSizes[i] = instances[i].size;
     }
 
     const gltfResource = Resource.createIfNeeded(options.url);
     const loader = new InstancedModelLoader({
       instanceTransforms,
+      instanceSizes,
       gltfLoaderOptions: {
         gltfResource,
         asynchronous: options.asynchronous,
@@ -266,6 +275,7 @@ class ModelInstanceCollection {
 /**
  * @typedef {object} ModelInstanceCollection.Instance
  * @property {Matrix4} modelMatrix The 4x4 transformation matrix that transforms the instance from model to world coordinates. Must have a positive scale on every axis.
+ * @property {number} [size] The largest dimension of the model's bounding box, in meters, before <code>modelMatrix</code> applies. When undefined, the model is drawn in its own units.
  */
 
 export default ModelInstanceCollection;

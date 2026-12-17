@@ -214,6 +214,76 @@ describe(
       expect({ scene, time }).notToRender(background);
     });
 
+    it("scales instances with a size to that size", async function () {
+      const enuA = FixedFrameTransforms.eastNorthUpToFixedFrame(positionA);
+      const enuB = FixedFrameTransforms.eastNorthUpToFixedFrame(positionB);
+      const eastOf = (enu) =>
+        Matrix4.multiplyByPoint(
+          enu,
+          new Cartesian3(3.0, 0.0, 0.0),
+          new Cartesian3(),
+        );
+
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [{ modelMatrix: enuA, size: 10.0 }, { modelMatrix: enuB }],
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      scene.camera.lookAt(eastOf(enuA), new HeadingPitchRange(0.0, 0.0, 20.0));
+      expect({ scene, time }).notToRender(background);
+
+      scene.camera.lookAt(eastOf(enuB), new HeadingPitchRange(0.0, 0.0, 20.0));
+      expect({ scene, time }).toRender(background);
+    });
+
+    it("applies the scale of the model matrix after the size", async function () {
+      const enu = FixedFrameTransforms.eastNorthUpToFixedFrame(positionA);
+      const eastOfInstance = Matrix4.multiplyByPoint(
+        enu,
+        new Cartesian3(3.0, 0.0, 0.0),
+        new Cartesian3(),
+      );
+
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [
+          {
+            modelMatrix: Matrix4.multiplyByUniformScale(
+              enu,
+              10.0,
+              new Matrix4(),
+            ),
+            size: 1.0,
+          },
+        ],
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      scene.camera.lookAt(
+        eastOfInstance,
+        new HeadingPitchRange(0.0, 0.0, 20.0),
+      );
+      expect({ scene, time }).notToRender(background);
+    });
+
+    it("rejects instances with a size that is not positive", async function () {
+      await expectAsync(
+        ModelInstanceCollection.fromGltfAsync({
+          url: boxUrl,
+          instances: [{ modelMatrix: Matrix4.IDENTITY, size: 0.0 }],
+        }),
+      ).toBeRejectedWithDeveloperError();
+    });
+
     it("applies the glTF node hierarchy to each instance", async function () {
       const modelMatrix = Matrix4.fromTranslation(positionA);
 

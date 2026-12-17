@@ -4,6 +4,7 @@ import {
   Cartesian3,
   FixedFrameTransforms,
   HeadingPitchRoll,
+  Math as CesiumMath,
   Matrix4,
   defined,
   oneTimeWarning,
@@ -23,7 +24,12 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {BufferPointCollection} collection The points drawn by the vector primitive.
  * @property {string|Resource|function(BufferPoint): (string|Resource|undefined)} url The url of the glTF model drawn at each point. Points without a url are not drawn. A relative url is resolved against the tile content the point's feature was loaded from, if any. Models of features loaded from tile content use the glTF up and forward axes of the tileset.
  * @property {number|function(BufferPoint): number} [scale=1.0] Uniform scale of each model. Points with a scale that is not positive are not drawn.
+ * @property {number|function(BufferPoint): (number|undefined)} [size] Largest dimension of each model's bounding box, in meters, before <code>scale</code> applies. Points without a size draw the model in its own units, and points with a size that is not positive are not drawn.
  * @property {number|function(BufferPoint): number} [heading=0.0] Heading of each model, in radians, as in {@link HeadingPitchRoll#heading}.
+ * @property {number|function(BufferPoint): number} [pitch=0.0] Pitch of each model, in radians, as in {@link HeadingPitchRoll#pitch}.
+ * @property {number|function(BufferPoint): number} [roll=0.0] Roll of each model, in radians, as in {@link HeadingPitchRoll#roll}.
+ * @property {Cartesian3|function(BufferPoint): (Cartesian3|undefined)} [forward] Direction the front of each model points along, in the local east-north-up frame at its point. When defined, <code>heading</code> and <code>pitch</code> are ignored. Points whose direction is zero are not drawn.
+ * @property {Cartesian3|function(BufferPoint): Cartesian3} [offset=Cartesian3.ZERO] Translation of each model from its point, in meters in the local east-north-up frame.
  * @property {function(BufferPoint): boolean} [filter] Whether each point is drawn. Points hidden with {@link BufferPrimitive#show} are never drawn.
  * @property {boolean} [show=true] Whether the vector primitive is drawn.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
@@ -45,7 +51,7 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {string|Resource} url
  * @property {Axis|undefined} upAxis
  * @property {Axis|undefined} forwardAxis
- * @property {Array<{modelMatrix: Matrix4}>} instances
+ * @property {Array<{modelMatrix: Matrix4, size: number|undefined}>} instances
  * @ignore
  */
 
@@ -53,6 +59,8 @@ import VectorPrimitive from "./VectorPrimitive.js";
 const point = new BufferPoint();
 const position = new Cartesian3();
 const headingPitchRoll = new HeadingPitchRoll();
+const eastNorthUp = new Matrix4();
+const offset = new Cartesian3();
 
 /**
  * Draws a glTF model at each point of a {@link BufferPointCollection}. Points
@@ -87,7 +95,12 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
     this.url = options.url;
     this.scale = options.scale ?? 1.0;
+    this.size = options.size;
     this.heading = options.heading ?? 0.0;
+    this.pitch = options.pitch ?? 0.0;
+    this.roll = options.roll ?? 0.0;
+    this.forward = options.forward;
+    this.offset = options.offset ?? Cartesian3.ZERO;
     this.filter = options.filter;
   }
 
@@ -131,6 +144,21 @@ class ModelVectorPrimitive extends VectorPrimitive {
   }
 
   /**
+   * Largest dimension of each model's bounding box, in meters, before
+   * {@link ModelVectorPrimitive#scale} applies. When undefined, each model is
+   * drawn in its own units. Points with a size that is not positive are not
+   * drawn.
+   * @type {undefined|number|function(BufferPoint): (number|undefined)}
+   */
+  get size() {
+    return this._getStyle("size");
+  }
+
+  set size(value) {
+    this._setStyle("size", value);
+  }
+
+  /**
    * Heading of each model, in radians, as in {@link HeadingPitchRoll#heading}.
    * @type {number|function(BufferPoint): number}
    * @default 0.0
@@ -141,6 +169,61 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
   set heading(value) {
     this._setStyle("heading", value);
+  }
+
+  /**
+   * Pitch of each model, in radians, as in {@link HeadingPitchRoll#pitch}.
+   * @type {number|function(BufferPoint): number}
+   * @default 0.0
+   */
+  get pitch() {
+    return this._getStyle("pitch");
+  }
+
+  set pitch(value) {
+    this._setStyle("pitch", value);
+  }
+
+  /**
+   * Roll of each model, in radians, as in {@link HeadingPitchRoll#roll}.
+   * @type {number|function(BufferPoint): number}
+   * @default 0.0
+   */
+  get roll() {
+    return this._getStyle("roll");
+  }
+
+  set roll(value) {
+    this._setStyle("roll", value);
+  }
+
+  /**
+   * Direction the front of each model points along, in the local
+   * east-north-up frame at its point. When defined,
+   * {@link ModelVectorPrimitive#heading} and {@link ModelVectorPrimitive#pitch}
+   * are ignored. Points whose direction is zero are not drawn.
+   * @type {undefined|Cartesian3|function(BufferPoint): (Cartesian3|undefined)}
+   */
+  get forward() {
+    return this._getStyle("forward");
+  }
+
+  set forward(value) {
+    this._setStyle("forward", value);
+  }
+
+  /**
+   * Translation of each model from its point, in meters in the local
+   * east-north-up frame.
+   * @type {Cartesian3|function(BufferPoint): Cartesian3}
+   * @default Cartesian3.ZERO
+   */
+  get offset() {
+    return this._getStyle("offset");
+  }
+
+  set offset(value) {
+    this._setStyle("offset", value);
   }
 
   /**
@@ -203,9 +286,28 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
       const url = VectorPrimitive._evaluate(this.url, point);
       const scale = VectorPrimitive._evaluate(this.scale, point);
-      if (!defined(url) || url === "" || !(scale > 0.0)) {
+      const size = VectorPrimitive._evaluate(this.size, point);
+      if (
+        !defined(url) ||
+        url === "" ||
+        !(scale > 0.0) ||
+        (defined(size) && !(size > 0.0))
+      ) {
         continue;
       }
+      const forward = VectorPrimitive._evaluate(this.forward, point);
+      if (defined(forward)) {
+        if (!headingPitchFromDirection(forward, headingPitchRoll)) {
+          continue;
+        }
+      } else {
+        headingPitchRoll.heading = VectorPrimitive._evaluate(
+          this.heading,
+          point,
+        );
+        headingPitchRoll.pitch = VectorPrimitive._evaluate(this.pitch, point);
+      }
+      headingPitchRoll.roll = VectorPrimitive._evaluate(this.roll, point);
 
       const key =
         url instanceof Resource ? url.getUrlComponent(true, true) : url;
@@ -227,7 +329,16 @@ class ModelVectorPrimitive extends VectorPrimitive {
         point.getPosition(position),
         position,
       );
-      headingPitchRoll.heading = VectorPrimitive._evaluate(this.heading, point);
+      Cartesian3.clone(VectorPrimitive._evaluate(this.offset, point), offset);
+      if (!Cartesian3.equals(offset, Cartesian3.ZERO)) {
+        FixedFrameTransforms.eastNorthUpToFixedFrame(
+          position,
+          undefined,
+          eastNorthUp,
+        );
+        Matrix4.multiplyByPointAsVector(eastNorthUp, offset, offset);
+        Cartesian3.add(position, offset, position);
+      }
       const modelMatrix = FixedFrameTransforms.headingPitchRollToFixedFrame(
         position,
         headingPitchRoll,
@@ -236,7 +347,7 @@ class ModelVectorPrimitive extends VectorPrimitive {
         new Matrix4(),
       );
       Matrix4.multiplyByUniformScale(modelMatrix, scale, modelMatrix);
-      batch.instances.push({ modelMatrix });
+      batch.instances.push({ modelMatrix, size });
     }
     return batches;
   }
@@ -256,6 +367,29 @@ function createRenderContext(collection) {
     models: [],
     destroy: destroyRenderContext,
   };
+}
+
+/**
+ * Sets the heading and pitch that point a model's front along a direction in
+ * the local east-north-up frame.
+ *
+ * @param {Cartesian3} direction
+ * @param {HeadingPitchRoll} result
+ * @returns {boolean} False if the direction is zero.
+ * @ignore
+ */
+function headingPitchFromDirection(direction, result) {
+  const horizontal = Math.hypot(direction.x, direction.y);
+  if (horizontal === 0.0 && direction.z === 0.0) {
+    return false;
+  }
+  // A model at zero heading faces east, and positive heading turns it clockwise.
+  result.heading =
+    horizontal === 0.0
+      ? 0.0
+      : CesiumMath.zeroToTwoPi(Math.atan2(-direction.y, direction.x));
+  result.pitch = Math.atan2(direction.z, horizontal);
+  return true;
 }
 
 /**
