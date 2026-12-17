@@ -5,7 +5,8 @@
       "type": "Feature",
       "properties": {
         "name": "Well",
-        "kind": "well"
+        "kind": "well",
+        "model": "../../../models/CesiumBalloon/CesiumBalloon.glb"
       },
       "geometry": {
         "type": "Point",

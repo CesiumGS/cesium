@@ -1,0 +1,8 @@
+title: Vector Styling - Dev
+description: Draw point features from GeoJSON, 3D Tiles, and Mapbox Vector Tiles with VectorStyle rules, symbology layers, circle and model symbolizers, and show or hide feature layers and styles.
+labels:
+  - 3D Tiles
+  - Vector Tiles
+  - Vectors
+  - Development
+development: true
