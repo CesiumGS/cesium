@@ -497,18 +497,11 @@ class Conditional3DTileContent {
       return;
     }
 
-    let allReady = true;
-    for (const uri of activeContentUris) {
-      const contentHandle = this._contentHandles.get(uri);
-      if (!defined(contentHandle)) {
-        continue;
-      }
-      const content = contentHandle.tryGetContent();
-      if (!defined(content) || !content.ready) {
-        allReady = false;
-      }
-    }
-    if (allReady) {
+    // The 'ready' getter will check all active content
+    // uris, and see if they are 'ready'. If all of them
+    // are 'ready', then then they will become the
+    // 'rendered' URIs.
+    if (this.ready) {
       this._renderedContentUris = activeContentUris;
     }
   }

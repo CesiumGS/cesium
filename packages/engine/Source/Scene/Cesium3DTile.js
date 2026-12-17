@@ -287,6 +287,7 @@ function Cesium3DTile(tileset, baseResource, header, parent) {
   this._contentState = undefined;
   this._expiredContent = undefined;
   this._serverKey = undefined;
+  this._featureLayer = undefined;
   initializeContent(this, baseResource, header);
 
   /**
