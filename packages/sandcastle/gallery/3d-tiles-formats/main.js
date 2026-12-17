@@ -151,15 +151,9 @@ Cesium.knockout
 
     resourceToLoad = options.resource;
     try {
-      if (resourceToLoad.endsWith(".tileset.gltf")) {
-        tileset = await Cesium.Cesium3DTileset.fromGltf(resourceToLoad, {
-          enableDebugWireframe: true,
-        });
-      } else {
-        tileset = await Cesium.Cesium3DTileset.fromUrl(resourceToLoad, {
-          enableDebugWireframe: true,
-        });
-      }
+      tileset = await Cesium.Cesium3DTileset.fromUrl(resourceToLoad, {
+        enableDebugWireframe: true,
+      });
       if (options.resource !== resourceToLoad) {
         // Another tileset was loaded. Discard the result.
         return;

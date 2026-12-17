@@ -1,7 +1,6 @@
 // @ts-check
 
-import { Color, defined, oneTimeWarning } from "@cesium/core";
-import BlendOption from "./BlendOption.js";
+import { Color, oneTimeWarning } from "@cesium/core";
 import BufferPointCollection from "./BufferPointCollection.js";
 import CircleVectorPrimitive from "./CircleVectorPrimitive.js";
 import Expression from "./Expression.js";
@@ -16,7 +15,6 @@ import Expression from "./Expression.js";
  * @property {Color|string} [color=Color.WHITE] Fill color of each circle.
  * @property {Color|string} [outlineColor=Color.BLACK] Outline color of each circle.
  * @property {number|string} [outlineWidth=0.0] Outline width of each circle, in pixels.
- * @property {BlendOption} [blendOption=BlendOption.TRANSLUCENT] Determines how the circles are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
@@ -70,12 +68,6 @@ class CircleSymbolizer {
     this._outlineWidth = options.outlineWidth ?? 0.0;
 
     /**
-     * @type {BlendOption}
-     * @private
-     */
-    this._blendOption = options.blendOption ?? BlendOption.TRANSLUCENT;
-
-    /**
      * Shared by every primitive the symbolizer creates, so expressions are parsed once.
      * @private
      */
@@ -84,7 +76,6 @@ class CircleSymbolizer {
       color: createColorStyle(this._color, Color.WHITE),
       outlineColor: createColorStyle(this._outlineColor, Color.BLACK),
       outlineWidth: createNumberStyle(this._outlineWidth, 0.0),
-      blendOption: this._blendOption,
     };
   }
 
@@ -125,15 +116,6 @@ class CircleSymbolizer {
   }
 
   /**
-   * Determines how the circles are blended with the scene.
-   * @type {BlendOption}
-   * @readonly
-   */
-  get blendOption() {
-    return this._blendOption;
-  }
-
-  /**
    * Creates one vector primitive that draws the collection for several rules
    * whose symbolizers are of this type, or returns undefined if the collection
    * does not hold points. Each point is drawn with the symbolizer of the rule
@@ -156,21 +138,10 @@ class CircleSymbolizer {
       ? [/** @type {CircleSymbolizer} */ (symbolizersByRule.get(0))]
       : [...symbolizersByRule.values()];
     const fallback = symbolizers[0];
-
-    // The filter runs before the style callbacks for each point, so they reuse its match.
-    /** @type {*} */
-    let matchedFeature;
-    /** @type {CircleSymbolizer|undefined} */
-    let matchedSymbolizer;
-    const filter = (/** @type {BufferPrimitive} */ point) => {
-      matchedFeature = point.pickObject;
-      matchedSymbolizer = symbolizersByRule.get(matchRule(matchedFeature));
-      return defined(matchedSymbolizer);
-    };
+    const filter = (/** @type {BufferPrimitive} */ point) =>
+      symbolizersByRule.has(matchRule(point.pickObject));
     const getSymbolizer = (/** @type {BufferPrimitive} */ point) =>
-      (point.pickObject === matchedFeature ? matchedSymbolizer : undefined) ??
-      symbolizersByRule.get(matchRule(point.pickObject)) ??
-      fallback;
+      symbolizersByRule.get(matchRule(point.pickObject)) ?? fallback;
 
     /**
      * @param {"radius"|"color"|"outlineColor"|"outlineWidth"} name
@@ -196,7 +167,6 @@ class CircleSymbolizer {
       color: createStyle("color"),
       outlineColor: createStyle("outlineColor"),
       outlineWidth: createStyle("outlineWidth"),
-      blendOption: fallback._blendOption,
       filter: drawsAll ? undefined : filter,
     });
   }

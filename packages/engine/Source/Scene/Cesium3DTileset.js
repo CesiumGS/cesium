@@ -2442,12 +2442,12 @@ async function createTilesetFromJson(resource, tilesetJson, options) {
  *
  * @see Cesium3DTileset#fromIonAssetId
  *
- * @deprecated Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.149 and will be removed in 1.152. Use {@link Cesium3DTileset.fromUrl} instead.
+ * @deprecated Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.148.1 and will be removed in 1.152. Use {@link Cesium3DTileset.fromUrl} instead.
  */
 Cesium3DTileset.fromGltf = async function (url, options) {
   deprecationWarning(
     "Cesium3DTileset.fromGltf",
-    "Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.149 and will be removed in 1.152. Use Cesium3DTileset.fromUrl instead.",
+    "Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.148.1 and will be removed in 1.152. Use Cesium3DTileset.fromUrl instead.",
   );
   return Cesium3DTileset.fromUrl(url, options);
 };
@@ -4394,6 +4394,8 @@ Cesium3DTileset.checkSupportedExtensions = function (extensionsRequired) {
   }
 };
 
+// Add each extension to the glTF types in @cesium/gltf; see the "Generated glTF types"
+// section of packages/gltf/README.md.
 Cesium3DTileset.supportedGltfExtensions = {
   "3DTILES_tileset": true,
   "3DTILES_implicit_tiling": true,

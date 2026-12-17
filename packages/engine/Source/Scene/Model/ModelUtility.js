@@ -346,6 +346,8 @@ ModelUtility.sanitizeGlslIdentifier = function (identifier) {
 };
 
 // Keep the list of supported extensions in the Model.js class docstring in sync with this object.
+// Also add each extension to the glTF types in @cesium/gltf; see the "Generated glTF types"
+// section of packages/gltf/README.md.
 ModelUtility.supportedExtensions = {
   AGI_articulations: true,
   CESIUM_mesh_vector: true,
@@ -364,10 +366,8 @@ ModelUtility.supportedExtensions = {
   EXT_structural_metadata: true,
   EXT_texture_webp: true,
   EXT_voxels: true,
-  KHR_blend: true,
   KHR_draco_mesh_compression: true,
   KHR_implicit_shapes: true,
-  KHR_materials_common: true,
   KHR_materials_pbrSpecularGlossiness: true,
   KHR_materials_specular: true,
   KHR_materials_anisotropy: true,
@@ -377,7 +377,6 @@ ModelUtility.supportedExtensions = {
   KHR_mesh_quantization: true,
   KHR_mesh_primitive_restart: true,
   KHR_meshopt_compression: true,
-  KHR_techniques_webgl: true,
   KHR_texture_basisu: true,
   KHR_texture_transform: true,
   KHR_gaussian_splatting: true,

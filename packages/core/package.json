@@ -1,6 +1,6 @@
 {
   "name": "@cesium/core",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Math, geometry, time, and utility primitives for CesiumJS.",
   "keywords": [
     "3D",
