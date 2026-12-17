@@ -2,18 +2,20 @@ import * as Cesium from "cesium";
 import Sandcastle from "Sandcastle";
 
 // To try other data, change these values.
-const layeredTilesetUrl =
-  "../../SampleData/Cesium3DTiles/Layers/geojson/tileset.json";
-// Layers that start hidden; their tiles are requested once toggled on.
+// Alternative: "../../SampleData/Cesium3DTiles/Layers/models/tileset.json" with modelScale 8.0.
+const tilesetUrl = "../../SampleData/Cesium3DTiles/Layers/geojson/tileset.json";
+// Hidden until toggled on.
 const initiallyHiddenLayers = ["Mixed SE"];
-const modelsTilesetUrl =
-  "../../SampleData/Cesium3DTiles/Layers/models/tileset.json";
-// The feature property that holds the model url.
+// Feature property holding the model url.
 const modelProperty = "model";
-// Model urls that match are drawn as models, and the rest as circles.
-const modelPattern = "id=[0-9]*[05]$";
+// Model urls to draw, e.g. "id=[0-9]*[05]$"; other points are circles.
+const modelPattern = ".*";
+const modelScale = 3.0;
+// [longitude, latitude, height] to look at; if undefined, zooms to the tileset.
+const viewTarget = undefined;
+const viewRange = 400.0;
 const mvtUrl = "https://demotiles.maplibre.org/tiles/{z}/{x}/{y}.pbf";
-// Colors of lines and polygons by feature layer name, as CSS colors.
+// Line and polygon colors by layer name.
 const layerColors = {
   "Lines NE": "gold",
   "Polygons SW": "rgba(50, 205, 50, 0.5)",
@@ -21,7 +23,6 @@ const layerColors = {
   countries: "wheat",
   geolines: "cyan",
 };
-// Lines and polygons of other layers, or of no layer.
 const defaultLayerColor = "rgba(255, 255, 255, 0.5)";
 const lineWidth = 3.0;
 
@@ -35,7 +36,7 @@ function showRequests() {
   requestsElement.textContent = `Tile requests: ${requests.tiles}, model requests: ${requests.models}`;
 }
 
-// Requests under the directory of the loaded tileset or tile url template are tile requests.
+// Requests under this directory count as tile requests.
 let tileDirectory;
 
 function directoryOf(url) {
@@ -44,10 +45,6 @@ function directoryOf(url) {
 
 const truckUrl = new URL(
   "../../SampleData/models/CesiumMilkTruck/CesiumMilkTruck.glb",
-  window.location.href,
-).href;
-const balloonUrl = new URL(
-  "../../SampleData/models/CesiumBalloon/CesiumBalloon.glb",
   window.location.href,
 ).href;
 
@@ -59,7 +56,7 @@ const options = {
 
 let source;
 
-// Lines and polygons use Cesium3DTileStyle until VectorStyle has line and polygon symbolizers.
+// VectorStyle has no line or polygon symbolizers yet.
 function createLayerStyle() {
   const defaultColor = Cesium.Color.fromCssColorString(defaultLayerColor);
   const colors = new Map(
@@ -68,7 +65,7 @@ function createLayerStyle() {
       Cesium.Color.fromCssColorString(color),
     ]),
   );
-  // A custom expression reads the feature's layer, which the styling language cannot.
+  // The styling language cannot read a feature's layer.
   const evaluate = (feature, result) =>
     Cesium.Color.clone(
       colors.get(feature.featureLayer?.name) ?? defaultColor,
@@ -80,7 +77,7 @@ function createLayerStyle() {
   });
 }
 
-// A white halo below a point. Opaque layers are ordered by zIndex.
+// Opaque layers are drawn in zIndex order.
 function haloAndPoint(color) {
   return [
     new Cesium.SymbologyLayer({
@@ -129,7 +126,7 @@ function compile(layer) {
   return group;
 }
 
-// A compiled style can't be changed, so compile a new one.
+// Compiled styles are immutable.
 function restyle() {
   for (const group of source.groups) {
     scene.primitives.remove(group);
@@ -250,11 +247,11 @@ async function loadGeoJson() {
   });
 }
 
-async function loadLayeredTileset() {
+async function loadTileset() {
   reset();
-  tileDirectory = directoryOf(layeredTilesetUrl);
-  // Lines and polygons are draped on the globe and terrain; points are not clamped yet.
-  const tileset = await Cesium.Cesium3DTileset.fromUrl(layeredTilesetUrl, {
+  tileDirectory = directoryOf(tilesetUrl);
+  // Points are not clamped.
+  const tileset = await Cesium.Cesium3DTileset.fromUrl(tilesetUrl, {
     vectorGeoJson: true,
     heightReference: Cesium.HeightReference.CLAMP_TO_GROUND,
     scene: scene,
@@ -268,14 +265,13 @@ async function loadLayeredTileset() {
       new Cesium.VectorStyle({
         rules: [
           new Cesium.VectorStyleRule({
-            condition: "${kind} === 'well'",
+            condition: `\${${modelProperty}} !== undefined && regExp('${modelPattern}').test(\${${modelProperty}})`,
             symbolizers: modelOrCircle(
-              { url: new Cesium.Resource({ url: balloonUrl }), scale: 3.0 },
+              { url: `\${${modelProperty}}`, scale: modelScale },
               "color('dodgerblue')",
             ),
           }),
           new Cesium.VectorStyleRule({
-            condition: "${kind} === 'hydrant'",
             symbologyLayers: haloAndPoint("color('crimson')"),
           }),
         ],
@@ -291,54 +287,23 @@ async function loadLayeredTileset() {
     compile(layer);
   }
 
-  viewer.zoomTo(
-    tileset,
-    new Cesium.HeadingPitchRange(0, -Cesium.Math.PI_OVER_TWO, 0),
-  );
-}
-
-// Each point references its own model url.
-async function loadReferencedModels() {
-  reset();
-  tileDirectory = directoryOf(modelsTilesetUrl);
-  const tileset = await Cesium.Cesium3DTileset.fromUrl(modelsTilesetUrl, {
-    vectorGeoJson: true,
-  });
-  source = {
-    primitive: scene.primitives.add(tileset),
-    groups: [],
-    styledLayers: [],
-    createStyle: () =>
-      new Cesium.VectorStyle({
-        rules: [
-          new Cesium.VectorStyleRule({
-            condition: `regExp('${modelPattern}').test(\${${modelProperty}})`,
-            symbolizers: modelOrCircle(
-              { url: `\${${modelProperty}}`, scale: 8.0 },
-              "color('orange')",
-            ),
-          }),
-          new Cesium.VectorStyleRule({
-            symbolizers: [
-              new Cesium.CircleSymbolizer({
-                radius: 6,
-                color: "color('orange')",
-              }),
-            ],
-          }),
-        ],
-      }),
-  };
-
-  const layers = tileset.featureLayers;
-  for (let i = 0; i < layers.length; i++) {
-    const layer = layers.get(i);
-    source.styledLayers.push(layer);
-    addLayerToggle(layer);
-    compile(layer);
+  if (Cesium.defined(viewTarget)) {
+    viewer.camera.lookAt(
+      Cesium.Cartesian3.fromDegrees(
+        viewTarget[0],
+        viewTarget[1],
+        viewTarget[2],
+      ),
+      new Cesium.HeadingPitchRange(
+        0.0,
+        Cesium.Math.toRadians(-35.0),
+        viewRange,
+      ),
+    );
+    viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);
+  } else {
+    viewer.zoomTo(tileset);
   }
-
-  viewer.zoomTo(tileset);
 }
 
 // MVT layers are added as their tiles load.
@@ -396,11 +361,7 @@ async function loadMvt() {
 Sandcastle.addToolbarMenu(
   [
     { text: "GeoJSON", onselect: loadGeoJson },
-    {
-      text: "3D Tiles (layered GeoJSON content)",
-      onselect: loadLayeredTileset,
-    },
-    { text: "3D Tiles (referenced models)", onselect: loadReferencedModels },
+    { text: "3D Tiles", onselect: loadTileset },
     { text: "Mapbox Vector Tiles", onselect: loadMvt },
   ],
   "sourceMenu",
