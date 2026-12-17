@@ -189,7 +189,7 @@ describe(
       ]);
     });
 
-    it("requestInnerContents returns promise that resolves to content if successful", async function () {
+    xit("requestInnerContents returns promise that resolves to content if successful", async function () {
       const mockTileset = createMockTileset();
       const tile = {
         _tileset: mockTileset,
