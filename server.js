@@ -18,14 +18,10 @@ import {
   createIndexJs,
   getWorkspaces,
 } from "./scripts/build-utilities.js";
-import {
-  createCesiumJs,
-  createCombinedSpecList,
-  buildCesium,
-} from "./scripts/build.js";
+import { createCombinedSpecList, buildCesium } from "./scripts/build.js";
 
 /** @import {BuildContext} from "esbuild"; */
-/** @import {CesiumBundles, Workspace} from "./scripts/build-utilities.js"; */
+/** @import {CesiumBundles, FileGlobs, Workspace} from "./scripts/build-utilities.js"; */
 
 const argv = await yargs(process.argv)
   .options({
@@ -77,7 +73,7 @@ function formatTimeSinceInSeconds(start) {
  * @property {BuildContext} specs
  * @property {BuildContext} testWorkers
  * @property {Record<string, CesiumBundles>} packages Bundles for each published workspace package, keyed by workspace name.
- * @property {Record<string, string[]>} packageSourceGlobs Each published workspace's Source globs, keyed by workspace name.
+ * @property {Record<string, FileGlobs | undefined>} packageSourceGlobs Source globs of each published workspace whose index.js is generated, keyed by workspace name.
  */
 
 /**
@@ -92,7 +88,7 @@ async function generateDevelopmentBuild() {
 
   /** @type {Record<string, CesiumBundles>} */
   const packageContexts = {};
-  /** @type {Record<string, string[]>} */
+  /** @type {Record<string, FileGlobs>} */
   const packageSourceGlobs = {};
   for (let i = 0; i < workspaces.length; i++) {
     const workspace = workspaces[i];
@@ -296,6 +292,18 @@ const throttle = (callback) => {
       "/Build/CesiumUnminified/Workers/*file.js",
       contexts.workers,
     );
+    const testWorkersCache = createRoute(
+      app,
+      "TestWorkers/*",
+      "/Build/Specs/TestWorkers/*file",
+      contexts.testWorkers,
+    );
+    const specsCache = createRoute(
+      app,
+      "Specs/*",
+      "/Build/Specs/*file",
+      contexts.specs,
+    );
     function clearTopLevelCaches() {
       esmCache.clear();
       iifeCache.clear();
@@ -335,10 +343,18 @@ const throttle = (callback) => {
           );
           clearTopLevelCaches();
           packageBundleCaches[workspace].clear();
+          specsCache.clear();
         });
       }
 
-      const sourceWatcher = chokidar.watch([`packages/${workspace}/Source`], {
+      const sourceGlobs = contexts.packageSourceGlobs[workspace];
+      /** @type {string[]} */
+      const watchedPaths = [`packages/${workspace}/Source`];
+      // A hand-maintained index.js isn't regenerated from Source, so watch it directly.
+      if (!sourceGlobs) {
+        watchedPaths.push(`packages/${workspace}/index.js`);
+      }
+      const sourceWatcher = chokidar.watch(watchedPaths, {
         ignored: [
           `packages/${workspace}/Source/Shaders`,
           `packages/${workspace}/Source/ThirdParty`,
@@ -351,31 +367,21 @@ const throttle = (callback) => {
       sourceWatcher.on("all", async () => {
         clearTopLevelCaches();
         packageBundleCaches[workspace].clear();
+        specsCache.clear();
 
-        await createIndexJs(
-          /** @type {Workspace} */ (workspace),
-          contexts.packageSourceGlobs[workspace],
-        );
-        await createCesiumJs();
+        if (sourceGlobs) {
+          await createIndexJs(
+            /** @type {Workspace} */ (workspace),
+            sourceGlobs,
+          );
+        }
       });
     }
 
-    const testWorkersCache = createRoute(
-      app,
-      "TestWorkers/*",
-      "/Build/Specs/TestWorkers/*file",
-      contexts.testWorkers,
-    );
     chokidar
       .watch(["Specs/TestWorkers/*.js"], { ignoreInitial: true })
       .on("all", testWorkersCache.clear);
 
-    const specsCache = createRoute(
-      app,
-      "Specs/*",
-      "/Build/Specs/*file",
-      contexts.specs,
-    );
     const specWatcher = chokidar.watch(
       [
         ...workspaces.map((workspace) => `packages/${workspace}/Specs`),

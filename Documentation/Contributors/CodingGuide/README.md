@@ -225,6 +225,13 @@ When referencing external documentation and examples — including TypeScript do
    const x = "hello world"; // good
    const x = /** @type {string} */ ("hello world"); // bad
    ```
+7. **Use the generated glTF types for glTF JSON.** `@cesium/gltf` exports types generated from the glTF JSON Schemas, such as `Gltf2`, `Gltf2.Accessor`, and `EXT_structural_metadata.Mesh.Primitive`. Use them for glTF JSON in place of `object` or a hand-written type:
+
+   ```javascript
+   /** @import { Gltf2 } from "@cesium/gltf"; */
+   ```
+
+   If code reads an extension that has no generated type, add the extension to the generated types. See [Generated glTF types](../../../packages/gltf/README.md#generated-gltf-types).
 
 ## Units
 

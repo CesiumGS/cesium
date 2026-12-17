@@ -589,6 +589,9 @@ function createPickObject(
     },
     parentPrimitive: loader,
     properties,
+    getPropertyInherited(/** @type {string} */ name) {
+      return Object.hasOwn(properties, name) ? properties[name] : undefined;
+    },
     get featureLayer() {
       return loader._featureLayer;
     },

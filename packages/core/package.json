@@ -1,6 +1,6 @@
 {
   "name": "@cesium/core",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "description": "Math, geometry, time, and utility primitives for CesiumJS.",
   "keywords": [
     "3D",
@@ -17,6 +17,7 @@
     "index.js",
     "index.d.ts",
     "Source",
+    "!Source/**/*.ts",
     "README.md",
     "LICENSE.md"
   ],
@@ -34,7 +35,7 @@
   "type": "module",
   "scripts": {
     "build": "gulp build --workspace @cesium/core",
-    "build-ts": "gulp buildTs --workspace @cesium/core",
+    "build-ts": "gulp runTsdJsdoc --workspace @cesium/core",
     "coverage": "gulp coverage --workspace @cesium/core",
     "tsc": "gulp tsc --workspace @cesium/core",
     "test": "gulp test --workspace @cesium/core",
