@@ -13,13 +13,17 @@ void main(void)
     float logDepthOrDepth = czm_branchFreeTernary(czm_sceneMode == czm_sceneMode2D, gl_FragCoord.z, czm_unpackDepth(texture(czm_globeDepthTexture, gl_FragCoord.xy / czm_viewport.zw)));
     vec3 ecStart = vec3(v_endEcAndStartEcX.w, v_texcoordNormalizationAndStartEcYZ.zw);
 
+    // Fragments outside the line are discarded after the material: a material may take derivatives (fwidth),
+    // and those are undefined once a fragment of the 2x2 block has been discarded.
+    bool outside = false;
+
     // Discard for sky
     if (logDepthOrDepth == 0.0) {
 #ifdef DEBUG_SHOW_VOLUME
         out_FragColor = vec4(1.0, 0.0, 0.0, 0.5);
         return;
 #else // DEBUG_SHOW_VOLUME
-        discard;
+        outside = true;
 #endif // DEBUG_SHOW_VOLUME
     }
 
@@ -39,7 +43,7 @@ void main(void)
         out_FragColor = vec4(1.0, 0.0, 0.0, 0.5);
         return;
 #else // DEBUG_SHOW_VOLUME
-        discard;
+        outside = true;
 #endif // DEBUG_SHOW_VOLUME
     }
 
@@ -78,6 +82,10 @@ void main(void)
     czm_material material = czm_getMaterial(materialInput);
     out_FragColor = vec4(material.diffuse + material.emission, material.alpha);
 #endif // PER_INSTANCE_COLOR
+
+    if (outside) {
+        discard;
+    }
 
     // Premultiply alpha. Required for classification primitives on translucent globe.
     out_FragColor.rgb *= out_FragColor.a;
