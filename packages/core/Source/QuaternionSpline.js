@@ -1,9 +1,16 @@
+// @ts-check
+
 import Frozen from "./Frozen.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
 import Quaternion from "./Quaternion.js";
 import Spline from "./Spline.js";
 
+/**
+ * @param {QuaternionSpline} spline
+ * @returns {function(number, Quaternion=): Quaternion}
+ * @ignore
+ */
 function createEvaluateFunction(spline) {
   const points = spline.points;
   const times = spline.times;
@@ -27,6 +34,13 @@ function createEvaluateFunction(spline) {
 }
 
 /**
+ * @typedef {object} QuaternionSplineConstructorOptions
+ * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
+ *                The values are in no way connected to the clock time. They are the parameterization for the curve.
+ * @property {Quaternion[]} points The array of {@link Quaternion} control points.
+ */
+
+/**
  * A spline that uses spherical linear (slerp) interpolation to create a quaternion curve.
  * The generated curve is in the class C<sup>1</sup>.
  *
@@ -40,20 +54,18 @@ function createEvaluateFunction(spline) {
  */
 class QuaternionSpline extends Spline {
   /**
-   * @param {object} options Object with the following properties:
-   * @param {number[]} options.times An array of strictly increasing, unit-less, floating-point times at each point.
-   *                The values are in no way connected to the clock time. They are the parameterization for the curve.
-   * @param {Quaternion[]} options.points The array of {@link Quaternion} control points.
+   * @param {QuaternionSplineConstructorOptions} [options]
    *
    * @exception {DeveloperError} points and times are required
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be equal to points.length.
-  
    */
   constructor(options) {
     super();
 
-    options = options ?? Frozen.EMPTY_OBJECT;
+    options =
+      options ??
+      /** @type {QuaternionSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;

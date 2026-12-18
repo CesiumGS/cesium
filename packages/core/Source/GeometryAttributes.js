@@ -1,4 +1,8 @@
+// @ts-check
+
 import Frozen from "./Frozen.js";
+
+/** @import GeometryAttribute from "./GeometryAttribute.js"; */
 
 /**
  * Attributes, which make up a geometry's vertices.  Each property in this object corresponds to a
@@ -8,6 +12,15 @@ import Frozen from "./Frozen.js";
  * </p>
  */
 class GeometryAttributes {
+  /**
+   * @param {object} [options] Object with the following properties:
+   * @param {GeometryAttribute} [options.position] The 3D position attribute.
+   * @param {GeometryAttribute} [options.normal] The normal attribute.
+   * @param {GeometryAttribute} [options.st] The 2D texture coordinate attribute.
+   * @param {GeometryAttribute} [options.bitangent] The bitangent attribute.
+   * @param {GeometryAttribute} [options.tangent] The tangent attribute.
+   * @param {GeometryAttribute} [options.color] The color attribute.
+   */
   constructor(options) {
     options = options ?? Frozen.EMPTY_OBJECT;
 

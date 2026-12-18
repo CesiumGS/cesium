@@ -1,3 +1,5 @@
+// @ts-check
+
 import Cartesian2 from "./Cartesian2.js";
 import Cartesian3 from "./Cartesian3.js";
 import ComponentDatatype from "./ComponentDatatype.js";
@@ -6,6 +8,9 @@ import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
 import CesiumMath from "./Math.js";
 import AttributeType from "./AttributeType.js";
+
+/** @import Cartesian4 from "./Cartesian4.js"; */
+/** @import Color from "./Color.js"; */
 
 const RIGHT_SHIFT8 = 1.0 / 256.0;
 const LEFT_SHIFT16 = 65536.0;
@@ -79,6 +84,11 @@ AttributeCompression.octEncode = function (vector, result) {
 
 const octEncodeScratch = new Cartesian2();
 const uint8ForceArray = new Uint8Array(1);
+/**
+ * @param {number} value
+ * @returns {number}
+ * @ignore
+ */
 function forceUint8(value) {
   uint8ForceArray[0] = value;
   return uint8ForceArray[0];
@@ -348,6 +358,11 @@ AttributeCompression.decompressTextureCoordinates = function (
   return result;
 };
 
+/**
+ * @param {number} value
+ * @returns {number}
+ * @ignore
+ */
 function zigZagDecode(value) {
   return (value >> 1) ^ -(value & 1);
 }
@@ -430,6 +445,7 @@ AttributeCompression.dequantize = function (
   Check.defined("count", count);
   //>>includeEnd('debug');
 
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const componentsPerAttribute = AttributeType.getNumberOfComponents(type);
 
   const divisor = ComponentDatatype.getNormalizationDivisor(componentDatatype);
