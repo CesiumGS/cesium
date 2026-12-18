@@ -2,6 +2,7 @@
 
 import {
   Cartesian3,
+  ComponentDatatype,
   FixedFrameTransforms,
   HeadingPitchRoll,
   Math as CesiumMath,
@@ -40,6 +41,7 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {BufferPointCollection} collection
  * @property {BufferPrimitiveChangeTracker} changeTracker
  * @property {number} styleVersion
+ * @property {Matrix4} modelMatrix The collection's model matrix the instances were built with.
  * @property {Map<string, ModelSlot>} slots The models by url key.
  * @property {ModelInstanceCollection[]} models The models drawn in the last frame.
  * @property {function(): void} destroy
@@ -261,10 +263,13 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
     const tracker = renderContext.changeTracker;
     if (
+      tracker.full ||
       tracker.count > 0 ||
-      renderContext.styleVersion !== this._styleVersion
+      renderContext.styleVersion !== this._styleVersion ||
+      !Matrix4.equals(renderContext.modelMatrix, collection.modelMatrix)
     ) {
       renderContext.styleVersion = this._styleVersion;
+      Matrix4.clone(collection.modelMatrix, renderContext.modelMatrix);
       loadModels(this, renderContext);
       collection._makeClean(tracker);
     }
@@ -291,6 +296,10 @@ class ModelVectorPrimitive extends VectorPrimitive {
     const batches = new Map();
     const collection = this.collection;
     const filter = this.filter;
+    const normalized = collection.positionNormalized;
+    const datatype = collection.positionDatatype;
+    // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+    const dequantize = ComponentDatatype.dequantize;
     for (let i = 0; i < collection.primitiveCount; i++) {
       collection.get(i, point);
       if (!point.show || (defined(filter) && !filter(point))) {
@@ -337,11 +346,13 @@ class ModelVectorPrimitive extends VectorPrimitive {
         batches.set(key, batch);
       }
 
-      Matrix4.multiplyByPoint(
-        collection.modelMatrix,
-        point.getPosition(position),
-        position,
-      );
+      point.getPosition(position);
+      if (normalized) {
+        position.x = dequantize(position.x, datatype);
+        position.y = dequantize(position.y, datatype);
+        position.z = dequantize(position.z, datatype);
+      }
+      Matrix4.multiplyByPoint(collection.modelMatrix, position, position);
       Cartesian3.clone(VectorPrimitive._evaluate(this.offset, point), offset);
       if (!Cartesian3.equals(offset, Cartesian3.ZERO)) {
         FixedFrameTransforms.eastNorthUpToFixedFrame(
@@ -376,6 +387,7 @@ function createRenderContext(collection) {
     collection,
     changeTracker: collection._addChangeTracker(),
     styleVersion: -1,
+    modelMatrix: Matrix4.clone(collection.modelMatrix),
     slots: new Map(),
     models: [],
     destroy: destroyRenderContext,
