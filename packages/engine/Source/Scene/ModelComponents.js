@@ -10,6 +10,7 @@ import AlphaMode from "./AlphaMode.js";
 /** @import { Cartesian2 } from "@cesium/core"; */
 /** @import { ComponentDatatype } from "@cesium/core"; */
 /** @import Credit from "../Core/Credit.js"; */
+/** @import GltfImageLoader from "./GltfImageLoader.js"; */
 /** @import { IndexDatatype } from "@cesium/core"; */
 /** @import InstanceAttributeSemantic from "./InstanceAttributeSemantic.js"; */
 /** @import { InterpolationType } from "@cesium/core"; */
@@ -1301,6 +1302,14 @@ export class TextureReader {
      * @private
      */
     this.magFilter = undefined;
+
+    /**
+     * The loader holding the texture's image.
+     *
+     * @type {GltfImageLoader|undefined}
+     * @private
+     */
+    this.imageLoader = undefined;
   }
 }
 
