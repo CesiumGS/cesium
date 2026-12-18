@@ -997,6 +997,148 @@ describe(
       expect(vectorTileCount).toBeGreaterThan(0);
     });
 
+    describe("draped vectors on newly drawn tiles", function () {
+      const zoomedInDestination = new Rectangle(0.0015, 0.0015, 0.0018, 0.0018);
+
+      function addDrapedLine(longitudeOffset) {
+        const polylines = new BufferPolylineCollection({
+          heightReference: HeightReference.CLAMP_TO_TERRAIN,
+        });
+        polylines.add(
+          {
+            positions: Cartesian3.packArray(
+              Cartesian3.fromDegreesArray([
+                longitudeOffset,
+                0.0,
+                0.2 + longitudeOffset,
+                0.2,
+              ]),
+              new Float64Array(6),
+            ),
+          },
+          new BufferPolyline(),
+        );
+        scene.primitives.add(polylines);
+      }
+
+      // Renders one frame and expects every terrain tile drawn in it to have its
+      // vector data. Returns the tiles that were drawn with draped vectors.
+      function renderAndGetDrapedTiles() {
+        scene.renderForSpecs();
+
+        // The last command of a tile is the one that composites vectors.
+        const finalCommands = new Map();
+        for (const command of scene.frameState.commandList) {
+          if (command.owner instanceof QuadtreeTile) {
+            finalCommands.set(command.owner, command);
+          }
+        }
+
+        const drapedTiles = [];
+        for (const [tile, command] of finalCommands) {
+          const vectorData = tile.data.vectorData;
+          expect(vectorData).toBeDefined();
+          if (!defined(vectorData)) {
+            continue;
+          }
+
+          const defines = command.shaderProgram.fragmentShaderSource.defines;
+          expect(defines.includes("HAS_VECTOR_LAYER")).toBe(vectorData.show);
+          if (vectorData.show) {
+            drapedTiles.push(tile);
+          }
+        }
+        return drapedTiles;
+      }
+
+      beforeEach(function () {
+        addDrapedLine(0.0);
+        switchViewMode(
+          SceneMode.SCENE3D,
+          new GeographicProjection(Ellipsoid.WGS84),
+        );
+      });
+
+      it("drapes vectors on the first frame a tile is drawn", async function () {
+        const surface = scene.globe._surface;
+        let drapedTileCount = 0;
+        await pollToPromise(function () {
+          drapedTileCount += renderAndGetDrapedTiles().length;
+          return (
+            surface._tileLoadQueueHigh.length === 0 &&
+            surface._tileLoadQueueMedium.length === 0 &&
+            surface._tileLoadQueueLow.length === 0 &&
+            surface._debug.tilesWaitingForChildren === 0
+          );
+        });
+
+        expect(drapedTileCount).toBeGreaterThan(0);
+      });
+
+      it("drapes vectors on the first frame a tile is drawn again after its vector data was released", async function () {
+        // Load the coarse tiles, then zoom in so that they are no longer drawn.
+        await updateUntilDone(scene.globe);
+        scene.camera.setView({ destination: zoomedInDestination });
+        await updateUntilDone(scene.globe);
+
+        // Changing the draped vectors, as a vector tileset does whenever its level of
+        // detail changes, releases the vector data of every tile that is not drawn.
+        addDrapedLine(0.01);
+        scene.renderForSpecs();
+        scene.renderForSpecs();
+
+        const releasedTiles = new Set();
+        scene.globe._surface.forEachLoadedTile(function (tile) {
+          if (!defined(tile.data?.vectorData)) {
+            releasedTiles.add(tile);
+          }
+        });
+
+        // Zoom back out to the coarse tiles, which are still loaded.
+        scene.camera.setView({ destination: cameraDestination });
+        const returningTiles = renderAndGetDrapedTiles().filter((tile) =>
+          releasedTiles.has(tile),
+        );
+        expect(returningTiles.length).toBeGreaterThan(0);
+      });
+
+      it("keeps the vector data of a tile first drawn in the frame the draped vectors changed", async function () {
+        // Load the coarse tiles, then zoom in so that they are no longer drawn.
+        await updateUntilDone(scene.globe);
+        scene.camera.setView({ destination: zoomedInDestination });
+        await updateUntilDone(scene.globe);
+
+        // Release the vector data of the coarse tiles.
+        addDrapedLine(0.01);
+        scene.renderForSpecs();
+        scene.renderForSpecs();
+
+        const tilesWithoutVectorData = new Set();
+        scene.globe._surface.forEachLoadedTile(function (tile) {
+          if (!defined(tile.data?.vectorData)) {
+            tilesWithoutVectorData.add(tile);
+          }
+        });
+
+        // Change the draped vectors again and zoom back out in the same frame, so
+        // that the coarse tiles are baked after the change.
+        addDrapedLine(0.02);
+        scene.camera.setView({ destination: cameraDestination });
+        const bakedVectorData = new Map();
+        for (const tile of renderAndGetDrapedTiles()) {
+          if (tilesWithoutVectorData.has(tile)) {
+            bakedVectorData.set(tile, tile.data.vectorData);
+          }
+        }
+        expect(bakedVectorData.size).toBeGreaterThan(0);
+
+        scene.renderForSpecs();
+        for (const [tile, vectorData] of bakedVectorData) {
+          expect(tile.data.vectorData).toBe(vectorData);
+        }
+      });
+    });
+
     it("composites a translucent draped vector once across imagery passes", async function () {
       const red = await SingleTileImageryProvider.fromUrl(
         "Data/Images/Red16x16.png",
