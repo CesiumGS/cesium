@@ -70,23 +70,6 @@ describe("Scene/ResourceCacheStatistics", function () {
     expect(statistics._textureSizes).toEqual({});
   });
 
-  it("addGeometryLoader counts buffers with typed arrays", function () {
-    const statistics = new ResourceCacheStatistics();
-
-    const geometryLoader = mockLoader("vertices", {
-      buffer: {
-        sizeInBytes: 100,
-      },
-      typedArray: new Uint8Array(100),
-    });
-
-    statistics.addGeometryLoader(geometryLoader);
-    expect(statistics.geometryByteLength).toBe(200);
-    expect(statistics.texturesByteLength).toBe(0);
-    expect(statistics._geometrySizes).toEqual({ vertices: 200 });
-    expect(statistics._textureSizes).toEqual({});
-  });
-
   it("addGeometryLoader does not double count memory", function () {
     const statistics = new ResourceCacheStatistics();
 
@@ -94,15 +77,14 @@ describe("Scene/ResourceCacheStatistics", function () {
       buffer: {
         sizeInBytes: 100,
       },
-      typedArray: new Uint8Array(100),
     });
 
     statistics.addGeometryLoader(geometryLoader);
     statistics.addGeometryLoader(geometryLoader);
 
-    expect(statistics.geometryByteLength).toBe(200);
+    expect(statistics.geometryByteLength).toBe(100);
     expect(statistics.texturesByteLength).toBe(0);
-    expect(statistics._geometrySizes).toEqual({ vertices: 200 });
+    expect(statistics._geometrySizes).toEqual({ vertices: 100 });
     expect(statistics._textureSizes).toEqual({});
   });
 

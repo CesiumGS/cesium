@@ -48,11 +48,7 @@ ResourceCacheStatistics.prototype.clear = function () {
 /**
  * Track the resources for a vertex or index buffer loader. This should be called after a loader is ready; that
  * is it has been loaded and processed.
- * This method handles the following cases gracefully:
- * <ul>
- *   <li>If the loader is added twice, its resources will not be double-counted</li>
- *   <li>If the geometry has a CPU copy of the GPU buffer, it will be added to the count</li>
- * </ul>
+ * If the loader is added twice, its resources will not be double-counted.
  * @param {GltfVertexBufferLoader|GltfIndexBufferLoader} loader The geometry buffer with resources to track
  *
  * @private
@@ -69,21 +65,7 @@ ResourceCacheStatistics.prototype.addGeometryLoader = function (loader) {
     return;
   }
 
-  this._geometrySizes[cacheKey] = 0;
-
-  const buffer = loader.buffer;
-  const typedArray = loader.typedArray;
-
-  let totalSize = 0;
-
-  if (defined(buffer)) {
-    totalSize += buffer.sizeInBytes;
-  }
-
-  if (defined(typedArray)) {
-    totalSize += typedArray.byteLength;
-  }
-
+  const totalSize = loader.buffer.sizeInBytes;
   this.geometryByteLength += totalSize;
   this._geometrySizes[cacheKey] = totalSize;
 };
@@ -120,7 +102,7 @@ ResourceCacheStatistics.prototype.addTextureLoader = function (loader) {
  * is used to determine information about the resource, so this method can
  * be used both for geometry and textures. If the loader does not have any
  * tracked resources, this is a no-op.
- * @param {ResourceLoader} loader The resource loader to remove from the cache
+ * @param {ResourceLoader|GpuResourceLoader} loader The resource loader to remove from the cache
  *
  * @private
  */

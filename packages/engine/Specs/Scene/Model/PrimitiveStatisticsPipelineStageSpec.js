@@ -221,22 +221,48 @@ describe(
         expect(statistics.trianglesLength).toBe(12);
 
         const attributes = primitive.attributes;
+        const normalAttribute = attributes[0];
+        const positionAttribute = attributes[1];
+        const texCoordAttribute = attributes[2];
         let expectedLength = 0;
 
-        // A CPU copy of the positions is made
-        expectedLength += 2 * attributes[0].buffer.sizeInBytes;
+        // Normals and positions share a buffer view, so they share a buffer
+        expect(positionAttribute.buffer).toBe(normalAttribute.buffer);
+        expectedLength += normalAttribute.buffer.sizeInBytes;
 
-        // Normals are stored on the GPU only
-        expectedLength += attributes[1].buffer.sizeInBytes;
+        // A CPU copy of the positions is made. It's a view into a copy of the
+        // buffer view, which also holds the normals, so the whole copy is
+        // counted.
+        expect(normalAttribute.typedArray).toBeUndefined();
+        const positionsArrayBuffer = positionAttribute.typedArray.buffer;
+        expect(positionsArrayBuffer.byteLength).toBeGreaterThan(
+          positionAttribute.typedArray.byteLength,
+        );
+        expectedLength += positionsArrayBuffer.byteLength;
 
         // Texture coordinates
-        expectedLength += attributes[2].buffer.sizeInBytes;
+        expectedLength += texCoordAttribute.buffer.sizeInBytes;
 
         // indices
         expectedLength += 2 * primitive.indices.buffer.sizeInBytes;
 
         expect(statistics.geometryByteLength).toBe(expectedLength);
       });
+    });
+
+    it("_countGeometry counts shared geometry once", async function () {
+      const gltfLoader = await loadGltf(boxTextured, {
+        loadAttributesFor2D: true,
+      });
+      const statistics = new ModelStatistics();
+      const primitive = gltfLoader.components.nodes[1].primitives[0];
+      expect(primitive.attributes[1].typedArray).toBeDefined();
+
+      PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+      const expectedLength = statistics.geometryByteLength;
+      PrimitiveStatisticsPipelineStage._countGeometry(statistics, primitive);
+
+      expect(statistics.geometryByteLength).toBe(expectedLength);
     });
 
     it("_countGeometry computes memory usage for point cloud", function () {
@@ -372,9 +398,8 @@ describe(
           },
         };
 
-        // Simulate how the 2D stage unlinks the typed array. In practice, this
-        // array may still be referenced by the loader so the statistics stage
-        // will count it.
+        // Simulate how the 2D stage unlinks the typed array. The loader
+        // doesn't retain it, so only the 2D buffer is counted.
         positionAttribute.typedArray = undefined;
 
         PrimitiveStatisticsPipelineStage._count2DPositions(
@@ -382,10 +407,8 @@ describe(
           mockRuntimePrimitive,
         );
 
-        // This stage intentionally counts the GPU + CPU copies of the 2D
-        // positions
         const positions2D = mockRuntimePrimitive.positionBuffer2D;
-        expect(statistics.geometryByteLength).toBe(2 * positions2D.sizeInBytes);
+        expect(statistics.geometryByteLength).toBe(positions2D.sizeInBytes);
       });
     });
 
