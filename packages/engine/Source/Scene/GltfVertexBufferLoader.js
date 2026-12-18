@@ -65,7 +65,7 @@ class GltfVertexBufferLoader extends GpuResourceLoader {
    *
    * @type {Buffer}
    * @readonly
-   * @private
+   * @ignore
    */
   get buffer() {
     return this._buffer;
@@ -76,7 +76,7 @@ class GltfVertexBufferLoader extends GpuResourceLoader {
    *
    * @type {ModelComponents.Quantization}
    * @readonly
-   * @private
+   * @ignore
    */
   get quantization() {
     return this._quantization;

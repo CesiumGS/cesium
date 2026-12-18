@@ -18,6 +18,7 @@ import {
 import {
   ArticulationStageType,
   Axis,
+  ClassificationType,
   GltfStructuralMetadataLoader,
   GltfIndexBufferLoader,
   GltfJsonLoader,
@@ -43,6 +44,7 @@ import createScene from "../../../../Specs/createScene.js";
 import generateJsonBuffer from "../../../../Specs/generateJsonBuffer.js";
 import loaderProcess from "../../../../Specs/loaderProcess.js";
 import pollToPromise from "../../../../Specs/pollToPromise.js";
+import loadModelGpuResources from "./Model/loadModelGpuResources.js";
 import waitForLoaderProcess from "../../../../Specs/waitForLoaderProcess.js";
 
 describe(
@@ -275,14 +277,20 @@ describe(
       });
     }
 
+    // Loads a glTF and the GPU resources of its component tree, which
+    // destroy the loader
     async function loadGltf(gltfPath, options) {
       options = options ?? Frozen.EMPTY_OBJECT;
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       const targetScene = options.scene ?? scene;
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, targetScene);
-      return gltfLoader;
+      const gpuResources = await loadModelGpuResources(
+        gltfLoader,
+        targetScene,
+        options,
+      );
+      gltfLoaders[gltfLoaders.indexOf(gltfLoader)] = gpuResources;
+      return gpuResources;
     }
 
     async function loadGltfFromJson(gltfPath, options) {
@@ -298,10 +306,13 @@ describe(
       });
       const gltfLoader = new GltfLoader(loaderOptions);
       gltfLoaders.push(gltfLoader);
-
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      const gpuResources = await loadModelGpuResources(
+        gltfLoader,
+        scene,
+        options,
+      );
+      gltfLoaders[gltfLoaders.indexOf(gltfLoader)] = gpuResources;
+      return gpuResources;
     }
 
     async function loadModifiedGltfAndTest(gltfPath, options, modifyFunction) {
@@ -317,13 +328,7 @@ describe(
         Promise.resolve(rebuiltGlb),
       );
 
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-
-      return gltfLoader;
+      return loadGltf(gltfPath, options);
     }
 
     async function loadModifiedGlbAndTest(gltfPath, options, modifyFunction) {
@@ -339,13 +344,7 @@ describe(
         Promise.resolve(rebuiltGlb),
       );
 
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-
-      return gltfLoader;
+      return loadGltf(gltfPath, options);
     }
 
     function parseGlb(arrayBuffer) {
@@ -502,16 +501,17 @@ describe(
       expect(loaderResource.url).toEndWith(params);
     });
 
-    it("releases GLB typed array when finished loading", function () {
-      return loadGltf(boxTexturedBinary).then(function (gltfLoader) {
-        expect(gltfLoader.components).toBeDefined();
-        expect(gltfLoader._typedArray).not.toBeDefined();
-      });
+    it("releases GLB typed array when finished loading", async function () {
+      const gltfLoader = new GltfLoader(getOptions(boxTexturedBinary));
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+      expect(gltfLoader.components).toBeDefined();
+      expect(gltfLoader._typedArray).not.toBeDefined();
     });
 
     it("loads BoxInterleaved", function () {
-      return loadGltf(boxInterleaved).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInterleaved).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[0];
@@ -526,22 +526,26 @@ describe(
           VertexAttributeSemantic.NORMAL,
         );
 
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(12);
         expect(positionAttribute.byteStride).toBe(24);
 
-        expect(normalAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
         expect(normalAttribute.byteOffset).toBe(0);
         expect(normalAttribute.byteStride).toBe(24);
 
-        expect(positionAttribute.buffer).toBe(normalAttribute.buffer);
-        expect(positionAttribute.buffer.sizeInBytes).toBe(576);
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBe(
+          gpuResources.getVertexBuffer(normalAttribute),
+        );
+        expect(
+          gpuResources.getVertexBuffer(positionAttribute).sizeInBytes,
+        ).toBe(576);
       });
     });
 
     function loadsBoxTextured(gltfPath) {
-      return loadGltf(gltfPath).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(gltfPath).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const nodes = components.nodes;
         const rootNode = scene.nodes[0];
@@ -608,8 +612,8 @@ describe(
         expect(positionAttribute.max).toEqual(new Cartesian3(0.5, 0.5, 0.5));
         expect(positionAttribute.constant).toEqual(Cartesian3.ZERO);
         expect(positionAttribute.quantization).toBeUndefined();
-        expect(positionAttribute.typedArray).toBeUndefined();
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(positionAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(288);
         expect(positionAttribute.byteStride).toBe(12);
 
@@ -624,8 +628,8 @@ describe(
         expect(normalAttribute.max).toEqual(new Cartesian3(1.0, 1.0, 1.0));
         expect(normalAttribute.constant).toEqual(Cartesian3.ZERO);
         expect(normalAttribute.quantization).toBeUndefined();
-        expect(normalAttribute.typedArray).toBeUndefined();
-        expect(normalAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(normalAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
         expect(normalAttribute.byteOffset).toBe(0);
         expect(normalAttribute.byteStride).toBe(12);
 
@@ -644,21 +648,31 @@ describe(
         expect(texcoordAttribute.max).toEqual(new Cartesian2(6.0, 1.0));
         expect(texcoordAttribute.constant).toEqual(Cartesian2.ZERO);
         expect(texcoordAttribute.quantization).toBeUndefined();
-        expect(texcoordAttribute.typedArray).toBeUndefined();
-        expect(texcoordAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(texcoordAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(texcoordAttribute)).toBeDefined();
         expect(texcoordAttribute.byteOffset).toBe(0);
         expect(texcoordAttribute.byteStride).toBe(8);
 
-        expect(indices.indexDatatype).toBe(IndexDatatype.UNSIGNED_SHORT);
+        expect(gpuResources.getIndexDatatype(indices)).toBe(
+          IndexDatatype.UNSIGNED_SHORT,
+        );
         expect(indices.count).toBe(36);
-        expect(indices.buffer).toBeDefined();
-        expect(indices.buffer.sizeInBytes).toBe(72);
+        expect(gpuResources.getIndexBuffer(indices)).toBeDefined();
+        expect(gpuResources.getIndexBuffer(indices).sizeInBytes).toBe(72);
 
-        expect(positionAttribute.buffer).toBe(normalAttribute.buffer);
-        expect(positionAttribute.buffer).not.toBe(texcoordAttribute.buffer);
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBe(
+          gpuResources.getVertexBuffer(normalAttribute),
+        );
+        expect(gpuResources.getVertexBuffer(positionAttribute)).not.toBe(
+          gpuResources.getVertexBuffer(texcoordAttribute),
+        );
 
-        expect(positionAttribute.buffer.sizeInBytes).toBe(576);
-        expect(texcoordAttribute.buffer.sizeInBytes).toBe(192);
+        expect(
+          gpuResources.getVertexBuffer(positionAttribute).sizeInBytes,
+        ).toBe(576);
+        expect(
+          gpuResources.getVertexBuffer(texcoordAttribute).sizeInBytes,
+        ).toBe(192);
 
         expect(metallicRoughness.baseColorFactor).toEqual(
           new Cartesian4(1.0, 1.0, 1.0, 1.0),
@@ -703,8 +717,8 @@ describe(
       }
 
       return loadModifiedGltfAndTest(boxTextured, undefined, modifyGltf).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const childNode = rootNode.children[0];
@@ -718,8 +732,8 @@ describe(
     });
 
     function loadsBoxTexturedKtx2Basis(gltfPath) {
-      return loadGltf(gltfPath).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(gltfPath).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[0];
@@ -759,8 +773,8 @@ describe(
     });
 
     it("loads BoxVertexColors", function () {
-      return loadGltf(boxVertexColors).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxVertexColors).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[1];
@@ -785,15 +799,15 @@ describe(
           0,
         );
 
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(0);
         expect(positionAttribute.byteStride).toBe(12);
 
-        expect(normalAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
         expect(normalAttribute.byteOffset).toBe(0);
         expect(normalAttribute.byteStride).toBe(12);
 
-        expect(texcoordAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(texcoordAttribute)).toBeDefined();
         expect(texcoordAttribute.byteOffset).toBe(0);
         expect(texcoordAttribute.byteStride).toBe(8);
 
@@ -808,12 +822,14 @@ describe(
         expect(colorAttribute.max).toBeUndefined();
         expect(colorAttribute.constant).toEqual(Cartesian4.ZERO);
         expect(colorAttribute.quantization).toBeUndefined();
-        expect(colorAttribute.typedArray).toBeUndefined();
-        expect(colorAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(colorAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(colorAttribute)).toBeDefined();
         expect(colorAttribute.byteOffset).toBe(0);
         expect(colorAttribute.byteStride).toBe(16);
 
-        expect(colorAttribute.buffer.sizeInBytes).toBe(384);
+        expect(gpuResources.getVertexBuffer(colorAttribute).sizeInBytes).toBe(
+          384,
+        );
       });
     });
 
@@ -828,8 +844,8 @@ describe(
         boxVertexColors,
         undefined,
         modifyGltf,
-      ).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      ).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[1];
@@ -854,19 +870,19 @@ describe(
           0,
         );
 
-        expect(positionAttribute.buffer).toBeDefined();
-        expect(normalAttribute.buffer).toBeDefined();
-        expect(texcoordAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
+        expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
+        expect(gpuResources.getVertexBuffer(texcoordAttribute)).toBeDefined();
 
-        expect(colorAttribute.buffer).toBeUndefined();
-        expect(colorAttribute.typedArray).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(colorAttribute)).toBeUndefined();
+        expect(gpuResources.getTypedArray(colorAttribute)).toBeUndefined();
         expect(colorAttribute.constant).toEqual(Cartesian4.ZERO);
       });
     });
 
     it("loads SimpleMorph", function () {
-      return loadGltf(simpleMorph).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(simpleMorph).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -898,8 +914,8 @@ describe(
         expect(morphPositions0.max).toEqual(new Cartesian3(0.0, 1.0, 0.0));
         expect(morphPositions0.constant).toEqual(Cartesian3.ZERO);
         expect(morphPositions0.quantization).toBeUndefined();
-        expect(morphPositions0.typedArray).toBeUndefined();
-        expect(morphPositions0.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(morphPositions0)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(morphPositions0)).toBeDefined();
         expect(morphPositions0.byteOffset).toBe(36);
         expect(morphPositions0.byteStride).toBe(12);
 
@@ -914,14 +930,20 @@ describe(
         expect(morphPositions1.max).toEqual(new Cartesian3(1.0, 1.0, 0.0));
         expect(morphPositions1.constant).toEqual(Cartesian3.ZERO);
         expect(morphPositions1.quantization).toBeUndefined();
-        expect(morphPositions1.typedArray).toBeUndefined();
-        expect(morphPositions1.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(morphPositions1)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(morphPositions1)).toBeDefined();
         expect(morphPositions1.byteOffset).toBe(72);
         expect(morphPositions1.byteStride).toBe(12);
 
-        expect(positionAttribute.buffer).toBe(morphPositions0.buffer);
-        expect(positionAttribute.buffer).toBe(morphPositions1.buffer);
-        expect(positionAttribute.buffer.sizeInBytes).toBe(108);
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBe(
+          gpuResources.getVertexBuffer(morphPositions0),
+        );
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBe(
+          gpuResources.getVertexBuffer(morphPositions1),
+        );
+        expect(
+          gpuResources.getVertexBuffer(positionAttribute).sizeInBytes,
+        ).toBe(108);
 
         expect(rootNode.morphWeights).toEqual([0.5, 0.5]);
       });
@@ -935,8 +957,8 @@ describe(
       }
 
       return loadModifiedGltfAndTest(simpleMorph, undefined, modifyGltf).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           expect(rootNode.morphWeights).toEqual([0.0, 0.0]);
@@ -945,8 +967,8 @@ describe(
     });
 
     it("loads SimpleSkin", function () {
-      return loadGltf(simpleSkin).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(simpleSkin).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const nodes = components.nodes;
@@ -968,7 +990,7 @@ describe(
           0,
         );
 
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(0);
         expect(positionAttribute.byteStride).toBe(12);
 
@@ -985,8 +1007,8 @@ describe(
         expect(jointsAttribute.max).toBeUndefined();
         expect(jointsAttribute.constant).toEqual(Cartesian4.ZERO);
         expect(jointsAttribute.quantization).toBeUndefined();
-        expect(jointsAttribute.typedArray).toBeUndefined();
-        expect(jointsAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(jointsAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(jointsAttribute)).toBeDefined();
         expect(jointsAttribute.byteOffset).toBe(0);
         expect(jointsAttribute.byteStride).toBe(16);
 
@@ -1003,8 +1025,8 @@ describe(
         expect(weightsAttribute.max).toBeUndefined();
         expect(weightsAttribute.constant).toEqual(Cartesian4.ZERO);
         expect(weightsAttribute.quantization).toBeUndefined();
-        expect(weightsAttribute.typedArray).toBeUndefined();
-        expect(weightsAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(weightsAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(weightsAttribute)).toBeDefined();
         expect(weightsAttribute.byteOffset).toBe(160);
         expect(weightsAttribute.byteStride).toBe(16);
 
@@ -1040,8 +1062,8 @@ describe(
       }
 
       return loadModifiedGltfAndTest(simpleSkin, undefined, modifyGltf).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const skin = rootNode.skin;
@@ -1054,8 +1076,8 @@ describe(
     });
 
     it("loads AnimatedTriangle", function () {
-      return loadGltf(animatedTriangle).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(animatedTriangle).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const animations = components.animations;
@@ -1066,7 +1088,7 @@ describe(
           VertexAttributeSemantic.POSITION,
         );
 
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(0);
         expect(positionAttribute.byteStride).toBe(12);
 
@@ -1107,8 +1129,8 @@ describe(
     });
 
     it("loads AnimatedMorphCube", function () {
-      return loadGltf(animatedMorphCube).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(animatedMorphCube).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const animations = components.animations;
@@ -1119,7 +1141,7 @@ describe(
           VertexAttributeSemantic.POSITION,
         );
 
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(0);
         expect(positionAttribute.byteStride).toBe(12);
 
@@ -1142,8 +1164,8 @@ describe(
     });
 
     it("loads InterpolationTest", function () {
-      return loadGltf(interpolationTest).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(interpolationTest).then(function (gpuResources) {
+        const components = gpuResources.components;
         const nodes = components.nodes;
         const animations = components.animations;
 
@@ -1199,8 +1221,8 @@ describe(
     });
 
     it("loads Triangle", function () {
-      return loadGltf(triangle).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(triangle).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -1212,11 +1234,11 @@ describe(
 
         expect(positionAttribute).toBeDefined();
         expect(primitive.indices).toBeDefined();
-        expect(primitive.indices.indexDatatype).toBe(
+        expect(gpuResources.getIndexDatatype(primitive.indices)).toBe(
           IndexDatatype.UNSIGNED_SHORT,
         );
         expect(primitive.indices.count).toBe(3);
-        expect(primitive.indices.buffer).toBeDefined();
+        expect(gpuResources.getIndexBuffer(primitive.indices)).toBeDefined();
       });
     });
 
@@ -1228,8 +1250,8 @@ describe(
       }
 
       return loadModifiedGltfAndTest(triangle, undefined, modifyGltf).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const primitive = rootNode.primitives[0];
@@ -1246,8 +1268,8 @@ describe(
     });
 
     it("loads TriangleWithoutIndices", function () {
-      return loadGltf(triangleWithoutIndices).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(triangleWithoutIndices).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -1263,8 +1285,8 @@ describe(
     });
 
     it("loads TwoSidedPlane", function () {
-      return loadGltf(twoSidedPlane).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(twoSidedPlane).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -1304,8 +1326,8 @@ describe(
     });
 
     it("loads UnlitTest", function () {
-      return loadGltf(unlitTest).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(unlitTest).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const node0 = scene.nodes[0];
         const node1 = scene.nodes[1];
@@ -1319,8 +1341,8 @@ describe(
     });
 
     it("loads MultiUVTest", function () {
-      return loadGltf(multiUvTest).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(multiUvTest).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -1364,8 +1386,8 @@ describe(
     });
 
     it("does not override the wrap mode of feature ID textures", function () {
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        const primitive = gltfLoader.components.scene.nodes[0].primitives[0];
+      return loadGltf(microcosm).then(function (gpuResources) {
+        const primitive = gpuResources.components.scene.nodes[0].primitives[0];
         const { texture } = primitive.featureIds[0].textureReader;
 
         // microcosm.gltf declares no sampler at all, so the glTF default of
@@ -1380,8 +1402,9 @@ describe(
 
     it("keeps the wrap mode a feature ID texture declares explicitly", function () {
       return loadGltf(featureIdTextureWithTextureTransform).then(
-        function (gltfLoader) {
-          const primitive = gltfLoader.components.scene.nodes[0].primitives[0];
+        function (gpuResources) {
+          const primitive =
+            gpuResources.components.scene.nodes[0].primitives[0];
           const { texture } = primitive.featureIds[0].textureReader;
 
           // This glTF asks for CLAMP_TO_EDGE, which must be honored as-is.
@@ -1401,11 +1424,11 @@ describe(
       // Use the land cover texture for both the base color and the feature IDs
       gltf.materials[0].pbrMetallicRoughness.baseColorTexture.index = 2;
 
-      const gltfLoader = await loadGltf(microcosm, {
+      const gpuResources = await loadGltf(microcosm, {
         gltfJson: gltf,
       });
 
-      const primitive = gltfLoader.components.scene.nodes[0].primitives[0];
+      const primitive = gpuResources.components.scene.nodes[0].primitives[0];
       const baseColorTexture =
         primitive.material.metallicRoughness.baseColorTexture.texture;
       const featureIdTexture = primitive.featureIds[0].textureReader.texture;
@@ -1425,8 +1448,8 @@ describe(
     });
 
     it("loads Microcosm", function () {
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(microcosm).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -1495,8 +1518,8 @@ describe(
     });
 
     it("loads Microcosm with EXT_feature_metadata", function () {
-      return loadGltf(microcosmLegacy).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(microcosmLegacy).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -1559,8 +1582,8 @@ describe(
     });
 
     it("Loads model with multi-channel feature ID textures", function () {
-      return loadGltf(largeFeatureIdTexture).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(largeFeatureIdTexture).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -1675,8 +1698,8 @@ describe(
     });
 
     it("loads BuildingsMetadata", function () {
-      return loadGltf(buildingsMetadata).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(buildingsMetadata).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[0];
@@ -1715,8 +1738,8 @@ describe(
         expect(featureIdAttribute.max).toBe(9);
         expect(featureIdAttribute.constant).toBe(0);
         expect(featureIdAttribute.quantization).toBeUndefined();
-        expect(featureIdAttribute.typedArray).toBeUndefined();
-        expect(featureIdAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(featureIdAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(featureIdAttribute)).toBeDefined();
         expect(featureIdAttribute.byteOffset).toBe(0);
         expect(featureIdAttribute.byteStride).toBe(4);
 
@@ -1804,8 +1827,8 @@ describe(
     });
 
     it("loads BuildingsMetadata with EXT_feature_metadata", function () {
-      return loadGltf(buildingsMetadataLegacy).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(buildingsMetadataLegacy).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[0];
@@ -1844,8 +1867,8 @@ describe(
         expect(featureIdAttribute.max).toBe(9);
         expect(featureIdAttribute.constant).toBe(0);
         expect(featureIdAttribute.quantization).toBeUndefined();
-        expect(featureIdAttribute.typedArray).toBeUndefined();
-        expect(featureIdAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(featureIdAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(featureIdAttribute)).toBeDefined();
         expect(featureIdAttribute.byteOffset).toBe(0);
         expect(featureIdAttribute.byteStride).toBe(4);
 
@@ -1906,8 +1929,8 @@ describe(
     });
 
     it("loads Weather", function () {
-      return loadGltf(weather).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(weather).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -2015,8 +2038,8 @@ describe(
     });
 
     it("loads Weather with EXT_feature_metadata", function () {
-      return loadGltf(weatherLegacy).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(weatherLegacy).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -2124,8 +2147,8 @@ describe(
 
     it("loads PointCloudWithPropertyAttributes", function () {
       return loadGltf(pointCloudWithPropertyAttributes).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const primitive = rootNode.primitives[0];
@@ -2248,8 +2271,8 @@ describe(
     });
 
     it("loads BoxTexturedWithPropertyAttributes", function () {
-      return loadGltf(boxWithPropertyAttributes).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxWithPropertyAttributes).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const nodes = components.nodes;
         const rootNode = scene.nodes[0];
@@ -2300,8 +2323,8 @@ describe(
         expect(positionAttribute.max).toEqual(new Cartesian3(0.5, 0.5, 0.5));
         expect(positionAttribute.constant).toEqual(Cartesian3.ZERO);
         expect(positionAttribute.quantization).toBeUndefined();
-        expect(positionAttribute.typedArray).toBeUndefined();
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(positionAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(288);
         expect(positionAttribute.byteStride).toBe(12);
 
@@ -2316,8 +2339,8 @@ describe(
         expect(normalAttribute.max).toEqual(new Cartesian3(1.0, 1.0, 1.0));
         expect(normalAttribute.constant).toEqual(Cartesian3.ZERO);
         expect(normalAttribute.quantization).toBeUndefined();
-        expect(normalAttribute.typedArray).toBeUndefined();
-        expect(normalAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(normalAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
         expect(normalAttribute.byteOffset).toBe(0);
         expect(normalAttribute.byteStride).toBe(12);
 
@@ -2336,8 +2359,8 @@ describe(
         expect(texcoordAttribute.max).toEqual(new Cartesian2(6.0, 1.0));
         expect(texcoordAttribute.constant).toEqual(Cartesian2.ZERO);
         expect(texcoordAttribute.quantization).toBeUndefined();
-        expect(texcoordAttribute.typedArray).toBeUndefined();
-        expect(texcoordAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(texcoordAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(texcoordAttribute)).toBeDefined();
         expect(texcoordAttribute.byteOffset).toBe(0);
         expect(texcoordAttribute.byteStride).toBe(8);
 
@@ -2354,8 +2377,8 @@ describe(
         expect(warpMatrixAttribute.max).toBeUndefined();
         expect(warpMatrixAttribute.constant).toEqual(Matrix2.ZERO);
         expect(warpMatrixAttribute.quantization).toBeUndefined();
-        expect(warpMatrixAttribute.typedArray).toBeUndefined();
-        expect(warpMatrixAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(warpMatrixAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(warpMatrixAttribute)).toBeDefined();
         expect(warpMatrixAttribute.byteOffset).toBe(0);
         expect(warpMatrixAttribute.byteStride).toBe(16);
 
@@ -2372,21 +2395,35 @@ describe(
         expect(temperaturesAttribute.max).toBeUndefined();
         expect(temperaturesAttribute.constant).toEqual(Cartesian2.ZERO);
         expect(temperaturesAttribute.quantization).toBeUndefined();
-        expect(temperaturesAttribute.typedArray).toBeUndefined();
-        expect(temperaturesAttribute.buffer).toBeDefined();
+        expect(
+          gpuResources.getTypedArray(temperaturesAttribute),
+        ).toBeUndefined();
+        expect(
+          gpuResources.getVertexBuffer(temperaturesAttribute),
+        ).toBeDefined();
         expect(temperaturesAttribute.byteOffset).toBe(0);
         expect(temperaturesAttribute.byteStride).toBe(4);
 
-        expect(indices.indexDatatype).toBe(IndexDatatype.UNSIGNED_SHORT);
+        expect(gpuResources.getIndexDatatype(indices)).toBe(
+          IndexDatatype.UNSIGNED_SHORT,
+        );
         expect(indices.count).toBe(36);
-        expect(indices.buffer).toBeDefined();
-        expect(indices.buffer.sizeInBytes).toBe(72);
+        expect(gpuResources.getIndexBuffer(indices)).toBeDefined();
+        expect(gpuResources.getIndexBuffer(indices).sizeInBytes).toBe(72);
 
-        expect(positionAttribute.buffer).toBe(normalAttribute.buffer);
-        expect(positionAttribute.buffer).not.toBe(texcoordAttribute.buffer);
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBe(
+          gpuResources.getVertexBuffer(normalAttribute),
+        );
+        expect(gpuResources.getVertexBuffer(positionAttribute)).not.toBe(
+          gpuResources.getVertexBuffer(texcoordAttribute),
+        );
 
-        expect(positionAttribute.buffer.sizeInBytes).toBe(576);
-        expect(texcoordAttribute.buffer.sizeInBytes).toBe(192);
+        expect(
+          gpuResources.getVertexBuffer(positionAttribute).sizeInBytes,
+        ).toBe(576);
+        expect(
+          gpuResources.getVertexBuffer(texcoordAttribute).sizeInBytes,
+        ).toBe(192);
 
         expect(metallicRoughness.baseColorFactor).toEqual(
           new Cartesian4(1.0, 1.0, 1.0, 1.0),
@@ -2483,12 +2520,12 @@ describe(
         sceneWithNoInstancing.context._instancedArrays = undefined;
       });
 
-      function verifyBoxInstancedAttributes(loader, options) {
+      function verifyBoxInstancedAttributes(gpuResources, options) {
         options = options ?? Frozen.EMPTY_OBJECT;
         const interleaved = options.interleaved ?? false;
         const instancingDisabled = options.instancingDisabled ?? false;
 
-        const components = loader.components;
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -2537,12 +2574,18 @@ describe(
         expect(translationAttribute.max).toBeUndefined();
         expect(translationAttribute.constant).toEqual(Cartesian3.ZERO);
         expect(translationAttribute.quantization).toBeUndefined();
-        expect(translationAttribute.typedArray).toEqual(
+        expect(gpuResources.getTypedArray(translationAttribute)).toEqual(
           new Float32Array([-2, 2, 0, -2, -2, 0, 2, -2, 0, 2, 2, 0]),
         );
-        expect(translationAttribute.buffer).toBeUndefined();
-        expect(translationAttribute.byteOffset).toBe(0);
-        expect(translationAttribute.byteStride).toBeUndefined();
+        expect(
+          gpuResources.getVertexBuffer(translationAttribute),
+        ).toBeUndefined();
+        expect(
+          gpuResources.getVertexLayout(translationAttribute).byteOffset,
+        ).toBe(0);
+        expect(
+          gpuResources.getVertexLayout(translationAttribute).byteStride,
+        ).toBeUndefined();
 
         expect(rotationAttribute.semantic).toBe(
           InstanceAttributeSemantic.ROTATION,
@@ -2557,7 +2600,7 @@ describe(
         expect(rotationAttribute.max).toBeUndefined();
         expect(rotationAttribute.constant).toEqual(Cartesian4.ZERO);
         expect(rotationAttribute.quantization).toBeUndefined();
-        expect(rotationAttribute.typedArray).toEqual(
+        expect(gpuResources.getTypedArray(rotationAttribute)).toEqual(
           // prettier-ignore
           new Float32Array([
             0.3826833963394165, 0, 0, 0.9238795042037964,
@@ -2566,9 +2609,13 @@ describe(
             0.5319756865501404, 0.022260000929236412, 0.43967971205711365, 0.7233173847198486,
           ]),
         );
-        expect(rotationAttribute.buffer).toBeUndefined();
-        expect(rotationAttribute.byteOffset).toBe(0);
-        expect(rotationAttribute.byteStride).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(rotationAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexLayout(rotationAttribute).byteOffset).toBe(
+          0,
+        );
+        expect(
+          gpuResources.getVertexLayout(rotationAttribute).byteStride,
+        ).toBeUndefined();
 
         expect(scaleAttribute.semantic).toBe(InstanceAttributeSemantic.SCALE);
         expect(scaleAttribute.componentDatatype).toBe(ComponentDatatype.FLOAT);
@@ -2579,7 +2626,7 @@ describe(
         expect(scaleAttribute.max).toBeUndefined();
         expect(scaleAttribute.constant).toEqual(Cartesian3.ZERO);
         expect(scaleAttribute.quantization).toBeUndefined();
-        expect(scaleAttribute.typedArray).toEqual(
+        expect(gpuResources.getTypedArray(scaleAttribute)).toEqual(
           // prettier-ignore
           new Float32Array([
             0.6000000238418579, 0.699999988079071, 1,
@@ -2588,9 +2635,11 @@ describe(
             0.800000011920929, 0.6000000238418579, 0.8999999761581421,
           ]),
         );
-        expect(scaleAttribute.buffer).toBeUndefined();
-        expect(scaleAttribute.byteOffset).toBe(0);
-        expect(scaleAttribute.byteStride).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(scaleAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexLayout(scaleAttribute).byteOffset).toBe(0);
+        expect(
+          gpuResources.getVertexLayout(scaleAttribute).byteStride,
+        ).toBeUndefined();
 
         expect(featureIdAttribute.setIndex).toBe(0);
         expect(featureIdAttribute.componentDatatype).toBe(
@@ -2606,25 +2655,43 @@ describe(
         // The feature IDs should only be loaded as a typed array
         // if instancing is disabled.
         if (instancingDisabled) {
-          expect(featureIdAttribute.typedArray).toEqual(
+          expect(gpuResources.getTypedArray(featureIdAttribute)).toEqual(
             new Float32Array([0, 0, 1, 1]),
           );
-          expect(featureIdAttribute.buffer).toBeUndefined();
+          expect(
+            gpuResources.getVertexBuffer(featureIdAttribute),
+          ).toBeUndefined();
         } else {
-          expect(featureIdAttribute.typedArray).toBeUndefined();
-          expect(featureIdAttribute.buffer).toBeDefined();
+          expect(
+            gpuResources.getTypedArray(featureIdAttribute),
+          ).toBeUndefined();
+          expect(
+            gpuResources.getVertexBuffer(featureIdAttribute),
+          ).toBeDefined();
         }
 
         if (interleaved && !instancingDisabled) {
-          expect(featureIdAttribute.byteOffset).toBe(40);
-          expect(featureIdAttribute.byteStride).toBe(44);
+          expect(
+            gpuResources.getVertexLayout(featureIdAttribute).byteOffset,
+          ).toBe(40);
+          expect(
+            gpuResources.getVertexLayout(featureIdAttribute).byteStride,
+          ).toBe(44);
         } else if (instancingDisabled) {
           // Feature IDs are available in a packed array.
-          expect(featureIdAttribute.byteOffset).toBe(0);
-          expect(featureIdAttribute.byteStride).toBeUndefined();
+          expect(
+            gpuResources.getVertexLayout(featureIdAttribute).byteOffset,
+          ).toBe(0);
+          expect(
+            gpuResources.getVertexLayout(featureIdAttribute).byteStride,
+          ).toBeUndefined();
         } else {
-          expect(featureIdAttribute.byteOffset).toBe(0);
-          expect(featureIdAttribute.byteStride).toBe(4);
+          expect(
+            gpuResources.getVertexLayout(featureIdAttribute).byteOffset,
+          ).toBe(0);
+          expect(
+            gpuResources.getVertexLayout(featureIdAttribute).byteStride,
+          ).toBe(4);
         }
       }
 
@@ -2783,16 +2850,16 @@ describe(
       }
 
       it("loads BoxInstanced", function () {
-        return loadGltf(boxInstanced).then(function (gltfLoader) {
-          verifyBoxInstancedAttributes(gltfLoader);
-          verifyBoxInstancedStructuralMetadata(gltfLoader);
+        return loadGltf(boxInstanced).then(function (gpuResources) {
+          verifyBoxInstancedAttributes(gpuResources);
+          verifyBoxInstancedStructuralMetadata(gpuResources);
         });
       });
 
       it("loads BoxInstanced with EXT_feature_metadata", function () {
-        return loadGltf(boxInstancedLegacy).then(function (gltfLoader) {
-          verifyBoxInstancedAttributes(gltfLoader);
-          verifyBoxInstancedStructuralMetadataLegacy(gltfLoader);
+        return loadGltf(boxInstancedLegacy).then(function (gpuResources) {
+          verifyBoxInstancedAttributes(gpuResources);
+          verifyBoxInstancedStructuralMetadataLegacy(gpuResources);
         });
       });
 
@@ -2800,11 +2867,11 @@ describe(
         const options = {
           scene: sceneWithNoInstancing,
         };
-        return loadGltf(boxInstanced, options).then(function (gltfLoader) {
-          verifyBoxInstancedAttributes(gltfLoader, {
+        return loadGltf(boxInstanced, options).then(function (gpuResources) {
+          verifyBoxInstancedAttributes(gpuResources, {
             instancingDisabled: true,
           });
-          verifyBoxInstancedStructuralMetadata(gltfLoader);
+          verifyBoxInstancedStructuralMetadata(gpuResources);
         });
       });
 
@@ -2819,8 +2886,8 @@ describe(
           boxInstanced,
           undefined,
           modifyGltf,
-        ).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        ).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const instances = rootNode.instances;
@@ -2831,15 +2898,19 @@ describe(
             0,
           );
 
-          expect(featureIdAttribute.buffer).toBeUndefined();
-          expect(featureIdAttribute.typedArray).toBeUndefined();
+          expect(
+            gpuResources.getVertexBuffer(featureIdAttribute),
+          ).toBeUndefined();
+          expect(
+            gpuResources.getTypedArray(featureIdAttribute),
+          ).toBeUndefined();
           expect(featureIdAttribute.constant).toEqual(0.0);
         });
       });
 
       it("loads BoxInstancedInterleaved", function () {
-        return loadGltf(boxInstancedInterleaved).then(function (gltfLoader) {
-          verifyBoxInstancedAttributes(gltfLoader, {
+        return loadGltf(boxInstancedInterleaved).then(function (gpuResources) {
+          verifyBoxInstancedAttributes(gpuResources, {
             interleaved: true,
           });
         });
@@ -2850,8 +2921,8 @@ describe(
           scene: sceneWithNoInstancing,
         };
         return loadGltf(boxInstancedInterleaved, options).then(
-          function (gltfLoader) {
-            verifyBoxInstancedAttributes(gltfLoader, {
+          function (gpuResources) {
+            verifyBoxInstancedAttributes(gpuResources, {
               interleaved: true,
               instancingDisabled: true,
             });
@@ -2860,12 +2931,12 @@ describe(
       });
 
       function verifyBoxInstancedTranslation(
-        loader,
+        gpuResources,
         expectMinMax,
         expectBufferDefined,
         expectTypedArrayDefined,
       ) {
-        const components = loader.components;
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -2910,28 +2981,38 @@ describe(
         expect(translationAttribute.quantization).toBeUndefined();
 
         if (expectTypedArrayDefined) {
-          expect(translationAttribute.typedArray).toEqual(
+          expect(gpuResources.getTypedArray(translationAttribute)).toEqual(
             new Float32Array([-2, 2, 0, -2, -2, 0, 2, -2, 0, 2, 2, 0]),
           );
         } else {
-          expect(translationAttribute.typedArray).toBeUndefined();
+          expect(
+            gpuResources.getTypedArray(translationAttribute),
+          ).toBeUndefined();
           expect(translationAttribute.byteOffset).toBe(0);
         }
 
         if (expectBufferDefined) {
-          expect(translationAttribute.buffer).toBeDefined();
+          expect(
+            gpuResources.getVertexBuffer(translationAttribute),
+          ).toBeDefined();
           expect(translationAttribute.byteOffset).toBe(0);
           expect(translationAttribute.byteStride).toBe(12);
         } else {
-          expect(translationAttribute.buffer).toBeUndefined();
+          expect(
+            gpuResources.getVertexBuffer(translationAttribute),
+          ).toBeUndefined();
           // Byte stride is undefined for typed arrays.
-          expect(translationAttribute.byteOffset).toBe(0);
-          expect(translationAttribute.byteStride).toBeUndefined();
+          expect(
+            gpuResources.getVertexLayout(translationAttribute).byteOffset,
+          ).toBe(0);
+          expect(
+            gpuResources.getVertexLayout(translationAttribute).byteStride,
+          ).toBeUndefined();
         }
       }
 
       it("loads BoxInstancedTranslation", function () {
-        return loadGltf(boxInstancedTranslation).then(function (gltfLoader) {
+        return loadGltf(boxInstancedTranslation).then(function (gpuResources) {
           // The translation accessor does not have a min/max, so it must load
           // the typed array in addition to the buffer.
           const expectMinMax = false;
@@ -2939,7 +3020,7 @@ describe(
           const expectTypedArrayDefined = true;
 
           verifyBoxInstancedTranslation(
-            gltfLoader,
+            gpuResources,
             expectMinMax,
             expectBufferDefined,
             expectTypedArrayDefined,
@@ -2952,13 +3033,13 @@ describe(
           scene: sceneWithNoInstancing,
         };
         return loadGltf(boxInstancedTranslation, options).then(
-          function (gltfLoader) {
+          function (gpuResources) {
             const expectMinMax = false;
             const expectBufferDefined = false;
             const expectTypedArrayDefined = true;
 
             verifyBoxInstancedTranslation(
-              gltfLoader,
+              gpuResources,
               expectMinMax,
               expectBufferDefined,
               expectTypedArrayDefined,
@@ -2969,7 +3050,7 @@ describe(
 
       it("loads BoxInstancedTranslationWithMinMax", function () {
         return loadGltf(boxInstancedTranslationMinMax).then(
-          function (gltfLoader) {
+          function (gpuResources) {
             // The translation accessor does have a min/max, so it only needs to
             // load the buffer.
             const expectMinMax = true;
@@ -2977,7 +3058,7 @@ describe(
             const expectTypedArrayDefined = false;
 
             verifyBoxInstancedTranslation(
-              gltfLoader,
+              gpuResources,
               expectMinMax,
               expectBufferDefined,
               expectTypedArrayDefined,
@@ -2988,8 +3069,8 @@ describe(
     });
 
     it("loads Duck", function () {
-      return loadGltf(duckDraco).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(duckDraco).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[0];
@@ -3008,9 +3089,12 @@ describe(
           VertexAttributeSemantic.TEXCOORD,
           0,
         );
-        const positionQuantization = positionAttribute.quantization;
-        const normalQuantization = normalAttribute.quantization;
-        const texcoordQuantization = texcoordAttribute.quantization;
+        const positionQuantization =
+          gpuResources.getQuantization(positionAttribute);
+        const normalQuantization =
+          gpuResources.getQuantization(normalAttribute);
+        const texcoordQuantization =
+          gpuResources.getQuantization(texcoordAttribute);
 
         const indices = primitive.indices;
 
@@ -3040,8 +3124,8 @@ describe(
           ),
         );
         expect(positionAttribute.constant).toEqual(Cartesian3.ZERO);
-        expect(positionAttribute.typedArray).toBeUndefined();
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(positionAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(0);
         expect(positionAttribute.byteStride).toBeUndefined();
         expect(positionQuantization.octEncoded).toBe(false);
@@ -3089,8 +3173,8 @@ describe(
           ),
         );
         expect(normalAttribute.constant).toEqual(Cartesian3.ZERO);
-        expect(normalAttribute.typedArray).toBeUndefined();
-        expect(normalAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(normalAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
         expect(normalAttribute.byteOffset).toBe(0);
         expect(normalAttribute.byteStride).toBeUndefined();
         expect(normalQuantization.octEncoded).toBe(true);
@@ -3120,8 +3204,8 @@ describe(
           new Cartesian2(0.9846059706495423, 0.9809754626608782),
         );
         expect(texcoordAttribute.constant).toEqual(Cartesian2.ZERO);
-        expect(texcoordAttribute.typedArray).toBeUndefined();
-        expect(texcoordAttribute.buffer).toBeDefined();
+        expect(gpuResources.getTypedArray(texcoordAttribute)).toBeUndefined();
+        expect(gpuResources.getVertexBuffer(texcoordAttribute)).toBeDefined();
         expect(texcoordAttribute.byteOffset).toBe(0);
         expect(texcoordAttribute.byteStride).toBeUndefined();
         expect(texcoordQuantization.octEncoded).toBe(false);
@@ -3139,23 +3223,35 @@ describe(
         );
         expect(texcoordQuantization.type).toBe(AttributeType.VEC2);
 
-        expect(indices.indexDatatype).toBe(IndexDatatype.UNSIGNED_SHORT);
+        expect(gpuResources.getIndexDatatype(indices)).toBe(
+          IndexDatatype.UNSIGNED_SHORT,
+        );
         expect(indices.count).toBe(12636);
-        expect(indices.buffer).toBeDefined();
-        expect(indices.buffer.sizeInBytes).toBe(25272);
+        expect(gpuResources.getIndexBuffer(indices)).toBeDefined();
+        expect(gpuResources.getIndexBuffer(indices).sizeInBytes).toBe(25272);
 
-        expect(positionAttribute.buffer).not.toBe(normalAttribute.buffer);
-        expect(positionAttribute.buffer).not.toBe(texcoordAttribute.buffer);
+        expect(gpuResources.getVertexBuffer(positionAttribute)).not.toBe(
+          gpuResources.getVertexBuffer(normalAttribute),
+        );
+        expect(gpuResources.getVertexBuffer(positionAttribute)).not.toBe(
+          gpuResources.getVertexBuffer(texcoordAttribute),
+        );
 
-        expect(positionAttribute.buffer.sizeInBytes).toBe(14394);
-        expect(normalAttribute.buffer.sizeInBytes).toBe(4798);
-        expect(texcoordAttribute.buffer.sizeInBytes).toBe(9596);
+        expect(
+          gpuResources.getVertexBuffer(positionAttribute).sizeInBytes,
+        ).toBe(14394);
+        expect(gpuResources.getVertexBuffer(normalAttribute).sizeInBytes).toBe(
+          4798,
+        );
+        expect(
+          gpuResources.getVertexBuffer(texcoordAttribute).sizeInBytes,
+        ).toBe(9596);
       });
     });
 
     it("loads BoxMixedCompression", function () {
-      return loadGltf(boxMixedCompression).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxMixedCompression).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -3174,17 +3270,17 @@ describe(
           0,
         );
 
-        expect(positionAttribute.quantization).toBeDefined();
-        expect(normalAttribute.quantization).toBeUndefined();
-        expect(texcoordAttribute.quantization).toBeDefined();
+        expect(gpuResources.getQuantization(positionAttribute)).toBeDefined();
+        expect(gpuResources.getQuantization(normalAttribute)).toBeUndefined();
+        expect(gpuResources.getQuantization(texcoordAttribute)).toBeDefined();
       });
     });
 
     it("loads Boom Box", function () {
       const textureCreate = spyOn(Texture, "create").and.callThrough();
 
-      return loadGltf(boomBoxSpecularGlossiness).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boomBoxSpecularGlossiness).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -3215,8 +3311,8 @@ describe(
     });
 
     it("loads BoxArticulations", function () {
-      return loadGltf(boxArticulations).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxArticulations).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         expect(rootNode.articulationName).toEqual("SampleArticulation");
@@ -3305,8 +3401,8 @@ describe(
     });
 
     it("loads model with CESIUM_RTC", function () {
-      return loadGltf(boxCesiumRtc).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxCesiumRtc).then(function (gpuResources) {
+        const components = gpuResources.components;
         const expectedTransform = Matrix4.fromTranslation(
           new Cartesian3(6378137, 0, 0),
         );
@@ -3315,8 +3411,8 @@ describe(
     });
 
     it("loads TorusQuantized", function () {
-      return loadGltf(torusQuantized).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(torusQuantized).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const primitive = scene.nodes[0].primitives[0];
         const attributes = primitive.attributes;
@@ -3329,7 +3425,7 @@ describe(
           VertexAttributeSemantic.NORMAL,
         );
 
-        expect(positionAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
         expect(positionAttribute.byteOffset).toBe(0);
         expect(positionAttribute.byteStride).toBe(4);
         expect(positionAttribute.normalized).toBe(true);
@@ -3342,7 +3438,7 @@ describe(
           new Cartesian3(dequantizedValue, dequantizedValue, dequantizedValue),
         );
 
-        expect(normalAttribute.buffer).toBeDefined();
+        expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
         expect(normalAttribute.byteOffset).toBe(0);
         expect(normalAttribute.byteStride).toBe(4);
         expect(normalAttribute.min).not.toBeDefined();
@@ -3351,61 +3447,68 @@ describe(
     });
 
     it("loads WEB3D_quantized_attributes extension", function () {
-      return loadGltf(boxWeb3dQuantizedAttributes).then(function (gltfLoader) {
-        const components = gltfLoader.components;
-        const scene = components.scene;
-        const primitive = scene.nodes[0].primitives[0];
-        const attributes = primitive.attributes;
-        const positionAttribute = getAttribute(
-          attributes,
-          VertexAttributeSemantic.POSITION,
-        );
-        const normalAttribute = getAttribute(
-          attributes,
-          VertexAttributeSemantic.NORMAL,
-        );
-        const scalarAttribute = getAttributeByName(attributes, "_SCALAR_TEST");
+      return loadGltf(boxWeb3dQuantizedAttributes).then(
+        function (gpuResources) {
+          const components = gpuResources.components;
+          const scene = components.scene;
+          const primitive = scene.nodes[0].primitives[0];
+          const attributes = primitive.attributes;
+          const positionAttribute = getAttribute(
+            attributes,
+            VertexAttributeSemantic.POSITION,
+          );
+          const normalAttribute = getAttribute(
+            attributes,
+            VertexAttributeSemantic.NORMAL,
+          );
+          const scalarAttribute = getAttributeByName(
+            attributes,
+            "_SCALAR_TEST",
+          );
 
-        const positionQuantization = positionAttribute.quantization;
-        expect(positionQuantization).toBeDefined();
-        expect(positionQuantization.quantizedVolumeOffset).toEqual(
-          new Cartesian3(-0.5, -0.5, -0.5),
-        );
-        expect(positionQuantization.quantizedVolumeStepSize).toEqual(
-          new Cartesian3(
-            0.000015259021896696422,
-            0.000015259021896696422,
-            0.000015259021896696422,
-          ),
-        );
-        expect(positionAttribute.min).toEqual(new Cartesian3(-0.5, -0.5, -0.5));
-        expect(positionAttribute.max).toEqual(new Cartesian3(0.5, 0.5, 0.5));
+          const positionQuantization = positionAttribute.quantization;
+          expect(positionQuantization).toBeDefined();
+          expect(positionQuantization.quantizedVolumeOffset).toEqual(
+            new Cartesian3(-0.5, -0.5, -0.5),
+          );
+          expect(positionQuantization.quantizedVolumeStepSize).toEqual(
+            new Cartesian3(
+              0.000015259021896696422,
+              0.000015259021896696422,
+              0.000015259021896696422,
+            ),
+          );
+          expect(positionAttribute.min).toEqual(
+            new Cartesian3(-0.5, -0.5, -0.5),
+          );
+          expect(positionAttribute.max).toEqual(new Cartesian3(0.5, 0.5, 0.5));
 
-        const normalQuantization = normalAttribute.quantization;
-        expect(normalQuantization).toBeDefined();
-        expect(normalQuantization.quantizedVolumeOffset).toEqual(
-          new Cartesian3(-1.0, -1.0, -1.0),
-        );
-        expect(normalQuantization.quantizedVolumeStepSize).toEqual(
-          new Cartesian3(
-            0.000030518043793392844,
-            0.000030518043793392844,
-            0.000030518043793392844,
-          ),
-        );
+          const normalQuantization = normalAttribute.quantization;
+          expect(normalQuantization).toBeDefined();
+          expect(normalQuantization.quantizedVolumeOffset).toEqual(
+            new Cartesian3(-1.0, -1.0, -1.0),
+          );
+          expect(normalQuantization.quantizedVolumeStepSize).toEqual(
+            new Cartesian3(
+              0.000030518043793392844,
+              0.000030518043793392844,
+              0.000030518043793392844,
+            ),
+          );
 
-        const scalarQuantization = scalarAttribute.quantization;
-        expect(scalarQuantization).toBeDefined();
-        expect(scalarQuantization.quantizedVolumeOffset).toBe(1);
-        expect(scalarQuantization.quantizedVolumeStepSize).toBe(0);
-        expect(scalarAttribute.min).toEqual(1);
-        expect(scalarAttribute.max).toEqual(1);
-      });
+          const scalarQuantization = scalarAttribute.quantization;
+          expect(scalarQuantization).toBeDefined();
+          expect(scalarQuantization.quantizedVolumeOffset).toBe(1);
+          expect(scalarQuantization.quantizedVolumeStepSize).toBe(0);
+          expect(scalarAttribute.min).toEqual(1);
+          expect(scalarAttribute.max).toEqual(1);
+        },
+      );
     });
 
     it("loads model from parsed JSON object", function () {
-      return loadGltfFromJson(triangle).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltfFromJson(triangle).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const primitive = rootNode.primitives[0];
@@ -3417,11 +3520,11 @@ describe(
 
         expect(positionAttribute).toBeDefined();
         expect(primitive.indices).toBeDefined();
-        expect(primitive.indices.indexDatatype).toBe(
+        expect(gpuResources.getIndexDatatype(primitive.indices)).toBe(
           IndexDatatype.UNSIGNED_SHORT,
         );
         expect(primitive.indices.count).toBe(3);
-        expect(primitive.indices.buffer).toBeDefined();
+        expect(gpuResources.getIndexBuffer(primitive.indices)).toBeDefined();
       });
     });
 
@@ -3476,9 +3579,9 @@ describe(
         releaseGltfJson: false,
       };
 
-      return loadGltf(triangle, options).then(function (gltfLoader) {
+      return loadGltf(triangle, options).then(function (gpuResources) {
         expect(destroyGltfJsonLoader).not.toHaveBeenCalled();
-        gltfLoader.destroy();
+        gpuResources.destroy();
         expect(destroyGltfJsonLoader).toHaveBeenCalled();
       });
     });
@@ -3493,7 +3596,7 @@ describe(
         asynchronous: true,
       };
 
-      return loadGltf(triangle, options).then(function (gltfLoader) {
+      return loadGltf(triangle, options).then(function (gpuResources) {
         expect(jobSchedulerExecute).toHaveBeenCalled();
       });
     });
@@ -3508,7 +3611,7 @@ describe(
         asynchronous: false,
       };
 
-      return loadGltf(triangle, options).then(function (gltfLoader) {
+      return loadGltf(triangle, options).then(function (gpuResources) {
         expect(jobSchedulerExecute).not.toHaveBeenCalled();
       });
     });
@@ -3526,7 +3629,7 @@ describe(
       });
       spyOn(Resource.prototype, "fetchImage").and.returnValue(promise);
 
-      const gltfLoader = await loadGltf(boxTextured, options);
+      const gpuResources = await loadGltf(boxTextured, options);
       expect(textureCreate).not.toHaveBeenCalled();
 
       const image = new Image();
@@ -3536,20 +3639,20 @@ describe(
 
       // Continue processing to load in textures
       await pollToPromise(function () {
-        loaderProcess(gltfLoader, scene);
-        return gltfLoader.texturesLoaded;
+        loaderProcess(gpuResources, scene);
+        return gpuResources.texturesLoaded;
       });
 
       expect(textureCreate).toHaveBeenCalled();
     });
 
     it("sets default transform", function () {
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        expect(gltfLoader.components.transform).toEqual(Matrix4.IDENTITY);
+      return loadGltf(microcosm).then(function (gpuResources) {
+        expect(gpuResources.components.transform).toEqual(Matrix4.IDENTITY);
       });
     });
 
-    it("destroys glTF loader", function () {
+    it("destroys the GPU resources and the glTF loader", function () {
       const destroyStructuralMetadataLoader = spyOn(
         GltfStructuralMetadataLoader.prototype,
         "destroy",
@@ -3570,13 +3673,13 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        expect(gltfLoader.components).toBeDefined();
-        expect(gltfLoader.isDestroyed()).toBe(false);
+      return loadGltf(microcosm).then(function (gpuResources) {
+        expect(gpuResources.components).toBeDefined();
+        expect(gpuResources.isDestroyed()).toBe(false);
 
-        gltfLoader.destroy();
+        gpuResources.destroy();
 
-        expect(gltfLoader.components).not.toBeDefined();
+        expect(gpuResources.isDestroyed()).toBe(true);
 
         expect(destroyStructuralMetadataLoader.calls.count()).toBe(1);
         expect(destroyVertexBufferLoader.calls.count()).toBe(3);
@@ -3590,16 +3693,6 @@ describe(
         const error = new Error("404 Not Found");
         return Promise.reject(error);
       });
-
-      const destroyVertexBufferLoader = spyOn(
-        GltfVertexBufferLoader.prototype,
-        "destroy",
-      ).and.callThrough();
-
-      const destroyIndexBufferLoader = spyOn(
-        GltfIndexBufferLoader.prototype,
-        "destroy",
-      ).and.callThrough();
 
       const destroyTextureLoader = spyOn(
         GltfTextureLoader.prototype,
@@ -3621,8 +3714,6 @@ describe(
         "Failed to load glTF\nFailed to load texture\nFailed to load image: CesiumLogoFlat.png\n404 Not Found",
       );
 
-      expect(destroyVertexBufferLoader.calls.count()).toBe(2);
-      expect(destroyIndexBufferLoader.calls.count()).toBe(1);
       expect(destroyTextureLoader.calls.count()).toBe(1);
     });
 
@@ -3751,7 +3842,7 @@ describe(
       return resolveGltfJsonAfterDestroy(true);
     });
 
-    describe("loadIndicesForWireframe", function () {
+    describe("enableDebugWireframe", function () {
       let sceneWithWebgl1;
 
       beforeAll(function () {
@@ -3768,10 +3859,10 @@ describe(
 
       it("loads indices in buffer and typed array for wireframes in WebGL1", function () {
         return loadGltf(triangle, {
-          loadIndicesForWireframe: true,
+          enableDebugWireframe: true,
           scene: sceneWithWebgl1,
-        }).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        }).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const primitive = rootNode.primitives[0];
@@ -3783,12 +3874,12 @@ describe(
 
           expect(positionAttribute).toBeDefined();
           expect(primitive.indices).toBeDefined();
-          expect(primitive.indices.indexDatatype).toBe(
+          expect(gpuResources.getIndexDatatype(primitive.indices)).toBe(
             IndexDatatype.UNSIGNED_SHORT,
           );
           expect(primitive.indices.count).toBe(3);
-          expect(primitive.indices.typedArray).toBeDefined();
-          expect(primitive.indices.buffer).toBeDefined();
+          expect(gpuResources.getTypedArray(primitive.indices)).toBeDefined();
+          expect(gpuResources.getIndexBuffer(primitive.indices)).toBeDefined();
         });
       });
 
@@ -3797,10 +3888,10 @@ describe(
         customScene.context._webgl2 = true;
 
         return loadGltf(triangle, {
-          loadIndicesForWireframe: true,
+          enableDebugWireframe: true,
           scene: customScene,
-        }).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        }).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const primitive = rootNode.primitives[0];
@@ -3812,12 +3903,14 @@ describe(
 
           expect(positionAttribute).toBeDefined();
           expect(primitive.indices).toBeDefined();
-          expect(primitive.indices.indexDatatype).toBe(
+          expect(gpuResources.getIndexDatatype(primitive.indices)).toBe(
             IndexDatatype.UNSIGNED_SHORT,
           );
           expect(primitive.indices.count).toBe(3);
-          expect(primitive.indices.typedArray).not.toBeDefined();
-          expect(primitive.indices.buffer).toBeDefined();
+          expect(
+            gpuResources.getTypedArray(primitive.indices),
+          ).not.toBeDefined();
+          expect(gpuResources.getIndexBuffer(primitive.indices)).toBeDefined();
 
           customScene.destroyForSpecs();
         });
@@ -3853,7 +3946,6 @@ describe(
         const vertexDataLoader = positionAttribute.vertexDataLoader;
         expect(vertexDataLoader).toBeInstanceOf(GltfVertexDataLoader);
         expect(normalAttribute.vertexDataLoader).toBe(vertexDataLoader);
-        expect(positionAttribute.buffer).toBeUndefined();
         expect(positionAttribute.typedArray).toBeUndefined();
 
         await vertexDataLoader.load();
@@ -3866,7 +3958,6 @@ describe(
 
         const indexDataLoader = primitive.indices.indexDataLoader;
         expect(indexDataLoader).toBeInstanceOf(GltfIndexDataLoader);
-        expect(primitive.indices.buffer).toBeUndefined();
         await indexDataLoader.load();
         expect(indexDataLoader.typedArray.length).toBe(primitive.indices.count);
       });
@@ -3884,7 +3975,6 @@ describe(
         expect(translationAttribute.count).toBe(4);
         expect(translationAttribute.min).toEqual(new Cartesian3(-2, -2, 0));
         expect(translationAttribute.max).toEqual(new Cartesian3(2, 2, 0));
-        expect(translationAttribute.buffer).toBeUndefined();
 
         const vertexDataLoader = translationAttribute.vertexDataLoader;
         await vertexDataLoader.load();
@@ -3895,14 +3985,14 @@ describe(
       });
     });
 
-    describe("loadAttributesFor2D", function () {
+    describe("projectTo2D", function () {
       it("loads position attribute as buffer and typed array for 2D projection", function () {
         const options = {
-          loadAttributesFor2D: true,
+          projectTo2D: true,
         };
 
-        return loadGltf(boxInterleaved, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        return loadGltf(boxInterleaved, options).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const childNode = rootNode.children[0];
@@ -3917,28 +4007,30 @@ describe(
             VertexAttributeSemantic.NORMAL,
           );
 
-          expect(positionAttribute.buffer).toBeDefined();
-          expect(positionAttribute.typedArray).toBeDefined();
+          expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
+          expect(gpuResources.getTypedArray(positionAttribute)).toBeDefined();
           expect(positionAttribute.byteOffset).toBe(12);
           expect(positionAttribute.byteStride).toBe(24);
 
           // Typed arrays of other attributes should not be defined
-          expect(normalAttribute.buffer).toBeDefined();
-          expect(normalAttribute.typedArray).toBeUndefined();
+          expect(gpuResources.getVertexBuffer(normalAttribute)).toBeDefined();
+          expect(gpuResources.getTypedArray(normalAttribute)).toBeUndefined();
           expect(normalAttribute.byteOffset).toBe(0);
           expect(normalAttribute.byteStride).toBe(24);
 
-          expect(positionAttribute.typedArray.byteLength).toBe(288);
+          expect(gpuResources.getTypedArray(positionAttribute).byteLength).toBe(
+            288,
+          );
         });
       });
 
       it("loads position attribute as buffer only if model is instanced", function () {
         const options = {
-          loadAttributesFor2D: true,
+          projectTo2D: true,
         };
 
-        return loadGltf(boxInstanced, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        return loadGltf(boxInstanced, options).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const primitive = rootNode.primitives[0];
@@ -3950,21 +4042,21 @@ describe(
             attributes,
             VertexAttributeSemantic.POSITION,
           );
-          expect(positionAttribute.buffer).toBeDefined();
-          expect(positionAttribute.typedArray).toBeUndefined();
+          expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
+          expect(gpuResources.getTypedArray(positionAttribute)).toBeUndefined();
         });
       });
 
       it("loads instanced attributes as typed arrays for 2D", function () {
         const options = {
-          loadAttributesFor2D: true,
+          projectTo2D: true,
         };
 
-        return loadGltf(boxInstanced, options).then(function (gltfLoader) {
+        return loadGltf(boxInstanced, options).then(function (gpuResources) {
           // Since the instances have rotation attributes, they should be
           // loaded in as typed arrays only anyway. This ensures no additional
           // buffers are created for 2D.
-          const components = gltfLoader.components;
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
 
@@ -3974,44 +4066,54 @@ describe(
             instancedAttributes,
             InstanceAttributeSemantic.TRANSLATION,
           );
-          expect(translationAttribute.typedArray).toBeDefined();
-          expect(translationAttribute.buffer).toBeUndefined();
+          expect(
+            gpuResources.getTypedArray(translationAttribute),
+          ).toBeDefined();
+          expect(
+            gpuResources.getVertexBuffer(translationAttribute),
+          ).toBeUndefined();
 
           const rotationAttribute = getAttribute(
             instancedAttributes,
             InstanceAttributeSemantic.ROTATION,
           );
-          expect(rotationAttribute.typedArray).toBeDefined();
-          expect(rotationAttribute.buffer).toBeUndefined();
+          expect(gpuResources.getTypedArray(rotationAttribute)).toBeDefined();
+          expect(
+            gpuResources.getVertexBuffer(rotationAttribute),
+          ).toBeUndefined();
 
           const scaleAttribute = getAttribute(
             instancedAttributes,
             InstanceAttributeSemantic.SCALE,
           );
-          expect(scaleAttribute.typedArray).toBeDefined();
-          expect(scaleAttribute.buffer).toBeUndefined();
+          expect(gpuResources.getTypedArray(scaleAttribute)).toBeDefined();
+          expect(gpuResources.getVertexBuffer(scaleAttribute)).toBeUndefined();
 
           const featureIdAttribute = getAttribute(
             instancedAttributes,
             InstanceAttributeSemantic.FEATURE_ID,
             0,
           );
-          expect(featureIdAttribute.typedArray).toBeUndefined();
-          expect(featureIdAttribute.buffer).toBeDefined();
+          expect(
+            gpuResources.getTypedArray(featureIdAttribute),
+          ).toBeUndefined();
+          expect(
+            gpuResources.getVertexBuffer(featureIdAttribute),
+          ).toBeDefined();
         });
       });
 
       it("loads instanced translation without min/max as typed array for 2D", function () {
         const options = {
-          loadAttributesFor2D: true,
+          projectTo2D: true,
         };
 
         return loadGltf(boxInstancedTranslation, options).then(
-          function (gltfLoader) {
+          function (gpuResources) {
             // Since the translation attribute has no min / max readily defined,
             // it will load in as a typed array in addition to a buffer in order
             // to find these bounds at runtime.
-            const components = gltfLoader.components;
+            const components = gpuResources.components;
             const scene = components.scene;
             const rootNode = scene.nodes[0];
             const primitive = rootNode.primitives[0];
@@ -4045,8 +4147,12 @@ describe(
             expect(translationAttribute.count).toBe(4);
             expect(translationAttribute.constant).toEqual(Cartesian3.ZERO);
             expect(translationAttribute.quantization).toBeUndefined();
-            expect(translationAttribute.typedArray).toBeDefined();
-            expect(translationAttribute.buffer).toBeDefined();
+            expect(
+              gpuResources.getTypedArray(translationAttribute),
+            ).toBeDefined();
+            expect(
+              gpuResources.getVertexBuffer(translationAttribute),
+            ).toBeDefined();
             expect(translationAttribute.byteOffset).toBe(0);
             expect(translationAttribute.byteStride).toBe(12);
           },
@@ -4055,14 +4161,14 @@ describe(
 
       it("loads instanced translation with min/max as buffer and typed array for 2D", function () {
         const options = {
-          loadAttributesFor2D: true,
+          projectTo2D: true,
         };
 
         return loadGltf(boxInstancedTranslationMinMax, options).then(
-          function (gltfLoader) {
+          function (gpuResources) {
             // Typed arrays are necessary for 2D projection, so this should load
             // both a buffer and a typed array for the attribute.
-            const components = gltfLoader.components;
+            const components = gpuResources.components;
             const scene = components.scene;
             const rootNode = scene.nodes[0];
             const primitive = rootNode.primitives[0];
@@ -4098,8 +4204,12 @@ describe(
             expect(translationAttribute.max).toEqual(new Cartesian3(2, 2, 0));
             expect(translationAttribute.constant).toEqual(Cartesian3.ZERO);
             expect(translationAttribute.quantization).toBeUndefined();
-            expect(translationAttribute.typedArray).toBeDefined();
-            expect(translationAttribute.buffer).toBeDefined();
+            expect(
+              gpuResources.getTypedArray(translationAttribute),
+            ).toBeDefined();
+            expect(
+              gpuResources.getVertexBuffer(translationAttribute),
+            ).toBeDefined();
             expect(translationAttribute.byteOffset).toBe(0);
             expect(translationAttribute.byteStride).toBe(12);
           },
@@ -4111,10 +4221,11 @@ describe(
       it("loads model without feature IDs for classification", function () {
         const options = {
           loadForClassification: true,
+          classificationType: ClassificationType.BOTH,
         };
 
-        return loadGltf(boxVertexColors, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        return loadGltf(boxVertexColors, options).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const childNode = rootNode.children[1];
@@ -4144,65 +4255,77 @@ describe(
           expect(texcoordAttribute).toBeDefined();
           expect(colorAttribute).toBeUndefined();
 
-          expect(positionAttribute.buffer).toBeDefined();
-          expect(texcoordAttribute.buffer).toBeDefined();
+          expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
+          expect(gpuResources.getVertexBuffer(texcoordAttribute)).toBeDefined();
         });
       });
 
       it("loads model with feature IDs for classification", function () {
         const options = {
           loadForClassification: true,
+          classificationType: ClassificationType.BOTH,
         };
 
-        return loadGltf(buildingsMetadata, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
-          const scene = components.scene;
-          const rootNode = scene.nodes[0];
-          const childNode = rootNode.children[0];
-          const primitive = childNode.primitives[0];
-          const attributes = primitive.attributes;
-          const positionAttribute = getAttribute(
-            attributes,
-            VertexAttributeSemantic.POSITION,
-          );
-          const normalAttribute = getAttribute(
-            attributes,
-            VertexAttributeSemantic.NORMAL,
-          );
-          const featureIdAttribute = getAttribute(
-            attributes,
-            VertexAttributeSemantic.FEATURE_ID,
-            0,
-          );
+        return loadGltf(buildingsMetadata, options).then(
+          function (gpuResources) {
+            const components = gpuResources.components;
+            const scene = components.scene;
+            const rootNode = scene.nodes[0];
+            const childNode = rootNode.children[0];
+            const primitive = childNode.primitives[0];
+            const attributes = primitive.attributes;
+            const positionAttribute = getAttribute(
+              attributes,
+              VertexAttributeSemantic.POSITION,
+            );
+            const normalAttribute = getAttribute(
+              attributes,
+              VertexAttributeSemantic.NORMAL,
+            );
+            const featureIdAttribute = getAttribute(
+              attributes,
+              VertexAttributeSemantic.FEATURE_ID,
+              0,
+            );
 
-          expect(positionAttribute).toBeDefined();
-          expect(positionAttribute.buffer).toBeDefined();
-          expect(positionAttribute.typedArray).toBeUndefined();
+            expect(positionAttribute).toBeDefined();
+            expect(
+              gpuResources.getVertexBuffer(positionAttribute),
+            ).toBeDefined();
+            expect(
+              gpuResources.getTypedArray(positionAttribute),
+            ).toBeUndefined();
 
-          // Normals are not loaded in for classification models.
-          expect(normalAttribute).toBeUndefined();
+            // Normals are not loaded in for classification models.
+            expect(normalAttribute).toBeUndefined();
 
-          expect(featureIdAttribute.name).toBe("_FEATURE_ID_0");
-          expect(featureIdAttribute.semantic).toBe(
-            VertexAttributeSemantic.FEATURE_ID,
-          );
-          expect(featureIdAttribute.setIndex).toBe(0);
-          expect(featureIdAttribute.buffer).toBeDefined();
-          expect(featureIdAttribute.typedArray).toBeDefined();
+            expect(featureIdAttribute.name).toBe("_FEATURE_ID_0");
+            expect(featureIdAttribute.semantic).toBe(
+              VertexAttributeSemantic.FEATURE_ID,
+            );
+            expect(featureIdAttribute.setIndex).toBe(0);
+            expect(
+              gpuResources.getVertexBuffer(featureIdAttribute),
+            ).toBeDefined();
+            expect(
+              gpuResources.getTypedArray(featureIdAttribute),
+            ).toBeDefined();
 
-          const indices = primitive.indices;
-          expect(indices.buffer).toBeDefined();
-          expect(indices.typedArray).toBeDefined();
-        });
+            const indices = primitive.indices;
+            expect(gpuResources.getIndexBuffer(indices)).toBeDefined();
+            expect(gpuResources.getTypedArray(indices)).toBeDefined();
+          },
+        );
       });
 
       it("ignores morph targets for classification", function () {
         const options = {
           loadForClassification: true,
+          classificationType: ClassificationType.BOTH,
         };
 
-        return loadGltf(simpleMorph, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        return loadGltf(simpleMorph, options).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const primitive = rootNode.primitives[0];
@@ -4212,7 +4335,7 @@ describe(
             VertexAttributeSemantic.POSITION,
           );
           expect(positionAttribute).toBeDefined();
-          expect(positionAttribute.buffer).toBeDefined();
+          expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
 
           const morphTargets = primitive.morphTargets;
           expect(morphTargets.length).toBe(0);
@@ -4222,10 +4345,11 @@ describe(
       it("ignores skins for classification", function () {
         const options = {
           loadForClassification: true,
+          classificationType: ClassificationType.BOTH,
         };
 
-        return loadGltf(simpleSkin, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        return loadGltf(simpleSkin, options).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
 
@@ -4250,7 +4374,7 @@ describe(
           );
 
           expect(positionAttribute).toBeDefined();
-          expect(positionAttribute.buffer).toBeDefined();
+          expect(gpuResources.getVertexBuffer(positionAttribute)).toBeDefined();
 
           expect(jointsAttribute).toBeUndefined();
           expect(weightsAttribute).toBeUndefined();
@@ -4262,35 +4386,41 @@ describe(
       it("ignores animations for classification", function () {
         const options = {
           loadForClassification: true,
+          classificationType: ClassificationType.BOTH,
         };
 
-        return loadGltf(animatedTriangle, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
-          const scene = components.scene;
-          const rootNode = scene.nodes[0];
+        return loadGltf(animatedTriangle, options).then(
+          function (gpuResources) {
+            const components = gpuResources.components;
+            const scene = components.scene;
+            const rootNode = scene.nodes[0];
 
-          const primitive = rootNode.primitives[0];
-          const attributes = primitive.attributes;
-          const positionAttribute = getAttribute(
-            attributes,
-            VertexAttributeSemantic.POSITION,
-          );
+            const primitive = rootNode.primitives[0];
+            const attributes = primitive.attributes;
+            const positionAttribute = getAttribute(
+              attributes,
+              VertexAttributeSemantic.POSITION,
+            );
 
-          expect(positionAttribute).toBeDefined();
-          expect(positionAttribute.buffer).toBeDefined();
+            expect(positionAttribute).toBeDefined();
+            expect(
+              gpuResources.getVertexBuffer(positionAttribute),
+            ).toBeDefined();
 
-          const animations = components.animations;
-          expect(animations.length).toBe(0);
-        });
+            const animations = components.animations;
+            expect(animations.length).toBe(0);
+          },
+        );
       });
 
       it("ignores normal textures for classification", function () {
         const options = {
           loadForClassification: true,
+          classificationType: ClassificationType.BOTH,
         };
 
-        return loadGltf(twoSidedPlane, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
+        return loadGltf(twoSidedPlane, options).then(function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const rootNode = scene.nodes[0];
           const primitive = rootNode.primitives[0];
@@ -4353,8 +4483,8 @@ describe(
     });
 
     it("loads model with CESIUM_primitive_outline", function () {
-      return loadGltf(boxWithPrimitiveOutline).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxWithPrimitiveOutline).then(function (gpuResources) {
+        const components = gpuResources.components;
         const scene = components.scene;
         const [rootNode] = scene.nodes;
         const [primitive] = rootNode.primitives;
@@ -4380,8 +4510,8 @@ describe(
 
         const indices = primitive.indices;
         expect(indices).toBeDefined();
-        expect(indices.buffer).toBeDefined();
-        expect(indices.typedArray).toBeUndefined();
+        expect(gpuResources.getIndexBuffer(indices)).toBeDefined();
+        expect(gpuResources.getTypedArray(indices)).toBeUndefined();
         expect(indices.count).toBe(36);
 
         const outlineCoordinates = primitive.outlineCoordinates;
@@ -4390,15 +4520,17 @@ describe(
         expect(outlineCoordinates.count).toBe(24);
         expect(outlineCoordinates.semantic).not.toBeDefined();
         expect(outlineCoordinates.type).toBe(AttributeType.VEC3);
-        expect(outlineCoordinates.buffer).toBeDefined();
-        expect(outlineCoordinates.typedArray).not.toBeDefined();
+        expect(gpuResources.getVertexBuffer(outlineCoordinates)).toBeDefined();
+        expect(
+          gpuResources.getTypedArray(outlineCoordinates),
+        ).not.toBeDefined();
       });
     });
 
     it("loads model with CESIUM_primitive_outline with shared vertices", function () {
       return loadGltf(boxWithPrimitiveOutlineSharedVertices).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const [rootNode] = scene.nodes;
           const [primitive] = rootNode.primitives;
@@ -4424,8 +4556,8 @@ describe(
 
           const indices = primitive.indices;
           expect(indices).toBeDefined();
-          expect(indices.buffer).toBeDefined();
-          expect(indices.typedArray).not.toBeDefined();
+          expect(gpuResources.getIndexBuffer(indices)).toBeDefined();
+          expect(gpuResources.getTypedArray(indices)).not.toBeDefined();
           expect(indices.count).toBe(36);
 
           const outlineCoordinates = primitive.outlineCoordinates;
@@ -4436,8 +4568,12 @@ describe(
           expect(outlineCoordinates.count).toBe(16);
           expect(outlineCoordinates.semantic).not.toBeDefined();
           expect(outlineCoordinates.type).toBe(AttributeType.VEC3);
-          expect(outlineCoordinates.buffer).toBeDefined();
-          expect(outlineCoordinates.typedArray).not.toBeDefined();
+          expect(
+            gpuResources.getVertexBuffer(outlineCoordinates),
+          ).toBeDefined();
+          expect(
+            gpuResources.getTypedArray(outlineCoordinates),
+          ).not.toBeDefined();
         },
       );
     });
@@ -4447,8 +4583,8 @@ describe(
         loadPrimitiveOutline: false,
       };
       return loadGltf(boxWithPrimitiveOutline, options).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const scene = components.scene;
           const [rootNode] = scene.nodes;
           const [primitive] = rootNode.primitives;
@@ -4474,8 +4610,8 @@ describe(
 
           const indices = primitive.indices;
           expect(indices).toBeDefined();
-          expect(indices.buffer).toBeDefined();
-          expect(indices.typedArray).not.toBeDefined();
+          expect(gpuResources.getIndexBuffer(indices)).toBeDefined();
+          expect(gpuResources.getTypedArray(indices)).not.toBeDefined();
           expect(indices.count).toBe(36);
 
           const outlineCoordinates = primitive.outlineCoordinates;
@@ -4485,9 +4621,9 @@ describe(
     });
 
     it("loads model with KHR_materials_specular extension", async function () {
-      const gltfLoader = await loadGltf(specularTestData);
+      const gpuResources = await loadGltf(specularTestData);
 
-      const { material } = gltfLoader.components.nodes[1].primitives[0];
+      const { material } = gpuResources.components.nodes[1].primitives[0];
 
       expect(material.specular.specularFactor).toEqual(0.7);
       expect(material.specular.specularTexture.texture.width).toBe(256);
@@ -4498,9 +4634,9 @@ describe(
     });
 
     it("loads model with KHR_materials_anisotropy extension", async function () {
-      const gltfLoader = await loadGltf(anisotropyTestData);
+      const gpuResources = await loadGltf(anisotropyTestData);
 
-      const { material } = gltfLoader.components.nodes[1].primitives[0];
+      const { material } = gpuResources.components.nodes[1].primitives[0];
       const { anisotropyStrength, anisotropyRotation, anisotropyTexture } =
         material.anisotropy;
 
@@ -4510,9 +4646,9 @@ describe(
     });
 
     it("loads model with KHR_materials_clearcoat extension", async function () {
-      const gltfLoader = await loadGltf(clearcoatTestData);
+      const gpuResources = await loadGltf(clearcoatTestData);
 
-      const { material } = gltfLoader.components.nodes[1].primitives[0];
+      const { material } = gpuResources.components.nodes[1].primitives[0];
       const {
         clearcoatFactor,
         clearcoatTexture,
@@ -4529,9 +4665,9 @@ describe(
     });
 
     it("loads model with BENTLEY_materials_planar_fill extension", async function () {
-      const gltfLoader = await loadGltf(planarFillTestData);
+      const gpuResources = await loadGltf(planarFillTestData);
 
-      const nodes = gltfLoader.components.nodes;
+      const nodes = gpuResources.components.nodes;
       expect(nodes.length).toBe(42);
 
       // Node 0: Material 0 - wireframeFill: 0, backgroundFill: false, behind: false
@@ -4588,13 +4724,13 @@ describe(
         return gltf;
       }
 
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         planarFillTestData,
         undefined,
         modifyGltf,
       );
 
-      const material = gltfLoader.components.nodes[0].primitives[0].material;
+      const material = gpuResources.components.nodes[0].primitives[0].material;
       expect(material.planarFill).toBeDefined();
       expect(material.planarFill.wireframeFill).toBe(0);
       expect(material.planarFill.backgroundFill).toBe(false);
@@ -4604,9 +4740,9 @@ describe(
     it("loads model with EXT_textureInfo_constant_lod extension on base color texture", async function () {
       const constantLodChecker =
         "./Data/Models/glTF-2.0/ConstantLod/gltf/ConstantLod_Checker.gltf";
-      const gltfLoader = await loadGltf(constantLodChecker);
+      const gpuResources = await loadGltf(constantLodChecker);
 
-      const { material } = gltfLoader.components.nodes[0].primitives[0];
+      const { material } = gpuResources.components.nodes[0].primitives[0];
       const { baseColorTexture } = material.metallicRoughness;
 
       expect(baseColorTexture).toBeDefined();
@@ -4623,9 +4759,9 @@ describe(
     it("loads model with EXT_textureInfo_constant_lod extension on normal texture", async function () {
       const constantLodNormalMap =
         "./Data/Models/glTF-2.0/ConstantLod/gltf/ConstantLod_NormalMap.gltf";
-      const gltfLoader = await loadGltf(constantLodNormalMap);
+      const gpuResources = await loadGltf(constantLodNormalMap);
 
-      const { material } = gltfLoader.components.nodes[0].primitives[0];
+      const { material } = gpuResources.components.nodes[0].primitives[0];
       const { baseColorTexture } = material.metallicRoughness;
       const { normalTexture } = material;
 
@@ -4653,9 +4789,9 @@ describe(
     it("loads model with EXT_textureInfo_constant_lod extension on unsupported textures without crashing", async function () {
       const constantLodEmissiveOcclusion =
         "./Data/Models/glTF-2.0/ConstantLod/gltf/ConstantLod_EmissiveOcclusion.gltf";
-      const gltfLoader = await loadGltf(constantLodEmissiveOcclusion);
+      const gpuResources = await loadGltf(constantLodEmissiveOcclusion);
 
-      const { material } = gltfLoader.components.nodes[0].primitives[0];
+      const { material } = gpuResources.components.nodes[0].primitives[0];
 
       expect(material).toBeDefined();
       expect(material.emissiveTexture).toBeDefined();
@@ -4668,10 +4804,10 @@ describe(
     });
 
     it("loads model with BENTLEY_materials_point_style extension", async function () {
-      const gltfLoader = await loadGltf(pointStyleTestData);
+      const gpuResources = await loadGltf(pointStyleTestData);
 
       // The test model has 4 primitives with different materials. Let's verify they all exist.
-      const primitives = gltfLoader.components.nodes[0].primitives;
+      const primitives = gpuResources.components.nodes[0].primitives;
       expect(primitives.length).toBe(4);
 
       // Check that pointDiameter was loaded correctly for each material. Each primitive has a different diameter.
@@ -4689,14 +4825,14 @@ describe(
         return gltf;
       }
 
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         pointStyleTestData,
         undefined,
         modifyGltf,
       );
 
       // The invalid negative diameter should be ignored; property should be undefined once the glTF is loaded.
-      const material = gltfLoader.components.nodes[0].primitives[0].material;
+      const material = gpuResources.components.nodes[0].primitives[0].material;
       expect(material.pointDiameter).toBeUndefined();
     });
 
@@ -4707,14 +4843,14 @@ describe(
         return gltf;
       }
 
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         pointStyleTestData,
         undefined,
         modifyGltf,
       );
 
       // Non-integer diameter should be floored to the nearest integer.
-      const material = gltfLoader.components.nodes[0].primitives[0].material;
+      const material = gpuResources.components.nodes[0].primitives[0].material;
       expect(material.pointDiameter).toBe(5);
     });
 
@@ -4722,8 +4858,8 @@ describe(
       const gltf = await Resource.fetchJson({
         url: meshPrimitiveRestartTestData,
       });
-      const gltfLoader = await loadGltf(meshPrimitiveRestartTestData);
-      const loadedPrimitives = gltfLoader.components.nodes[0]["primitives"];
+      const gpuResources = await loadGltf(meshPrimitiveRestartTestData);
+      const loadedPrimitives = gpuResources.components.nodes[0]["primitives"];
 
       expect(gltf.meshes[0].primitives.length).toBe(8);
       expect(loadedPrimitives.length).toBe(4);
@@ -4734,12 +4870,12 @@ describe(
         gltf.meshes[0].extensions.EXT_mesh_primitive_restart.primitiveGroups[3].primitives[1] = 5;
         return gltf;
       }
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         meshPrimitiveRestartTestData,
         undefined,
         modifyGltf,
       );
-      const loadedPrimitives = gltfLoader.components.nodes[0]["primitives"];
+      const loadedPrimitives = gpuResources.components.nodes[0]["primitives"];
 
       expect(loadedPrimitives.length).toBe(8);
     });
@@ -4749,12 +4885,12 @@ describe(
         gltf.meshes[0].extensions.EXT_mesh_primitive_restart.primitiveGroups[3].primitives[1] = 6;
         return gltf;
       }
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         meshPrimitiveRestartTestData,
         undefined,
         modifyGltf,
       );
-      const loadedPrimitives = gltfLoader.components.nodes[0]["primitives"];
+      const loadedPrimitives = gpuResources.components.nodes[0]["primitives"];
 
       expect(loadedPrimitives.length).toBe(8);
     });
@@ -4765,12 +4901,12 @@ describe(
         delete gltf.meshes[0].primitives[0].mode;
         return gltf;
       }
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         meshPrimitiveRestartTestData,
         undefined,
         modifyGltf,
       );
-      const loadedPrimitives = gltfLoader.components.nodes[0]["primitives"];
+      const loadedPrimitives = gpuResources.components.nodes[0]["primitives"];
 
       expect(loadedPrimitives.length).toBe(8);
     });
@@ -4780,12 +4916,12 @@ describe(
         gltf.meshes[0].primitives[7].mode = 3;
         return gltf;
       }
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         meshPrimitiveRestartTestData,
         undefined,
         modifyGltf,
       );
-      const loadedPrimitives = gltfLoader.components.nodes[0]["primitives"];
+      const loadedPrimitives = gpuResources.components.nodes[0]["primitives"];
 
       expect(loadedPrimitives.length).toBe(8);
     });
@@ -4795,12 +4931,12 @@ describe(
         delete gltf.meshes[0].primitives[0].indices;
         return gltf;
       }
-      const gltfLoader = await loadModifiedGltfAndTest(
+      const gpuResources = await loadModifiedGltfAndTest(
         meshPrimitiveRestartTestData,
         undefined,
         modifyGltf,
       );
-      const loadedPrimitives = gltfLoader.components.nodes[0]["primitives"];
+      const loadedPrimitives = gpuResources.components.nodes[0]["primitives"];
 
       expect(loadedPrimitives.length).toBe(8);
     });
@@ -4831,8 +4967,8 @@ describe(
     });
 
     it("loads model with KHR_mesh_primitive_restart extension and line styling", async function () {
-      const gltfLoader = await loadGltf(meshPrimitiveRestartKhrTestData);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(meshPrimitiveRestartKhrTestData);
+      const components = gpuResources.components;
       const primitive = components.nodes[0].primitives[0];
 
       // Restart values reference no vertex, so they coexist with per-vertex
@@ -4851,8 +4987,8 @@ describe(
     });
 
     it("loads model with EXT_mesh_primitive_edge_visibility extension", async function () {
-      const gltfLoader = await loadGltf(edgeVisibilityTestData);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(edgeVisibilityTestData);
+      const components = gpuResources.components;
       const scene = components.scene;
 
       expect(scene).toBeDefined();
@@ -4871,8 +5007,8 @@ describe(
     });
 
     it("processes edge visibility data correctly", async function () {
-      const gltfLoader = await loadGltf(edgeVisibilityTestData);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(edgeVisibilityTestData);
+      const components = gpuResources.components;
       const scene = components.scene;
       const primitive = scene.nodes[0].primitives[0];
 
@@ -4896,8 +5032,8 @@ describe(
     });
 
     it("loads primitive without edge visibility extension", async function () {
-      const gltfLoader = await loadGltf(triangle);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(triangle);
+      const components = gpuResources.components;
       const scene = components.scene;
       const primitive = scene.nodes[0].primitives[0];
 
@@ -4905,8 +5041,8 @@ describe(
     });
 
     it("validates edge visibility bitfield format", async function () {
-      const gltfLoader = await loadGltf(edgeVisibilityTestData);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(edgeVisibilityTestData);
+      const components = gpuResources.components;
       const scene = components.scene;
       const primitive = scene.nodes[0].primitives[0];
 
@@ -4934,8 +5070,8 @@ describe(
     });
 
     it("handles edge visibility silhouette normals", async function () {
-      const gltfLoader = await loadGltf(edgeVisibilityTestData);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(edgeVisibilityTestData);
+      const components = gpuResources.components;
       const scene = components.scene;
       const primitive = scene.nodes[0].primitives[0];
 
@@ -5026,8 +5162,8 @@ describe(
     });
 
     it("validates edge visibility data loading", async function () {
-      const gltfLoader = await loadGltf(edgeVisibilityTestData);
-      const primitive = gltfLoader.components.scene.nodes[0].primitives[0];
+      const gpuResources = await loadGltf(edgeVisibilityTestData);
+      const primitive = gpuResources.components.scene.nodes[0].primitives[0];
 
       expect(primitive.edgeVisibility).toBeDefined();
       expect(primitive.edgeVisibility.visibility).toBeDefined();
@@ -5041,8 +5177,8 @@ describe(
     });
 
     it("loads BENTLEY_materials_line_style extension", async function () {
-      const gltfLoader = await loadGltf(styledLines);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(styledLines);
+      const components = gpuResources.components;
       const node = components.scene.nodes[0];
       const primitive = node.primitives[0];
       const material = primitive.material;
@@ -5054,8 +5190,8 @@ describe(
     });
 
     it("loads BENTLEY_materials_line_style with edge visibility", async function () {
-      const gltfLoader = await loadGltf(styledLines);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(styledLines);
+      const components = gpuResources.components;
       const node = components.scene.nodes[0];
       const primitive = node.primitives[0];
 
@@ -5072,8 +5208,8 @@ describe(
     });
 
     it("parses copyright field", function () {
-      return loadGltf(boxWithCredits).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxWithCredits).then(function (gpuResources) {
+        const components = gpuResources.components;
         const asset = components.asset;
         expect(asset).toBeDefined();
 

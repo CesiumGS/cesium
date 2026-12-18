@@ -79,7 +79,7 @@ class ModelReader {
     // If the attribute is not normalized and the data is not quantized
     // and not normalized, then this can be returned directly
     const normalized = attribute.normalized;
-    const quantization = attribute.quantization;
+    const quantization = gpuResources.getQuantization(attribute);
     if (!defined(quantization) && !normalized) {
       return compactTypedArray;
     }
@@ -143,7 +143,7 @@ class ModelReader {
 
     // If the data is quantized, use the quantized component type
     let componentType = attribute.componentDatatype;
-    const quantization = attribute.quantization;
+    const quantization = gpuResources.getQuantization(attribute);
     if (defined(quantization)) {
       componentType = quantization.componentDatatype;
     }
@@ -152,8 +152,7 @@ class ModelReader {
     // If the byte stride is the default (i.e. the total element size),
     // then just fetch the whole buffer data into a typed array of the
     // desired target type, and return it
-    const byteOffset = attribute.byteOffset;
-    const byteStride = attribute.byteStride;
+    const { byteOffset, byteStride } = gpuResources.getVertexLayout(attribute);
     const bytesPerComponent = ComponentDatatype.getSizeInBytes(componentType);
     const defaultByteStride = componentsPerElement * bytesPerComponent;
 
@@ -726,7 +725,7 @@ class ModelReader {
     }
     const indicesBuffer = gpuResources.getIndexBuffer(primitiveIndices);
     const indicesCount = primitiveIndices.count;
-    const indexDatatype = primitiveIndices.indexDatatype;
+    const indexDatatype = gpuResources.getIndexDatatype(primitiveIndices);
     const indices = ModelReader.createIndexTypedArray(
       indexDatatype,
       indicesCount,

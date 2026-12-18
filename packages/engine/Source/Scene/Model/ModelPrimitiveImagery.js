@@ -113,6 +113,12 @@ class ModelPrimitiveImagery {
     this._imageryTexCoordAttributesPerProjection = undefined;
 
     /**
+     * The vertex buffers of the texture coordinate attributes, in the same
+     * order as <code>_imageryTexCoordAttributesPerProjection</code>.
+     */
+    this._imageryTexCoordBuffersPerProjection = undefined;
+
+    /**
      * The current imagery layers.
      *
      * This is initialized when the _coveragesPerLayer are computed,
@@ -324,6 +330,7 @@ class ModelPrimitiveImagery {
       return;
     }
     const n = attributes.length;
+    const buffers = new Array(n);
     for (let i = 0; i < n; i++) {
       const attribute = attributes[i];
 
@@ -341,8 +348,9 @@ class ModelPrimitiveImagery {
       // thing to do here.
       imageryTexCoordBuffer.vertexArrayDestroyable = false;
 
-      attribute.buffer = imageryTexCoordBuffer;
+      buffers[i] = imageryTexCoordBuffer;
     }
+    this._imageryTexCoordBuffersPerProjection = buffers;
   }
 
   /**
@@ -354,21 +362,14 @@ class ModelPrimitiveImagery {
    * <code>_computeImageryTexCoordsAttributesPerProjection</code>
    */
   _destroyImageryTexCoordAttributes() {
-    const attributes = this._imageryTexCoordAttributesPerProjection;
-    if (!defined(attributes)) {
-      return;
-    }
-    const n = attributes.length;
-    for (let i = 0; i < n; i++) {
-      const attribute = attributes[i];
-      if (defined(attribute)) {
-        if (defined(attribute.buffer)) {
-          if (!attribute.buffer.isDestroyed()) {
-            attribute.buffer.destroy();
-          }
+    const buffers = this._imageryTexCoordBuffersPerProjection;
+    if (defined(buffers)) {
+      for (const buffer of buffers) {
+        if (!buffer.isDestroyed()) {
+          buffer.destroy();
         }
-        attributes[i] = undefined;
       }
+      delete this._imageryTexCoordBuffersPerProjection;
     }
     delete this._imageryTexCoordAttributesPerProjection;
   }
@@ -844,6 +845,23 @@ class ModelPrimitiveImagery {
       );
     }
     return this._imageryTexCoordAttributesPerProjection;
+  }
+
+  /**
+   * Returns the vertex buffers of the imagery texture coordinate attributes,
+   * in the same order as {@link ModelPrimitiveImagery#imageryTexCoordAttributesPerProjection}.
+   *
+   * @returns {Buffer[]} The buffers
+   */
+  imageryTexCoordBuffersPerProjection() {
+    const imageryTexCoordBuffersPerProjection =
+      this._imageryTexCoordBuffersPerProjection;
+    if (!defined(imageryTexCoordBuffersPerProjection)) {
+      throw new DeveloperError(
+        `The imagery texture coordinate buffers have not been created yet`,
+      );
+    }
+    return imageryTexCoordBuffersPerProjection;
   }
 
   /**
