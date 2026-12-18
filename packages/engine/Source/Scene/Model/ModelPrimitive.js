@@ -1,5 +1,7 @@
-import { Check, defined } from "@cesium/core";
+import { Check, DeveloperError, defined, Matrix4 } from "@cesium/core";
+import Deformable from "../Deformable.js";
 import ModelPrimitiveAccessSession from "./ModelPrimitiveAccessSession.js";
+/** @import DeformerBinding from "../DeformerBinding.js"; */
 
 /**
  * <div class="notice">
@@ -29,9 +31,15 @@ function ModelPrimitive(model, node, runtimePrimitive) {
   this._model = model;
   this._node = node;
   this._runtimePrimitive = runtimePrimitive;
+  this._worldMatrix = new Matrix4();
   // Lazily created geometry reader and writer to avoid unnecessary allocation until they're needed.
   this._geometryReader = undefined;
   this._geometryWriter = undefined;
+  /**
+   * @type {Map<DeformerBinding, function(): void>}
+   * @private
+   */
+  this._removeDeformedBoundingBoxListeners = new Map();
 }
 
 Object.defineProperties(ModelPrimitive.prototype, {
@@ -65,6 +73,26 @@ Object.defineProperties(ModelPrimitive.prototype, {
     },
     set: function (value) {
       this._runtimePrimitive.show = value;
+    },
+  },
+
+  /**
+   * The transform from this primitive's local coordinates to the world (ECEF)
+   * coordinates of the scene, taking the model's transform and the node
+   * hierarchy into account. This is the world matrix of the primitive's
+   * {@link ModelPrimitive#node}. It's computed on each access and is only
+   * supported in 3D. Implements {@link Deformable#worldMatrix}.
+   *
+   * @memberof ModelPrimitive.prototype
+   *
+   * @type {Matrix4}
+   * @readonly
+   *
+   * @see ModelNode#computeWorldMatrix
+   */
+  worldMatrix: {
+    get: function () {
+      return this._node.computeWorldMatrix(this._worldMatrix);
     },
   },
 
@@ -167,6 +195,71 @@ Object.defineProperties(ModelPrimitive.prototype, {
       return this._geometryWriter;
     },
   },
+
+  /**
+   * Implements {@link Deformable#deformerBindings}.
+   *
+   * @memberof ModelPrimitive.prototype
+   *
+   * @type {Iterable<DeformerBinding>}
+   * @readonly
+   * @internal
+   */
+  deformerBindings: {
+    get: function () {
+      return this._runtimePrimitive.deformerBindings;
+    },
+  },
 });
+
+/**
+ * Implements {@link Deformable#addDeformerBinding}.
+ *
+ * @param {DeformerBinding} binding The binding to add.
+ *
+ * @exception {DeveloperError} Skinned and morphed primitives can't be deformed.
+ *
+ * @internal
+ */
+ModelPrimitive.prototype.addDeformerBinding = function (binding) {
+  const runtimePrimitive = this._runtimePrimitive;
+  //>>includeStart('debug', pragmas.debug);
+  Check.typeOf.object("binding", binding);
+  if (
+    defined(runtimePrimitive.node.skin) ||
+    runtimePrimitive.primitive.morphTargets.length > 0
+  ) {
+    throw new DeveloperError(
+      "Skinned and morphed primitives can't be deformed.",
+    );
+  }
+  //>>includeEnd('debug');
+
+  runtimePrimitive.deformerBindings.add(binding);
+  this._removeDeformedBoundingBoxListeners.set(
+    binding,
+    binding.deformedBoundingBoxChanged.addEventListener(() => {
+      runtimePrimitive.deformedBoundsDirty = true;
+    }),
+  );
+  this._model.resetDrawCommands();
+};
+
+/**
+ * Implements {@link Deformable#removeDeformerBinding}.
+ *
+ * @param {DeformerBinding} binding The binding to remove.
+ *
+ * @internal
+ */
+ModelPrimitive.prototype.removeDeformerBinding = function (binding) {
+  if (this._runtimePrimitive.deformerBindings.delete(binding)) {
+    this._removeDeformedBoundingBoxListeners.get(binding)();
+    this._removeDeformedBoundingBoxListeners.delete(binding);
+    this._model.resetDrawCommands();
+  }
+};
+
+ModelPrimitive.prototype[Deformable.symbol] = true;
 
 export default ModelPrimitive;
