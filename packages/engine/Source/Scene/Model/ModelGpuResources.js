@@ -3,7 +3,9 @@
 import { Check, Frozen, defined, destroyObject } from "@cesium/core";
 import Buffer from "../../Renderer/Buffer.js";
 import BufferUsage from "../../Renderer/BufferUsage.js";
+import createPropertyTableTexture from "../createPropertyTableTexture.js";
 import InstanceAttributeSemantic from "../InstanceAttributeSemantic.js";
+import ModelComponents from "../ModelComponents.js";
 import ResourceCache from "../ResourceCache.js";
 import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 
@@ -13,19 +15,27 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 /** @import GltfIndexDataLoader from "../GltfIndexDataLoader.js"; */
 /** @import GltfVertexDataLoader from "../GltfVertexDataLoader.js"; */
 /** @import Texture from "../../Renderer/Texture.js"; */
-/** @import { Attribute, Components, Indices, Instances, Primitive, Quantization, TextureReader } from "../ModelComponents.js"; */
+/** @import { Attribute, Components, Indices, Instances, Material, Primitive, Quantization, TextureReader } from "../ModelComponents.js"; */
+/** @import GltfImageLoader from "../GltfImageLoader.js"; */
+/** @import GltfJsonLoader from "../GltfJsonLoader.js"; */
 /** @import PropertyTable from "../PropertyTable.js"; */
 
 /**
- * The loader that produced a component tree. Until it creates no GPU
- * resources itself, its <code>process</code> is called until it's ready.
+ * The loader that produced a component tree.
  *
  * @typedef {object} ModelSource
  * @property {Components} components The component tree.
  * @property {boolean} [incrementallyLoadTextures] Whether textures may load after the model is ready.
- * @property {boolean} [texturesLoaded] Whether the textures are loaded.
- * @property {function(FrameState): boolean} process Processes the loader, returning whether it's ready.
- * @property {function(): void} destroy Destroys the loader.
+ * @property {GltfJsonLoader} [gltfJsonLoader] The loader of the glTF JSON, when its cache entry is kept for later loads of the same glTF.
+ * @private
+ */
+
+/**
+ * A texture reader and the loader of its texture.
+ *
+ * @typedef {object} TextureEntry
+ * @property {TextureReader} textureReader The texture reader.
+ * @property {any} textureLoader The loader of its texture, once requested.
  * @private
  */
 
@@ -89,9 +99,10 @@ class ModelGpuResources {
     Check.typeOf.object("options.modelSource", modelSource);
     //>>includeEnd('debug');
 
-    this._modelSource = modelSource;
     /** @type {Components} */
     this._components = modelSource.components;
+    this._incrementallyLoadTextures =
+      modelSource.incrementallyLoadTextures ?? false;
     this._asynchronous = asynchronous;
     this._enablePick = enablePick;
     this._projectTo2D = projectTo2D;
@@ -106,6 +117,21 @@ class ModelGpuResources {
      */
     this._dataLoaders = new Map();
     acquireDataLoaders(this);
+
+    // Keeps the glTF JSON cached for later loads of the same glTF, since the
+    // model source releases it when it unloads
+    const gltfJsonLoader = modelSource.gltfJsonLoader;
+    if (defined(gltfJsonLoader)) {
+      ResourceCache.get(gltfJsonLoader.cacheKey);
+    }
+    this._gltfJsonLoader = gltfJsonLoader;
+
+    // The values the tree holds in memory, which this object keeps until it
+    // creates their buffers and retains them, since the model source may be
+    // unloaded first
+    /** @type {Map<Attribute|Indices, TypedArray>} */
+    this._valuesInMemory = new Map();
+    linkValuesInMemory(this);
 
     /** @type {Map<Attribute, Buffer>} */
     this._vertexBuffers = new Map();
@@ -143,7 +169,28 @@ class ModelGpuResources {
     this._error = undefined;
     this._failed = false;
 
-    this._geometryRequested = false;
+    // Textures needed for the model to be ready, and textures that may load
+    // after it's ready
+    /** @type {TextureEntry[]} */
+    this._requiredTextures = [];
+    /** @type {TextureEntry[]} */
+    this._incrementalTextures = [];
+    /** @type {GltfImageLoader[]} */
+    this._imageLoaders = [];
+    acquireTextureReaders(this);
+
+    /** @type {Map<TextureReader, Texture>} */
+    this._textures = new Map();
+    /** @type {Map<PropertyTable, Texture>} */
+    this._propertyTableTextures = new Map();
+    /** @type {Error[]} */
+    this._textureErrors = [];
+    /** @type {Set<any>} */
+    this._failedTextureLoaders = new Set();
+    this._texturesFailed = false;
+    this._texturesLoaded = false;
+
+    this._resourcesRequested = false;
     this._geometryReady = false;
     this._finished = false;
   }
@@ -167,7 +214,7 @@ class ModelGpuResources {
    * @ignore
    */
   get incrementallyLoadTextures() {
-    return this._modelSource.incrementallyLoadTextures ?? false;
+    return this._incrementallyLoadTextures;
   }
 
   /**
@@ -178,7 +225,7 @@ class ModelGpuResources {
    * @ignore
    */
   get texturesLoaded() {
-    return this._modelSource.texturesLoaded ?? false;
+    return this._texturesLoaded;
   }
 
   /**
@@ -206,6 +253,13 @@ class ModelGpuResources {
     // Ensures frames continue to render in requestRender mode while resources are processing
     frameState.afterRender.push(() => true);
 
+    // Throw the next texture error, if any. The rest of the model continues
+    // loading on the next call.
+    const textureError = this._textureErrors.pop();
+    if (defined(textureError)) {
+      throw textureError;
+    }
+
     if (defined(this._error)) {
       const error = this._error;
       this._error = undefined;
@@ -213,9 +267,10 @@ class ModelGpuResources {
       throw error;
     }
 
-    if (!this._geometryRequested) {
-      this._geometryRequested = true;
+    if (!this._resourcesRequested) {
+      this._resourcesRequested = true;
       requestGeometry(this, frameState);
+      requestTextures(this, frameState);
     }
 
     if (!this._geometryReady) {
@@ -227,11 +282,18 @@ class ModelGpuResources {
       }
     }
 
-    const sourceReady = this._modelSource.process(frameState);
-    const ready = this._geometryReady && sourceReady;
+    const requiredTexturesReady = processRequiredTextures(this, frameState);
+    const ready = this._geometryReady && requiredTexturesReady;
 
-    this._finished =
-      ready && (!this.incrementallyLoadTextures || this.texturesLoaded);
+    if (this._incrementallyLoadTextures) {
+      if (!this._texturesLoaded && !this._texturesFailed) {
+        this._texturesLoaded = processIncrementalTextures(this, frameState);
+      }
+    } else {
+      this._texturesLoaded = requiredTexturesReady;
+    }
+
+    this._finished = ready && this._texturesLoaded;
     return ready;
   }
 
@@ -265,7 +327,7 @@ class ModelGpuResources {
    * @ignore
    */
   getTexture(textureReader) {
-    return textureReader.texture;
+    return this._textures.get(textureReader);
   }
 
   /**
@@ -276,8 +338,7 @@ class ModelGpuResources {
    * @ignore
    */
   getPropertyTableTexture(propertyTable) {
-    // @ts-expect-error Requires PropertyTable conversion to ES6 class.
-    return propertyTable.texture;
+    return this._propertyTableTextures.get(propertyTable);
   }
 
   /**
@@ -365,14 +426,12 @@ class ModelGpuResources {
   }
 
   /**
-   * Destroys the GPU resources, and the loader that produced the component tree.
+   * Destroys the GPU resources, and releases the loaders they were created from.
    *
    * @ignore
    */
   destroy() {
     releaseResources(this);
-
-    this._modelSource.destroy();
 
     return destroyObject(this);
   }
@@ -410,6 +469,22 @@ function releaseResources(gpuResources) {
   gpuResources._dataLoaders.clear();
 
   destroyBuffers(gpuResources._createdBuffers);
+
+  releaseTextureLoaders(gpuResources._requiredTextures);
+  releaseTextureLoaders(gpuResources._incrementalTextures);
+  gpuResources._failedTextureLoaders.clear();
+  releaseImageLoaders(gpuResources);
+
+  for (const texture of gpuResources._propertyTableTextures.values()) {
+    texture.destroy();
+  }
+  gpuResources._propertyTableTextures.clear();
+
+  const gltfJsonLoader = gpuResources._gltfJsonLoader;
+  if (defined(gltfJsonLoader) && !gltfJsonLoader.isDestroyed()) {
+    ResourceCache.unload(gltfJsonLoader);
+  }
+  gpuResources._gltfJsonLoader = undefined;
 }
 
 /**
@@ -483,6 +558,22 @@ function acquireDataLoaders(gpuResources) {
     (attribute) => acquire(attribute.vertexDataLoader),
     (indices) => acquire(indices.indexDataLoader),
   );
+}
+
+/**
+ * @param {ModelGpuResources} gpuResources
+ * @private
+ */
+function linkValuesInMemory(gpuResources) {
+  const valuesInMemory = gpuResources._valuesInMemory;
+  /** @param {Attribute|Indices} attributeOrIndices */
+  const link = (attributeOrIndices) => {
+    if (defined(attributeOrIndices.typedArray)) {
+      valuesInMemory.set(attributeOrIndices, attributeOrIndices.typedArray);
+    }
+  };
+
+  forEachGeometry(gpuResources._components, link, link);
 }
 
 /**
@@ -714,13 +805,11 @@ function requestAttribute(gpuResources, attribute, usage, frameState) {
     return;
   }
 
-  const typedArray = attribute.typedArray;
+  const typedArray = gpuResources._valuesInMemory.get(attribute);
   if (!defined(typedArray)) {
     return;
   }
-
-  // Values held in memory move from the tree into this object
-  attribute.typedArray = undefined;
+  gpuResources._valuesInMemory.delete(attribute);
 
   if (usage.loadBuffer) {
     let buffer = gpuResources._createdVertexBuffers.get(typedArray);
@@ -778,13 +867,11 @@ function requestIndices(gpuResources, indices, usage, frameState) {
     return;
   }
 
-  const typedArray = indices.typedArray;
+  const typedArray = gpuResources._valuesInMemory.get(indices);
   if (!defined(typedArray)) {
     return;
   }
-
-  // Values held in memory move from the tree into this object
-  indices.typedArray = undefined;
+  gpuResources._valuesInMemory.delete(indices);
 
   if (usage.loadBuffer) {
     let buffer = gpuResources._createdIndexBuffers.get(typedArray);
@@ -927,6 +1014,261 @@ function processGeometry(gpuResources, frameState) {
   }
 
   return ready && gpuResources._typedArraysLoaded;
+}
+
+/**
+ * Takes a reference to the image loader of each texture reader in the tree:
+ * materials, feature ID textures, and structural metadata property textures.
+ *
+ * @param {ModelGpuResources} gpuResources
+ * @private
+ */
+function acquireTextureReaders(gpuResources) {
+  /**
+   * @param {TextureReader|undefined} textureReader
+   * @param {boolean} required Whether the model needs the texture to be ready.
+   */
+  const acquire = (textureReader, required) => {
+    if (!defined(textureReader) || !defined(textureReader.imageLoader)) {
+      return;
+    }
+
+    const imageLoader = textureReader.imageLoader;
+    gpuResources._imageLoaders.push(imageLoader);
+    ResourceCache.get(imageLoader.cacheKey);
+
+    const textures = required
+      ? gpuResources._requiredTextures
+      : gpuResources._incrementalTextures;
+    textures.push({
+      textureReader: textureReader,
+      textureLoader: undefined,
+    });
+  };
+
+  const components = gpuResources._components;
+  const materialTexturesRequired = !gpuResources._incrementallyLoadTextures;
+  for (const node of components.nodes) {
+    for (const primitive of node.primitives) {
+      const material = primitive.material;
+      if (defined(material)) {
+        for (const textureReader of getMaterialTextureReaders(material)) {
+          acquire(textureReader, materialTexturesRequired);
+        }
+      }
+
+      for (const featureId of primitive.featureIds) {
+        if (featureId instanceof ModelComponents.FeatureIdTexture) {
+          acquire(featureId.textureReader, materialTexturesRequired);
+        }
+      }
+    }
+  }
+
+  // Metadata textures are needed for the model to be ready, even when
+  // textures are loaded incrementally
+  const structuralMetadata = components.structuralMetadata;
+  if (defined(structuralMetadata)) {
+    // @ts-expect-error Requires StructuralMetadata conversion to ES6 class.
+    for (const propertyTexture of structuralMetadata.propertyTextures) {
+      const properties = propertyTexture.properties;
+      for (const propertyId in properties) {
+        if (properties.hasOwnProperty(propertyId)) {
+          acquire(properties[propertyId].textureReader, true);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * @param {Material} material
+ * @returns {Array<TextureReader|undefined>}
+ * @private
+ */
+function getMaterialTextureReaders(material) {
+  const textureReaders = [
+    material.emissiveTexture,
+    material.normalTexture,
+    material.occlusionTexture,
+  ];
+
+  const metallicRoughness = material.metallicRoughness;
+  if (defined(metallicRoughness)) {
+    textureReaders.push(metallicRoughness.baseColorTexture);
+    textureReaders.push(metallicRoughness.metallicRoughnessTexture);
+  }
+
+  const specularGlossiness = material.specularGlossiness;
+  if (defined(specularGlossiness)) {
+    textureReaders.push(specularGlossiness.diffuseTexture);
+    textureReaders.push(specularGlossiness.specularGlossinessTexture);
+  }
+
+  const specular = material.specular;
+  if (defined(specular)) {
+    textureReaders.push(specular.specularTexture);
+    textureReaders.push(specular.specularColorTexture);
+  }
+
+  const anisotropy = material.anisotropy;
+  if (defined(anisotropy)) {
+    textureReaders.push(anisotropy.anisotropyTexture);
+  }
+
+  const clearcoat = material.clearcoat;
+  if (defined(clearcoat)) {
+    textureReaders.push(clearcoat.clearcoatTexture);
+    textureReaders.push(clearcoat.clearcoatRoughnessTexture);
+    textureReaders.push(clearcoat.clearcoatNormalTexture);
+  }
+
+  return textureReaders;
+}
+
+/**
+ * Requests a texture loader for each texture reader, and creates the textures
+ * of the property tables.
+ *
+ * @param {ModelGpuResources} gpuResources
+ * @param {FrameState} frameState
+ * @private
+ */
+function requestTextures(gpuResources, frameState) {
+  const textureEntries = gpuResources._requiredTextures.concat(
+    gpuResources._incrementalTextures,
+  );
+  for (const textureEntry of textureEntries) {
+    const textureReader = textureEntry.textureReader;
+    textureEntry.textureLoader = ResourceCache.getTextureLoader({
+      imageLoader: textureReader.imageLoader,
+      textureReader: textureReader,
+      frameState: frameState,
+      asynchronous: gpuResources._asynchronous,
+    });
+  }
+
+  // The texture loaders hold their own references to the image loaders
+  releaseImageLoaders(gpuResources);
+
+  const structuralMetadata = gpuResources._components.structuralMetadata;
+  if (defined(structuralMetadata)) {
+    // @ts-expect-error Requires StructuralMetadata conversion to ES6 class.
+    for (const propertyTable of structuralMetadata.propertyTables) {
+      const texture = createPropertyTableTexture(
+        propertyTable,
+        frameState.context,
+      );
+      if (defined(texture)) {
+        gpuResources._propertyTableTextures.set(propertyTable, texture);
+      }
+    }
+  }
+}
+
+/**
+ * Processes the textures needed for the model to be ready. A failure stops
+ * processing, and is thrown once.
+ *
+ * @param {ModelGpuResources} gpuResources
+ * @param {FrameState} frameState
+ * @returns {boolean} Whether the textures are ready.
+ * @private
+ */
+function processRequiredTextures(gpuResources, frameState) {
+  let ready = true;
+  try {
+    for (const textureEntry of gpuResources._requiredTextures) {
+      ready = processTexture(gpuResources, textureEntry, frameState) && ready;
+    }
+  } catch (error) {
+    fail(gpuResources);
+    throw error;
+  }
+  return ready;
+}
+
+/**
+ * @param {ModelGpuResources} gpuResources
+ * @param {TextureEntry} textureEntry
+ * @param {FrameState} frameState
+ * @returns {boolean} Whether the texture is ready.
+ * @private
+ */
+function processTexture(gpuResources, textureEntry, frameState) {
+  const textureReader = textureEntry.textureReader;
+  if (gpuResources._textures.has(textureReader)) {
+    return true;
+  }
+
+  const textureLoader = textureEntry.textureLoader;
+  if (!textureLoader.process(frameState)) {
+    return false;
+  }
+
+  gpuResources._textures.set(textureReader, textureLoader.texture);
+  return true;
+}
+
+/**
+ * Processes the textures that may load after the model is ready. Each failure
+ * is thrown as an error named <code>TextureError</code> on a later
+ * <code>process</code> call, and the other textures continue loading.
+ *
+ * @param {ModelGpuResources} gpuResources
+ * @param {FrameState} frameState
+ * @returns {boolean} Whether the textures are ready.
+ * @private
+ */
+function processIncrementalTextures(gpuResources, frameState) {
+  let ready = true;
+  const failedTextureLoaders = gpuResources._failedTextureLoaders;
+  for (const textureEntry of gpuResources._incrementalTextures) {
+    if (failedTextureLoaders.has(textureEntry.textureLoader)) {
+      continue;
+    }
+
+    try {
+      ready = processTexture(gpuResources, textureEntry, frameState) && ready;
+    } catch (error) {
+      error.name = "TextureError";
+      gpuResources._textureErrors.push(error);
+      failedTextureLoaders.add(textureEntry.textureLoader);
+    }
+  }
+
+  if (ready && failedTextureLoaders.size > 0) {
+    gpuResources._texturesFailed = true;
+    return false;
+  }
+  return ready;
+}
+
+/**
+ * @param {TextureEntry[]} textureEntries
+ * @private
+ */
+function releaseTextureLoaders(textureEntries) {
+  for (const textureEntry of textureEntries) {
+    const textureLoader = textureEntry.textureLoader;
+    if (defined(textureLoader) && !textureLoader.isDestroyed()) {
+      ResourceCache.unload(textureLoader);
+    }
+  }
+  textureEntries.length = 0;
+}
+
+/**
+ * @param {ModelGpuResources} gpuResources
+ * @private
+ */
+function releaseImageLoaders(gpuResources) {
+  for (const imageLoader of gpuResources._imageLoaders) {
+    if (!imageLoader.isDestroyed()) {
+      ResourceCache.unload(imageLoader);
+    }
+  }
+  gpuResources._imageLoaders.length = 0;
 }
 
 /**

@@ -20,7 +20,6 @@ import Credit from "../Core/Credit.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import GltfStructuralMetadataLoader from "./GltfStructuralMetadataLoader.js";
-import createPropertyTableTexture from "./createPropertyTableTexture.js";
 import { isSpzSemantic } from "./GltfSpzLoader.js";
 import { getPackedTypedArray } from "./GltfVertexDataLoader.js";
 import Axis from "./Axis.js";
@@ -70,8 +69,7 @@ const {
 } = ModelComponents;
 
 /**
- * States of the glTF loading process. These states also apply to
- * asynchronous texture loading unless otherwise noted
+ * States of the glTF loading process.
  *
  * @enum {number}
  *
@@ -98,34 +96,15 @@ const GltfLoaderState = {
    */
   LOADING: 1,
   /**
-   * The state of the loader once the component tree is complete but before
-   * process() is called.
+   * When the component tree is complete, the loader reaches the ready state
+   * and its promise is resolved.
    *
    * @type {number}
    * @constant
    *
    * @private
    */
-  LOADED: 2,
-  /**
-   * The state of the loader while creating textures.
-   *
-   * @type {number}
-   * @constant
-   *
-   * @private
-   */
-  PROCESSING: 3,
-  /**
-   * When the loader reaches the ready state, the loaders' promise will be
-   * resolved.
-   *
-   * @type {number}
-   * @constant
-   *
-   * @private
-   */
-  READY: 4,
+  READY: 2,
   /**
    * If an error occurs at any point, the loader switches to the failed state.
    *
@@ -134,7 +113,7 @@ const GltfLoaderState = {
    *
    * @private
    */
-  FAILED: 5,
+  FAILED: 3,
   /**
    * If unload() is called, the loader switches to the unloaded state.
    *
@@ -143,7 +122,7 @@ const GltfLoaderState = {
    *
    * @private
    */
-  UNLOADED: 6,
+  UNLOADED: 4,
 };
 
 /**
@@ -162,7 +141,6 @@ class GltfLoader extends ResourceLoader {
    * @param {Uint8Array} [options.typedArray] The typed array containing the glTF contents, e.g. from a .b3dm, .i3dm, or .cmpt file.
    * @param {object} [options.gltfJson] A parsed glTF JSON file instead of passing it in as a typed array.
    * @param {boolean} [options.releaseGltfJson=false] When true, the glTF JSON is released once the glTF is loaded. This is especially useful for cases like 3D Tiles, where each .gltf model is unique and caching the glTF JSON is not effective.
-   * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.Z] The forward-axis of the glTF model.
@@ -178,7 +156,6 @@ class GltfLoader extends ResourceLoader {
       gltfResource,
       typedArray,
       releaseGltfJson = false,
-      asynchronous = true,
       incrementallyLoadTextures = true,
       upAxis = Axis.Y,
       forwardAxis = Axis.Z,
@@ -198,7 +175,6 @@ class GltfLoader extends ResourceLoader {
     this._baseResource = baseResource;
     this._typedArray = typedArray;
     this._releaseGltfJson = releaseGltfJson;
-    this._asynchronous = asynchronous;
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
@@ -214,9 +190,7 @@ class GltfLoader extends ResourceLoader {
 
     this._gltfJsonLoader = undefined;
     this._state = GltfLoaderState.NOT_LOADED;
-    this._textureState = GltfLoaderState.NOT_LOADED;
     this._promise = undefined;
-    this._textureErrors = [];
 
     // Information about whether post-processing is needed after loading
     // (e.g. for generating outlines)
@@ -224,17 +198,11 @@ class GltfLoader extends ResourceLoader {
 
     // Promises of the data loaded before load() resolves
     this._loaderPromises = [];
-    this._textureLoaders = [];
-    this._textureCallbacks = [];
-    this._failedTextureLoaders = new Set();
     this._bufferViewLoaders = [];
     this._dataLoaders = [];
     this._imageLoaders = [];
-    this._metadataTextureLoaders = [];
-    this._metadataTextureCallbacks = [];
     this._structuralMetadataLoader = undefined;
     this._meshPrimitiveGpmLoader = undefined;
-    this._texturesLoaded = false;
 
     // Loaded results
     this._components = undefined;
@@ -280,6 +248,18 @@ class GltfLoader extends ResourceLoader {
   }
 
   /**
+   * The loader of the glTF JSON, until the loader unloads. It's released once
+   * the glTF is loaded if <code>releaseGltfJson</code> is true.
+   *
+   * @type {GltfJsonLoader|undefined}
+   * @readonly
+   * @private
+   */
+  get gltfJsonLoader() {
+    return this._gltfJsonLoader;
+  }
+
+  /**
    * Returns true if textures are loaded separately from the other glTF resources.
    *
    *
@@ -289,18 +269,6 @@ class GltfLoader extends ResourceLoader {
    */
   get incrementallyLoadTextures() {
     return this._incrementallyLoadTextures;
-  }
-
-  /**
-   * true if textures are loaded, useful when incrementallyLoadTextures is true
-   *
-   *
-   * @type {boolean}
-   * @readonly
-   * @private
-   */
-  get texturesLoaded() {
-    return this._texturesLoaded;
   }
 
   /**
@@ -322,133 +290,6 @@ class GltfLoader extends ResourceLoader {
   }
 
   /**
-   * Process loaders other than textures
-   * @private
-   */
-  _process(frameState) {
-    if (this._state === GltfLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state === GltfLoaderState.LOADED) {
-      createGpuResources(this, frameState);
-    }
-
-    if (this._state === GltfLoaderState.PROCESSING) {
-      processMetadataTextures(this, frameState);
-    }
-
-    return this._state === GltfLoaderState.READY;
-  }
-
-  /**
-   * Process textures other than textures
-   * @private
-   */
-  _processTextures(frameState) {
-    if (this._textureState === GltfLoaderState.READY) {
-      return true;
-    }
-
-    if (this._textureState !== GltfLoaderState.PROCESSING) {
-      return false;
-    }
-
-    let ready = true;
-    const textureLoaders = this._textureLoaders;
-    const failedTextureLoaders = this._failedTextureLoaders;
-    for (let i = 0; i < textureLoaders.length; ++i) {
-      const textureLoader = textureLoaders[i];
-      if (failedTextureLoaders.has(textureLoader)) {
-        continue;
-      }
-
-      let textureReady;
-      try {
-        textureReady = textureLoader.process(frameState);
-      } catch (error) {
-        if (!this._incrementallyLoadTextures) {
-          throw error;
-        }
-
-        // Save the error so it can be thrown on the next process call, which
-        // continues loading the rest of the model
-        failedTextureLoaders.add(textureLoader);
-        this._textureErrors.push(error);
-        continue;
-      }
-
-      if (textureReady && defined(this._textureCallbacks[i])) {
-        this._textureCallbacks[i]();
-        this._textureCallbacks[i] = undefined;
-      }
-
-      ready = ready && textureReady;
-    }
-
-    if (!ready) {
-      return false;
-    }
-
-    if (failedTextureLoaders.size > 0) {
-      this._textureState = GltfLoaderState.FAILED;
-      return false;
-    }
-
-    this._textureState = GltfLoaderState.READY;
-    this._texturesLoaded = true;
-    return true;
-  }
-
-  /**
-   * Processes the resource until it becomes ready.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @private
-   */
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    // Pop the next error of the list in case there are multiple
-    const textureError = this._textureErrors.pop();
-    if (defined(textureError)) {
-      // There shouldn't be the need to completely unload in this case. Just throw the error.
-      const error = this.getError("Failed to load glTF texture", textureError);
-      error.name = "TextureError";
-      throw error;
-    }
-
-    if (this._state === GltfLoaderState.FAILED) {
-      return false;
-    }
-
-    let ready = false;
-    try {
-      ready = this._process(frameState);
-    } catch (error) {
-      this._state = GltfLoaderState.FAILED;
-      handleError(this, error);
-    }
-
-    // Since textures can be loaded independently and are handled through a separate promise, they are processed in their own function
-    let texturesReady = false;
-    try {
-      texturesReady = this._processTextures(frameState);
-    } catch (error) {
-      this._textureState = GltfLoaderState.FAILED;
-      handleError(this, error);
-    }
-
-    if (this._incrementallyLoadTextures) {
-      return ready;
-    }
-
-    return ready && texturesReady;
-  }
-
-  /**
    * Returns whether the resource has been unloaded.
    * @private
    */
@@ -466,15 +307,15 @@ class GltfLoader extends ResourceLoader {
     }
     this._gltfJsonLoader = undefined;
 
-    unloadTextures(this);
     unloadBufferViewLoaders(this);
     unloadDataLoaders(this);
     unloadImageLoaders(this);
-    unloadMetadataTextures(this);
     unloadStructuralMetadata(this);
     unloadMeshPrimitiveGpm(this);
+    clearOutlineGeometry(this);
 
     this._components = undefined;
+    this._gltfJson = undefined;
     this._typedArray = undefined;
     this._state = GltfLoaderState.UNLOADED;
   }
@@ -482,7 +323,6 @@ class GltfLoader extends ResourceLoader {
 
 async function loadResources(loader) {
   loader._state = GltfLoaderState.LOADING;
-  loader._textureState = GltfLoaderState.LOADING;
 
   try {
     const gltfJsonLoader = ResourceCache.getGltfJsonLoader({
@@ -518,8 +358,14 @@ async function loadResources(loader) {
     // Similarly, if the glTF was loaded from a typed array, release the memory
     loader._typedArray = undefined;
 
-    loader._state = GltfLoaderState.LOADED;
-    loader._textureState = GltfLoaderState.LOADED;
+    if (loader._releaseGltfJson) {
+      // Keep the glTF JSON for gltfJson until the loader is unloaded
+      loader._gltfJson = gltfJsonLoader.gltf;
+      ResourceCache.unload(gltfJsonLoader);
+      loader._gltfJsonLoader = undefined;
+    }
+
+    loader._state = GltfLoaderState.READY;
 
     return loader;
   } catch (error) {
@@ -528,7 +374,6 @@ async function loadResources(loader) {
     }
 
     loader._state = GltfLoaderState.FAILED;
-    loader._textureState = GltfLoaderState.FAILED;
     handleError(loader, error);
   }
 }
@@ -562,176 +407,37 @@ function setStructuralMetadata(loader) {
   }
 }
 
+/**
+ * Clears the values of the outlined primitives' attributes and indices, which
+ * the loader holds in memory.
+ *
+ * @param {GltfLoader} loader
+ * @private
+ */
+function clearOutlineGeometry(loader) {
+  for (const loadPlan of loader._primitiveLoadPlans) {
+    if (!loadPlan.needsOutlines) {
+      continue;
+    }
+
+    for (const attribute of loadPlan.attributes) {
+      attribute.typedArray = undefined;
+    }
+
+    const primitive = loadPlan.primitive;
+    if (defined(primitive.indices)) {
+      primitive.indices.typedArray = undefined;
+    }
+    if (defined(primitive.outlineCoordinates)) {
+      primitive.outlineCoordinates.typedArray = undefined;
+    }
+  }
+}
+
 function generateOutlines(loader) {
   for (const loadPlan of loader._primitiveLoadPlans) {
     if (loadPlan.needsOutlines) {
       loadPlan.generateOutlines();
-    }
-  }
-}
-
-/**
- * Requests the textures of the component tree.
- *
- * @param {GltfLoader} loader
- * @param {FrameState} frameState
- * @private
- */
-function createGpuResources(loader, frameState) {
-  if (defined(loader._gltfJsonLoader) && loader._releaseGltfJson) {
-    ResourceCache.unload(loader._gltfJsonLoader);
-    loader._gltfJsonLoader = undefined;
-  }
-
-  const components = loader._components;
-  const nodes = components.nodes;
-  for (let i = 0; i < nodes.length; i++) {
-    const primitives = nodes[i].primitives;
-    for (let j = 0; j < primitives.length; j++) {
-      createPrimitiveTextures(loader, primitives[j], frameState);
-    }
-  }
-
-  const structuralMetadata = components.structuralMetadata;
-  if (defined(structuralMetadata)) {
-    createMetadataGpuResources(loader, structuralMetadata, frameState);
-  }
-
-  // The texture loaders hold their own references to the image loaders, and
-  // the model's GPU resources hold their own references to the data loaders
-  unloadImageLoaders(loader);
-  unloadDataLoaders(loader);
-
-  loader._state = GltfLoaderState.PROCESSING;
-  loader._textureState = GltfLoaderState.PROCESSING;
-}
-
-function createPrimitiveTextures(loader, primitive, frameState) {
-  const material = primitive.material;
-  if (defined(material)) {
-    const textureReaders = getMaterialTextureReaders(material);
-    for (let i = 0; i < textureReaders.length; i++) {
-      createTextureGpuResources(loader, textureReaders[i], frameState);
-    }
-  }
-
-  const featureIds = primitive.featureIds;
-  for (let i = 0; i < featureIds.length; i++) {
-    const featureId = featureIds[i];
-    if (featureId instanceof FeatureIdTexture) {
-      createTextureGpuResources(loader, featureId.textureReader, frameState);
-    }
-  }
-}
-
-function getMaterialTextureReaders(material) {
-  const textureReaders = [
-    material.emissiveTexture,
-    material.normalTexture,
-    material.occlusionTexture,
-  ];
-
-  const metallicRoughness = material.metallicRoughness;
-  if (defined(metallicRoughness)) {
-    textureReaders.push(metallicRoughness.baseColorTexture);
-    textureReaders.push(metallicRoughness.metallicRoughnessTexture);
-  }
-
-  const specularGlossiness = material.specularGlossiness;
-  if (defined(specularGlossiness)) {
-    textureReaders.push(specularGlossiness.diffuseTexture);
-    textureReaders.push(specularGlossiness.specularGlossinessTexture);
-  }
-
-  const specular = material.specular;
-  if (defined(specular)) {
-    textureReaders.push(specular.specularTexture);
-    textureReaders.push(specular.specularColorTexture);
-  }
-
-  const anisotropy = material.anisotropy;
-  if (defined(anisotropy)) {
-    textureReaders.push(anisotropy.anisotropyTexture);
-  }
-
-  const clearcoat = material.clearcoat;
-  if (defined(clearcoat)) {
-    textureReaders.push(clearcoat.clearcoatTexture);
-    textureReaders.push(clearcoat.clearcoatRoughnessTexture);
-    textureReaders.push(clearcoat.clearcoatNormalTexture);
-  }
-
-  return textureReaders;
-}
-
-function createTextureGpuResources(loader, textureReader, frameState) {
-  if (!defined(textureReader) || !defined(textureReader.imageLoader)) {
-    return;
-  }
-
-  const textureLoader = ResourceCache.getTextureLoader({
-    imageLoader: textureReader.imageLoader,
-    textureReader: textureReader,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
-  });
-
-  const index = loader._textureLoaders.length;
-  loader._textureLoaders.push(textureLoader);
-  // This can only execute once textureLoader.process() has run and returns true
-  // Save this finish callback by the loader index so it can be called
-  // in process().
-  loader._textureCallbacks[index] = () => {
-    textureReader.texture = textureLoader.texture;
-  };
-}
-
-function processMetadataTextures(loader, frameState) {
-  let ready = true;
-  const textureLoaders = loader._metadataTextureLoaders;
-  for (let i = 0; i < textureLoaders.length; ++i) {
-    const textureReady = textureLoaders[i].process(frameState);
-    if (textureReady && defined(loader._metadataTextureCallbacks[i])) {
-      loader._metadataTextureCallbacks[i]();
-      loader._metadataTextureCallbacks[i] = undefined;
-    }
-    ready = ready && textureReady;
-  }
-
-  if (ready) {
-    loader._state = GltfLoaderState.READY;
-  }
-}
-
-function createMetadataGpuResources(loader, structuralMetadata, frameState) {
-  const propertyTables = structuralMetadata.propertyTables;
-  for (let i = 0; i < propertyTables.length; i++) {
-    const propertyTable = propertyTables[i];
-    propertyTable.texture = createPropertyTableTexture(
-      propertyTable,
-      frameState.context,
-    );
-  }
-
-  const propertyTextures = structuralMetadata.propertyTextures;
-  for (let i = 0; i < propertyTextures.length; i++) {
-    const properties = propertyTextures[i].properties;
-    for (const propertyId in properties) {
-      if (properties.hasOwnProperty(propertyId)) {
-        const textureReader = properties[propertyId].textureReader;
-        const textureLoader = ResourceCache.getTextureLoader({
-          imageLoader: textureReader.imageLoader,
-          textureReader: textureReader,
-          frameState: frameState,
-          asynchronous: loader._asynchronous,
-        });
-
-        const index = loader._metadataTextureLoaders.length;
-        loader._metadataTextureLoaders.push(textureLoader);
-        loader._metadataTextureCallbacks[index] = () => {
-          textureReader.texture = textureLoader.texture;
-        };
-      }
     }
   }
 }
@@ -2829,17 +2535,6 @@ function parse(loader) {
   }
 }
 
-function unloadTextures(loader) {
-  const textureLoaders = loader._textureLoaders;
-  for (let i = 0; i < textureLoaders.length; ++i) {
-    textureLoaders[i] =
-      !textureLoaders[i].isDestroyed() &&
-      ResourceCache.unload(textureLoaders[i]);
-  }
-  loader._textureLoaders.length = 0;
-  loader._failedTextureLoaders.clear();
-}
-
 function unloadBufferViewLoaders(loader) {
   const bufferViewLoaders = loader._bufferViewLoaders;
   for (let i = 0; i < bufferViewLoaders.length; ++i) {
@@ -2868,16 +2563,6 @@ function unloadImageLoaders(loader) {
     }
   }
   loader._imageLoaders.length = 0;
-}
-
-function unloadMetadataTextures(loader) {
-  const textureLoaders = loader._metadataTextureLoaders;
-  for (let i = 0; i < textureLoaders.length; ++i) {
-    if (!textureLoaders[i].isDestroyed()) {
-      ResourceCache.unload(textureLoaders[i]);
-    }
-  }
-  loader._metadataTextureLoaders.length = 0;
 }
 
 function unloadStructuralMetadata(loader) {

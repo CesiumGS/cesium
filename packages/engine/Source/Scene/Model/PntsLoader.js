@@ -65,6 +65,7 @@ class PntsLoader extends ResourceLoader {
 
     this._promise = undefined;
     this._state = ResourceLoaderState.UNLOADED;
+    this._unloaded = false;
 
     // The batch table object contains a json and a binary component access using keys of the same name.
     this._components = undefined;
@@ -93,6 +94,17 @@ class PntsLoader extends ResourceLoader {
    */
   get components() {
     return this._components;
+  }
+
+  /**
+   * Textures are never loaded separately, since a point cloud has none.
+   *
+   * @type {boolean}
+   * @readonly
+   * @private
+   */
+  get incrementallyLoadTextures() {
+    return false;
   }
 
   /**
@@ -127,21 +139,37 @@ class PntsLoader extends ResourceLoader {
   }
 
   /**
-   * Processes the resource. The point cloud has no GPU resources of its own,
-   * so it's ready once loaded.
-   *
-   * @param {FrameState} frameState The frame state.
-   * @returns {boolean} <code>true</code>
+   * Returns whether the resource has been unloaded.
    * @private
    */
-  process(frameState) {
-    return true;
+  isUnloaded() {
+    return this._unloaded;
   }
 
   unload() {
+    this._unloaded = true;
+    if (defined(this._components)) {
+      clearTypedArrays(this._components);
+    }
     this._components = undefined;
     this._parsedContent = undefined;
     this._arrayBuffer = undefined;
+  }
+}
+
+/**
+ * Clears the values the component tree holds in memory.
+ *
+ * @param {ModelComponents.Components} components
+ * @private
+ */
+function clearTypedArrays(components) {
+  for (const node of components.nodes) {
+    for (const primitive of node.primitives) {
+      for (const attribute of primitive.attributes) {
+        attribute.typedArray = undefined;
+      }
+    }
   }
 }
 

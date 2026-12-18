@@ -55,13 +55,12 @@ const defaultScale = new Cartesian2(1.0, 1.0);
  * @param {object} options.textureInfo The texture info JSON.
  * @param {object} [options.gltf] The glTF JSON. When given, the reader takes the wrap modes and filters of the texture's sampler.
  * @param {string} [options.channels] The texture channels to read from.
- * @param {Texture} [options.texture] The texture object.
  *
  * @returns {ModelComponents.TextureReader} The texture reader for this model.
  */
 GltfLoaderUtil.createModelTextureReader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const { textureInfo, gltf, channels, texture } = options;
+  const { textureInfo, gltf, channels } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.textureInfo", textureInfo);
@@ -100,7 +99,6 @@ GltfLoaderUtil.createModelTextureReader = function (options) {
 
   const modelTextureReader = new ModelComponents.TextureReader();
   modelTextureReader.index = textureInfo.index;
-  modelTextureReader.texture = texture;
   modelTextureReader.texCoord = texCoord;
   modelTextureReader.scale = textureInfo.scale;
   modelTextureReader.transform = transform;

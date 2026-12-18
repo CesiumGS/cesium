@@ -31,11 +31,9 @@ import StructuralMetadata from "../StructuralMetadata.js";
 const I3dmLoaderState = {
   NOT_LOADED: 0,
   LOADING: 1,
-  PROCESSING: 2,
-  POST_PROCESSING: 3,
-  READY: 4,
-  FAILED: 5,
-  UNLOADED: 6,
+  READY: 2,
+  FAILED: 3,
+  UNLOADED: 4,
 };
 
 const Attribute = ModelComponents.Attribute;
@@ -58,7 +56,6 @@ class I3dmLoader extends ResourceLoader {
    * @param {number} [options.byteOffset=0] The byte offset to the beginning of the i3dm contents in the array buffer.
    * @param {Resource} [options.baseResource] The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {boolean} [options.releaseGltfJson=false] When true, the glTF JSON is released once the glTF is loaded. This is is especially useful for cases like 3D Tiles, where each .gltf model is unique and caching the glTF JSON is not effective.
-   * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.X] The forward-axis of the glTF model.
@@ -74,7 +71,6 @@ class I3dmLoader extends ResourceLoader {
     let baseResource = options.baseResource;
     const byteOffset = options.byteOffset ?? 0;
     const releaseGltfJson = options.releaseGltfJson ?? false;
-    const asynchronous = options.asynchronous ?? true;
     const incrementallyLoadTextures = options.incrementallyLoadTextures ?? true;
     const upAxis = options.upAxis ?? Axis.Y;
     const forwardAxis = options.forwardAxis ?? Axis.X;
@@ -92,7 +88,6 @@ class I3dmLoader extends ResourceLoader {
     this._arrayBuffer = arrayBuffer;
     this._byteOffset = byteOffset;
     this._releaseGltfJson = releaseGltfJson;
-    this._asynchronous = asynchronous;
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
@@ -116,15 +111,14 @@ class I3dmLoader extends ResourceLoader {
   }
 
   /**
-   * true if textures are loaded, useful when incrementallyLoadTextures is true
-   *
+   * Returns true if textures are loaded separately from the other glTF resources.
    *
    * @type {boolean}
    * @readonly
    * @private
    */
-  get texturesLoaded() {
-    return this._gltfLoader?.texturesLoaded;
+  get incrementallyLoadTextures() {
+    return this._incrementallyLoadTextures;
   }
 
   /**
@@ -150,6 +144,17 @@ class I3dmLoader extends ResourceLoader {
    */
   get components() {
     return this._components;
+  }
+
+  /**
+   * The loader of the glTF JSON, until the loader unloads.
+   *
+   * @type {GltfJsonLoader|undefined}
+   * @readonly
+   * @private
+   */
+  get gltfJsonLoader() {
+    return this._gltfLoader?.gltfJsonLoader;
   }
 
   /**
@@ -260,7 +265,7 @@ class I3dmLoader extends ResourceLoader {
         // Now that we have the parsed components, we can release the array buffer
         this._arrayBuffer = undefined;
 
-        this._state = I3dmLoaderState.PROCESSING;
+        this._state = I3dmLoaderState.READY;
         return this;
       })
       .catch((error) => {
@@ -273,34 +278,15 @@ class I3dmLoader extends ResourceLoader {
     return this._promise;
   }
 
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (this._state === I3dmLoaderState.READY) {
-      return true;
-    }
-
-    const gltfLoader = this._gltfLoader;
-    let ready = false;
-    if (this._state === I3dmLoaderState.PROCESSING) {
-      ready = gltfLoader.process(frameState);
-    }
-
-    if (!ready) {
-      return false;
-    }
-
-    this._state = I3dmLoaderState.READY;
-    return true;
-  }
-
   isUnloaded() {
     return this._state === I3dmLoaderState.UNLOADED;
   }
 
   unload() {
+    if (defined(this._components)) {
+      clearInstanceTypedArrays(this._components);
+    }
+
     if (defined(this._gltfLoader) && !this._gltfLoader.isDestroyed()) {
       this._gltfLoader.unload();
     }
@@ -308,6 +294,25 @@ class I3dmLoader extends ResourceLoader {
     this._components = undefined;
     this._arrayBuffer = undefined;
     this._state = I3dmLoaderState.UNLOADED;
+  }
+}
+
+/**
+ * Clears the values of the instance attributes, which the loader holds in
+ * memory.
+ *
+ * @param {ModelComponents.Components} components
+ * @private
+ */
+function clearInstanceTypedArrays(components) {
+  for (const node of components.nodes) {
+    if (!defined(node.instances)) {
+      continue;
+    }
+
+    for (const attribute of node.instances.attributes) {
+      attribute.typedArray = undefined;
+    }
   }
 }
 
