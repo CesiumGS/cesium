@@ -478,6 +478,21 @@ class VectorProvider {
   }
 
   /**
+   * Whether a tile's baked data no longer reflects the collections draped onto
+   * it. A tile overlapping a dirty region is not stale when it was baked after
+   * the change that recorded the region, as a tile first drawn later in the
+   * frame of the change is.
+   *
+   * @param {VectorTileData} data
+   * @param {HeightReference} targetHeightReference Either
+   *   {@link HeightReference.CLAMP_TO_TERRAIN} or {@link HeightReference.CLAMP_TO_3D_TILE}.
+   * @returns {boolean}
+   */
+  isTileDataStale(data, targetHeightReference) {
+    return this._isStale(data, data.rectangle, targetHeightReference);
+  }
+
+  /**
    * Re-bakes vector data for an arbitrary rectangle when the collections it was
    * baked from have changed. Unlike {@link VectorProvider#isTileDirty}, this
    * does not consult {@link VectorProvider#_dirtyRegions} — they are cleared

@@ -1101,6 +1101,42 @@ describe(
         );
         expect(returningTiles.length).toBeGreaterThan(0);
       });
+
+      it("keeps the vector data of a tile first drawn in the frame the draped vectors changed", async function () {
+        // Load the coarse tiles, then zoom in so that they are no longer drawn.
+        await updateUntilDone(scene.globe);
+        scene.camera.setView({ destination: zoomedInDestination });
+        await updateUntilDone(scene.globe);
+
+        // Release the vector data of the coarse tiles.
+        addDrapedLine(0.01);
+        scene.renderForSpecs();
+        scene.renderForSpecs();
+
+        const tilesWithoutVectorData = new Set();
+        scene.globe._surface.forEachLoadedTile(function (tile) {
+          if (!defined(tile.data?.vectorData)) {
+            tilesWithoutVectorData.add(tile);
+          }
+        });
+
+        // Change the draped vectors again and zoom back out in the same frame, so
+        // that the coarse tiles are baked after the change.
+        addDrapedLine(0.02);
+        scene.camera.setView({ destination: cameraDestination });
+        const bakedVectorData = new Map();
+        for (const tile of renderAndGetDrapedTiles()) {
+          if (tilesWithoutVectorData.has(tile)) {
+            bakedVectorData.set(tile, tile.data.vectorData);
+          }
+        }
+        expect(bakedVectorData.size).toBeGreaterThan(0);
+
+        scene.renderForSpecs();
+        for (const [tile, vectorData] of bakedVectorData) {
+          expect(tile.data.vectorData).toBe(vectorData);
+        }
+      });
     });
 
     it("composites a translucent draped vector once across imagery passes", async function () {

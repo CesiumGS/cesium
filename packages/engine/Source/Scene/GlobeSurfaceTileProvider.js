@@ -418,7 +418,8 @@ class GlobeSurfaceTileProvider {
     }
 
     // Record regions dirtied by changed collections and release the vector data
-    // of overlapping tiles. A tile is re-baked when it is next drawn.
+    // of overlapping tiles baked before the change. A tile is re-baked when it
+    // is next drawn.
     const vectorProvider = this._vectorProvider;
     vectorProvider.minimumTileScreenPixels = minimumTileScreenPixels(this);
     vectorProvider.update(frameState.frameNumber);
@@ -429,7 +430,11 @@ class GlobeSurfaceTileProvider {
 
         if (
           defined(surfaceTile.vectorData) &&
-          vectorProvider.isTileDirty(tile.x, tile.y, tile.level)
+          vectorProvider.isTileDirty(tile.x, tile.y, tile.level) &&
+          vectorProvider.isTileDataStale(
+            surfaceTile.vectorData,
+            HeightReference.CLAMP_TO_TERRAIN,
+          )
         ) {
           vectorProvider.releaseTileData(surfaceTile.vectorData);
           surfaceTile.vectorData = undefined;
