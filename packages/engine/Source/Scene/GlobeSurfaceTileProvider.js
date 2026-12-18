@@ -417,8 +417,8 @@ class GlobeSurfaceTileProvider {
       );
     }
 
-    // Record regions dirtied by changed collections, re-bake overlapping
-    // tiles, and build vector data for new surface tiles.
+    // Record regions dirtied by changed collections and release the vector data
+    // of overlapping tiles. A tile is re-baked when it is next drawn.
     const vectorProvider = this._vectorProvider;
     vectorProvider.minimumTileScreenPixels = minimumTileScreenPixels(this);
     vectorProvider.update(frameState.frameNumber);
@@ -433,21 +433,6 @@ class GlobeSurfaceTileProvider {
         ) {
           vectorProvider.releaseTileData(surfaceTile.vectorData);
           surfaceTile.vectorData = undefined;
-        }
-      },
-    );
-    this._quadtree.forEachRenderedTile(
-      /** @param {QuadtreeTile} tile */
-      (tile) => {
-        const surfaceTile = /** @type {GlobeSurfaceTile} */ (tile.data);
-        if (!defined(surfaceTile.vectorData)) {
-          surfaceTile.vectorData = vectorProvider.requestTileData(
-            tile.x,
-            tile.y,
-            tile.level,
-            frameState.context,
-            HeightReference.CLAMP_TO_TERRAIN,
-          );
         }
       },
     );
@@ -2639,8 +2624,8 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
     maxTextures -= 3;
   }
 
-  // Vector data is otherwise built at the start of the frame after a tile is first rendered,
-  // which leaves the tile drawn without its draped vectors for a frame.
+  // Baked as the tile is drawn, after primitives have updated, so a tile that is new
+  // or whose vector data was released has its draped vectors in the same frame.
   if (!defined(surfaceTile.vectorData)) {
     surfaceTile.vectorData = tileProvider.vectorProvider.requestTileData(
       tile.x,
