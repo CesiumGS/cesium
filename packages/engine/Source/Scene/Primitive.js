@@ -14,6 +14,7 @@ import {
   GeometryAttributes,
   GeometryOffsetAttribute,
   Intersect,
+  Matrix3,
   Matrix4,
   Plane,
   RuntimeError,
@@ -324,6 +325,8 @@ function Primitive(options) {
   this._spDepthFail = undefined;
   this._frontFaceDepthFailRS = undefined;
   this._backFaceDepthFailRS = undefined;
+
+  this._mirrored = false;
 
   this._pickIds = [];
 
@@ -1681,19 +1684,44 @@ function createVertexArray(primitive, frameState) {
   setReady(primitive, frameState, PrimitiveState.COMPLETE, undefined);
 }
 
+function mirrorRenderState(renderState) {
+  const mirrored = clone(renderState, false);
+  if (defined(mirrored.cull)) {
+    let face = mirrored.cull.face;
+    if (face === CullFace.BACK) {
+      face = CullFace.FRONT;
+    } else if (face === CullFace.FRONT) {
+      face = CullFace.BACK;
+    }
+    // FRONT_AND_BACK is symmetric, so it stays as-is.
+    mirrored.cull = {
+      enabled: mirrored.cull.enabled,
+      face: face,
+    };
+  }
+  return mirrored;
+}
+
 function createRenderStates(primitive, context, appearance, twoPasses) {
+  const mirrored = primitive._mirrored;
   let renderState = appearance.getRenderState();
+  if (mirrored) {
+    renderState = mirrorRenderState(renderState);
+  }
   let rs;
+
+  primitive._frontFaceDepthFailRS = undefined;
+  primitive._backFaceDepthFailRS = undefined;
 
   if (twoPasses) {
     rs = clone(renderState, false);
     rs.cull = {
       enabled: true,
-      face: CullFace.BACK,
+      face: mirrored ? CullFace.FRONT : CullFace.BACK,
     };
     primitive._frontFaceRS = RenderState.fromCache(rs);
 
-    rs.cull.face = CullFace.FRONT;
+    rs.cull.face = mirrored ? CullFace.BACK : CullFace.FRONT;
     primitive._backFaceRS = RenderState.fromCache(rs);
   } else {
     primitive._frontFaceRS = RenderState.fromCache(renderState);
@@ -1707,16 +1735,19 @@ function createRenderStates(primitive, context, appearance, twoPasses) {
 
   if (defined(primitive._depthFailAppearance)) {
     renderState = primitive._depthFailAppearance.getRenderState();
+    if (mirrored) {
+      renderState = mirrorRenderState(renderState);
+    }
     rs = clone(renderState, false);
     rs.depthTest.func = DepthFunction.GREATER;
     if (twoPasses) {
       rs.cull = {
         enabled: true,
-        face: CullFace.BACK,
+        face: mirrored ? CullFace.FRONT : CullFace.BACK,
       };
       primitive._frontFaceDepthFailRS = RenderState.fromCache(rs);
 
-      rs.cull.face = CullFace.FRONT;
+      rs.cull.face = mirrored ? CullFace.BACK : CullFace.FRONT;
       primitive._backFaceDepthFailRS = RenderState.fromCache(rs);
     } else {
       primitive._frontFaceDepthFailRS = RenderState.fromCache(rs);
@@ -1788,6 +1819,7 @@ function createShaderProgram(primitive, frameState, appearance) {
 }
 
 const modifiedModelViewScratch = new Matrix4();
+const scratchMatrix3 = new Matrix3();
 const rtcScratch = new Cartesian3();
 
 function getUniforms(primitive, appearance, material, frameState) {
@@ -1998,6 +2030,16 @@ Primitive._updateBoundingVolumes = function (
   }
 };
 
+function usesMirroredRenderState(modelMatrix) {
+  // The instance matrices are either already baked into the vertices or, on
+  // the un-baked path, folded into this matrix. Either way this is the
+  // transform that is applied to the draw command, so a negative determinant
+  // mirrors the geometry that reaches the rasterizer and flips its front
+  // faces. A singular matrix has no orientation, so it is never mirrored.
+  Matrix4.getMatrix3(modelMatrix, scratchMatrix3);
+  return Matrix3.determinant(scratchMatrix3) < 0.0;
+}
+
 function updateAndQueueCommands(
   primitive,
   frameState,
@@ -2156,6 +2198,16 @@ Primitive.prototype.update = function (frameState) {
   let createRS = false;
   let createSP = false;
 
+  // A mirrored model matrix flips the front faces, so the cull face has to be
+  // swapped whenever the sign of the determinant changes. The sign rarely
+  // changes, so rebuilding the render states at that point is cheaper than
+  // keeping a second, mirrored set of them around.
+  const mirrored = usesMirroredRenderState(this.modelMatrix);
+  if (this._mirrored !== mirrored) {
+    this._mirrored = mirrored;
+    createRS = true;
+  }
+
   if (this._appearance !== appearance) {
     this._appearance = appearance;
     this._material = material;
@@ -2196,6 +2248,14 @@ Primitive.prototype.update = function (frameState) {
   if (createRS) {
     const rsFunc = this._createRenderStatesFunction ?? createRenderStates;
     rsFunc(this, context, appearance, twoPasses);
+
+    // The render states changed, which includes a different cull face when the
+    // model matrix became mirrored, so the derived commands (depth, picking,
+    // OIT, ...) have to be recreated with the new render state.
+    const colorCommands = this._colorCommands;
+    for (let i = 0; i < colorCommands.length; ++i) {
+      colorCommands[i].derivedCommands = {};
+    }
   }
 
   if (createSP) {
