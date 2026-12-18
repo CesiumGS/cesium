@@ -10,8 +10,8 @@ import {
   _shadersMorphTargetsStageVS,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/MorphTargetsPipelineStage",
@@ -53,9 +53,7 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
     function verifyMorphTargetAttribute(
@@ -91,8 +89,9 @@ describe(
         },
       };
 
-      return loadGltf(morphPrimitivesTestUrl).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(morphPrimitivesTestUrl).then(function (gpuResources) {
+        const components = gpuResources.components;
+        renderResources.model.gpuResources = gpuResources;
         const primitive = components.nodes[1].primitives[0];
 
         renderResources.runtimeNode.morphWeights = [1.0];
@@ -163,8 +162,9 @@ describe(
         },
       };
 
-      return loadGltf(animatedMorphCubeUrl).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(animatedMorphCubeUrl).then(function (gpuResources) {
+        const components = gpuResources.components;
+        renderResources.model.gpuResources = gpuResources;
         const primitive = components.nodes[0].primitives[0];
 
         renderResources.runtimeNode.morphWeights = [0.5, 0.5];

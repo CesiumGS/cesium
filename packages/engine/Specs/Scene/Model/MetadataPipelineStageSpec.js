@@ -17,8 +17,8 @@ import {
 import Cesium3DTilesTester from "../../../../../Specs/Cesium3DTilesTester.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import createContext from "../../../../../Specs/createContext.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/MetadataPipelineStage",
@@ -74,16 +74,16 @@ describe(
         incrementallyLoadTextures: false,
       });
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
-    function mockRenderResources(components, options) {
+    function mockRenderResources(gpuResources, options) {
+      const components = gpuResources.components;
       return {
         shaderBuilder: new ShaderBuilder(),
         model: {
           statistics: new ModelStatistics(),
+          gpuResources: gpuResources,
           structuralMetadata: components.structuralMetadata,
           customShader: mockCustomShader(
             components.structuralMetadata,
@@ -236,12 +236,12 @@ describe(
     }
 
     it("Handles primitives without metadata gracefully", function () {
-      return loadGltf(boxTexturedBinary).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxTexturedBinary).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[1];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(components);
+        const renderResources = mockRenderResources(gpuResources);
 
         MetadataPipelineStage.process(renderResources, primitive, frameState);
 
@@ -285,12 +285,12 @@ describe(
 
     it("Adds property attributes to the shader", function () {
       return loadGltf(pointCloudWithPropertyAttributes).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
           const primitive = node.primitives[0];
           const frameState = scene.frameState;
-          const renderResources = mockRenderResources(components);
+          const renderResources = mockRenderResources(gpuResources);
 
           MetadataPipelineStage.process(renderResources, primitive, frameState);
 
@@ -405,12 +405,12 @@ describe(
         return;
       }
 
-      return loadGltf(simplePropertyTexture).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(simplePropertyTexture).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
-        const renderResources = mockRenderResources(components);
+        const renderResources = mockRenderResources(gpuResources);
 
         MetadataPipelineStage.process(renderResources, primitive, frameState);
 
@@ -485,7 +485,7 @@ describe(
 
         const uniformMap = renderResources.uniformMap;
         expect(uniformMap.u_propertyTexture_1()).toBe(
-          texture1.textureReader.texture,
+          gpuResources.getTexture(texture1.textureReader),
         );
       });
     });
@@ -495,12 +495,14 @@ describe(
         return;
       }
 
-      const gltfLoader = await loadGltf(propertyTextureWithTextureTransformUrl);
-      const components = gltfLoader.components;
+      const gpuResources = await loadGltf(
+        propertyTextureWithTextureTransformUrl,
+      );
+      const components = gpuResources.components;
       const node = components.nodes[0];
       const primitive = node.primitives[0];
       const frameState = scene.frameState;
-      const renderResources = mockRenderResources(components);
+      const renderResources = mockRenderResources(gpuResources);
 
       MetadataPipelineStage.process(renderResources, primitive, frameState);
 
@@ -546,7 +548,7 @@ describe(
 
       const uniformMap = renderResources.uniformMap;
       expect(uniformMap.u_propertyTexture_0()).toBe(
-        texture1.textureReader.texture,
+        gpuResources.getTexture(texture1.textureReader),
       );
     });
 
@@ -556,12 +558,12 @@ describe(
       }
 
       return loadGltf(propertyTextureWithVectorProperties).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
           const primitive = node.primitives[0];
           const frameState = scene.frameState;
-          const renderResources = mockRenderResources(components);
+          const renderResources = mockRenderResources(gpuResources);
 
           MetadataPipelineStage.process(renderResources, primitive, frameState);
 
@@ -685,7 +687,7 @@ describe(
 
           const uniformMap = renderResources.uniformMap;
           expect(uniformMap.u_propertyTexture_1()).toBe(
-            texture1.textureReader.texture,
+            gpuResources.getTexture(texture1.textureReader),
           );
 
           expect(uniformMap.u_valueTransformProperty_offset()).toEqual(
@@ -704,12 +706,12 @@ describe(
       }
 
       return loadGltf(propertyTextureWithVectorProperties).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
           const primitive = node.primitives[0];
           const frameState = scene.frameState;
-          const renderResources = mockRenderResources(components, {
+          const renderResources = mockRenderResources(gpuResources, {
             metadataOnly: true,
           });
 
@@ -763,8 +765,8 @@ describe(
       }
 
       return loadGltf(propertyTextureWithVectorProperties).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const primitive = components.nodes[0].primitives[0];
           const frameState = scene.frameState;
           const classProperty =
@@ -781,7 +783,10 @@ describe(
               [60, 34, 100],
             ]) {
               classProperty._max = max;
-              const renderResources = mockRenderResources(components, options);
+              const renderResources = mockRenderResources(
+                gpuResources,
+                options,
+              );
               MetadataPipelineStage.process(
                 renderResources,
                 primitive,
@@ -820,12 +825,12 @@ describe(
       }
 
       return loadGltf(propertyTextureWith32BitTypes).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
           const primitive = node.primitives[0];
           const frameState = scene.frameState;
-          const renderResources = mockRenderResources(components);
+          const renderResources = mockRenderResources(gpuResources);
 
           MetadataPipelineStage.process(renderResources, primitive, frameState);
 

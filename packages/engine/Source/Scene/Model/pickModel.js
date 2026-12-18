@@ -122,12 +122,18 @@ export default function pickModel(
         numPosComponents = AttributeType.getNumberOfComponents(
           positionAttribute.type,
         );
-        vertices = ModelReader.readAttributeAsTypedArray(positionAttribute);
+        vertices = ModelReader.readAttributeAsTypedArray(
+          positionAttribute,
+          model.gpuResources,
+        );
       }
 
       let indices;
       if (defined(primitive.indices)) {
-        indices = ModelReader.readIndicesAsTypedArray(primitive.indices);
+        indices = ModelReader.readIndicesAsTypedArray(
+          primitive.indices,
+          model.gpuResources,
+        );
       }
 
       if (!defined(indices) || !defined(vertices)) {
