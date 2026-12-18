@@ -2639,6 +2639,18 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
     maxTextures -= 3;
   }
 
+  // Vector data is otherwise built at the start of the frame after a tile is first rendered,
+  // which leaves the tile drawn without its draped vectors for a frame.
+  if (!defined(surfaceTile.vectorData)) {
+    surfaceTile.vectorData = tileProvider.vectorProvider.requestTileData(
+      tile.x,
+      tile.y,
+      tile.level,
+      frameState.context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+  }
+
   maxTextures -= VectorProvider.getTextureCount(surfaceTile.vectorData);
   maxTextures -= globeTranslucencyState.numberOfTextureUniforms;
 
