@@ -927,6 +927,25 @@ describe("Scene/QuadtreePrimitive", function () {
         expect(removedCallback).toEqual(true);
       });
 
+      it("does not queue a removal for a height callback that was never sent to tiles", function () {
+        const tileProvider = createSpyTileProvider();
+        const quadtree = new QuadtreePrimitive({
+          tileProvider: tileProvider,
+        });
+
+        const removeFunc = quadtree.updateHeight(
+          Cartographic.fromDegrees(-72.0, 40.0),
+          function (position) {},
+        );
+
+        expect(quadtree._addHeightCallbacks.length).toBe(1);
+
+        removeFunc();
+
+        expect(quadtree._addHeightCallbacks.length).toBe(0);
+        expect(quadtree._removeHeightCallbacks.length).toBe(0);
+      });
+
       it("updates heights", function () {
         const tileProvider = createSpyTileProvider();
         tileProvider.getReady.and.returnValue(true);
