@@ -1,5 +1,6 @@
 import {
   Cartesian3,
+  Ellipsoid,
   FixedFrameTransforms,
   HeadingPitchRoll,
   Math as CesiumMath,
@@ -127,21 +128,29 @@ describe(
       _geometricError: 2,
       _scaledGeometricError: 2,
       _heatmap: new Cesium3DTilesetHeatmap(),
+      ellipsoid: Ellipsoid.WGS84,
     };
 
     const centerLongitude = -1.31968;
     const centerLatitude = 0.698874;
 
-    function getTileTransform(longitude, latitude, height = 0.0) {
+    function getTileTransform(
+      longitude,
+      latitude,
+      height = 0.0,
+      ellipsoid = Ellipsoid.WGS84,
+    ) {
       const transformCenter = Cartesian3.fromRadians(
         longitude,
         latitude,
         height,
+        ellipsoid,
       );
       const hpr = new HeadingPitchRoll();
       const transformMatrix = FixedFrameTransforms.headingPitchRollToFixedFrame(
         transformCenter,
         hpr,
+        ellipsoid,
       );
       return Matrix4.pack(transformMatrix, new Array(16));
     }
@@ -712,6 +721,68 @@ describe(
           centerLongitude,
           centerLatitude,
           200.0,
+        );
+        expect(boundingSphere.center).toEqualEpsilon(
+          exaggeratedCenter,
+          CesiumMath.EPSILON7,
+        );
+        expect(boundingSphere.radius).toEqualEpsilon(10.0, CesiumMath.EPSILON7);
+      });
+
+      it("applies vertical exaggeration to bounding box using the tileset ellipsoid", function () {
+        const moonTileset = { ...mockTileset, ellipsoid: Ellipsoid.MOON };
+        const header = clone(tileWithContentBoundingBox, true);
+        header.transform = getTileTransform(0.0, 0.0, 100.0, Ellipsoid.MOON);
+        const tile = new Cesium3DTile(
+          moonTileset,
+          "/some_url",
+          header,
+          undefined,
+        );
+        const boundingBox = tile.boundingVolume.boundingVolume;
+
+        scene.verticalExaggeration = 2.0;
+        scene.updateFrameState();
+        tile.updateTransform(undefined, scene.frameState);
+
+        const exaggeratedCenter = Cartesian3.fromRadians(
+          0.0,
+          0.0,
+          202.0,
+          Ellipsoid.MOON,
+        );
+        expect(boundingBox.center).toEqualEpsilon(
+          exaggeratedCenter,
+          CesiumMath.EPSILON7,
+        );
+      });
+
+      it("applies vertical exaggeration to bounding sphere using the tileset ellipsoid", function () {
+        const moonTileset = { ...mockTileset, ellipsoid: Ellipsoid.MOON };
+        const header = clone(tileWithBoundingSphere, true);
+        header.transform = getTileTransform(
+          centerLongitude,
+          centerLatitude,
+          100.0,
+          Ellipsoid.MOON,
+        );
+        const tile = new Cesium3DTile(
+          moonTileset,
+          "/some_url",
+          header,
+          undefined,
+        );
+        const boundingSphere = tile.boundingVolume.boundingVolume;
+
+        scene.verticalExaggeration = 2.0;
+        scene.updateFrameState();
+        tile.updateTransform(undefined, scene.frameState);
+
+        const exaggeratedCenter = Cartesian3.fromRadians(
+          centerLongitude,
+          centerLatitude,
+          200.0,
+          Ellipsoid.MOON,
         );
         expect(boundingSphere.center).toEqualEpsilon(
           exaggeratedCenter,
