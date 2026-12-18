@@ -1,4 +1,9 @@
-import { Math as CesiumMath, Matrix4, RuntimeError } from "@cesium/core";
+import {
+  Cartesian3,
+  Math as CesiumMath,
+  Matrix4,
+  RuntimeError,
+} from "@cesium/core";
 import {
   I3dmLoader,
   I3dmParser,
@@ -298,6 +303,32 @@ describe(
         0.0, 0.0, 0.0, 1.0
       ), CesiumMath.EPSILON8);
       });
+    });
+
+    it("load() combines the transforms and creates the structural metadata", async function () {
+      const resource = Resource.createIfNeeded(instancedRTCUrl);
+      const arrayBuffer = await Resource.fetchArrayBuffer({
+        url: instancedRTCUrl,
+      });
+      const loader = new I3dmLoader({
+        i3dmResource: resource,
+        arrayBuffer: arrayBuffer,
+      });
+      i3dmLoaders.push(loader);
+      await loader.load();
+
+      const components = loader.components;
+      expect(components.structuralMetadata.getPropertyTable(0).count).toBe(25);
+      expect(
+        Matrix4.getTranslation(components.transform, new Cartesian3()),
+      ).toEqualEpsilon(
+        new Cartesian3(
+          1215013.8340490046,
+          -4736316.75897742,
+          4081608.4380407534,
+        ),
+        CesiumMath.EPSILON8,
+      );
     });
 
     it("loads InstancedZeroRTCUrl", function () {
