@@ -602,20 +602,9 @@ class VectorProvider {
     }
 
     for (const collection of this._heightReferenceByCollection.keys()) {
-      const cache = this._collectionDataCache.get(collection);
-      if (!defined(cache)) {
+      if (!this._collectionDataCache.has(collection)) {
         // Never extracted; new tiles bake on request.
         continue;
-      }
-      if (cache.version === collection._version) {
-        continue;
-      }
-      // Re-bake the previously baked region; content may have moved away from it.
-      if (defined(cache.rectangle)) {
-        this._dirtyRegions.push({
-          rectangle: Rectangle.clone(cache.rectangle),
-          maximumWidth: cache.maximumWidth,
-        });
       }
 
       // Guaranteed by the VectorProvider.isSupported check in markForFrame.
@@ -623,15 +612,16 @@ class VectorProvider {
         collectionPackers.get(collection.constructor)
       );
 
-      // Extract first, so a stroke that widened reaches tiles its old width missed.
       this._getCollectionDataCached(collection, packer.packCollectionData);
-      this._markCollectionRegionDirty(collection);
     }
   }
 
   /**
    * Returns the collection's {@link VectorCollectionData} snapshot,
-   * re-extracted when the collection has changed.
+   * re-extracted when the collection has changed. Re-extracting records dirty
+   * regions, so tiles baked from the previous snapshot are re-baked whenever
+   * the change is picked up, including by a tile requested later in a frame
+   * than {@link VectorProvider#update}.
    *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
    * @param {PackCollectionData} packCollectionData
@@ -645,6 +635,14 @@ class VectorProvider {
       return cache;
     }
 
+    // Re-bake the previously baked region; content may have moved away from it.
+    if (defined(cache) && defined(cache.rectangle)) {
+      this._dirtyRegions.push({
+        rectangle: Rectangle.clone(cache.rectangle),
+        maximumWidth: cache.maximumWidth,
+      });
+    }
+
     const ellipsoid = this.ellipsoid;
     const data = packCollectionData(collection, ellipsoid, cache);
 
@@ -654,6 +652,11 @@ class VectorProvider {
       data.rectangle,
     );
     this._collectionDataCache.set(collection, data);
+
+    // Marked after extracting, so a stroke that widened reaches tiles its old width missed.
+    if (defined(cache)) {
+      this._markCollectionRegionDirty(collection);
+    }
 
     return data;
   }

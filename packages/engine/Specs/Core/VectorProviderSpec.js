@@ -548,6 +548,39 @@ describe("Core/VectorProvider", function () {
     expect(provider.isTileDirty(xy.x, xy.y, level)).toBe(true);
   });
 
+  it("marks overlapping tiles dirty when a later tile request picks up a collection's change", function () {
+    const provider = new VectorProvider({ tilingScheme });
+    const collection = createPolylineCollection();
+    provider.markForFrame(collection, 0, collection.heightReference);
+
+    const xy = tilingScheme.positionToTileXY(lineMidpoint, level);
+    provider.requestTileData(
+      xy.x,
+      xy.y,
+      level,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+    provider.makeClean();
+
+    // Restyle the polyline, then bake another tile before the next update, as
+    // a terrain tile does when it is first drawn after styles were applied.
+    collection
+      .get(0, new BufferPolyline())
+      .setMaterial(new BufferPolylineMaterial({ width: 8.0 }));
+    const detailXY = tilingScheme.positionToTileXY(lineMidpoint, level + 1);
+    provider.requestTileData(
+      detailXY.x,
+      detailXY.y,
+      level + 1,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+
+    provider.update();
+    expect(provider.isTileDirty(xy.x, xy.y, level)).toBe(true);
+  });
+
   it("marks a tile only a widened stroke reaches dirty", function () {
     const detailLevel = 10;
     const provider = new VectorProvider({ tilingScheme });
