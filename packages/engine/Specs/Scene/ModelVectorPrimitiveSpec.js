@@ -253,6 +253,32 @@ describe(
       expect({ scene, time }).toRender(background);
     });
 
+    it("keeps drawing the models when a point without a model changes", async function () {
+      collection.add(
+        { position: positionA, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      const other = collection.add(
+        { position: positionB, pickObject: {} },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      other.show = false;
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
+    });
+
     it("applies the scale of each point", async function () {
       collection.add({ position: positionA }, new BufferPoint());
       const primitive = scene.primitives.add(

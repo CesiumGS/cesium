@@ -40,9 +40,17 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {BufferPointCollection} collection
  * @property {BufferPrimitiveChangeTracker} changeTracker
  * @property {number} styleVersion
- * @property {number} generation Incremented when the models are replaced, so stale loads are discarded.
- * @property {ModelInstanceCollection[]} models
+ * @property {Map<string, ModelSlot>} slots The models by url key.
+ * @property {ModelInstanceCollection[]} models The models drawn in the last frame.
  * @property {function(): void} destroy
+ * @ignore
+ */
+
+/**
+ * @typedef {object} ModelSlot
+ * @property {ModelBatch} batch The batch most recently requested for this url.
+ * @property {ModelInstanceCollection|undefined} model The drawn model.
+ * @property {number} loadId Incremented per load, so stale loads are discarded.
  * @ignore
  */
 
@@ -261,8 +269,13 @@ class ModelVectorPrimitive extends VectorPrimitive {
       collection._makeClean(tracker);
     }
 
-    for (const model of renderContext.models) {
-      model.update(frameState);
+    const models = renderContext.models;
+    models.length = 0;
+    for (const slot of renderContext.slots.values()) {
+      if (defined(slot.model)) {
+        slot.model.update(frameState);
+        models.push(slot.model);
+      }
     }
     return renderContext;
   }
@@ -363,7 +376,7 @@ function createRenderContext(collection) {
     collection,
     changeTracker: collection._addChangeTracker(),
     styleVersion: -1,
-    generation: 0,
+    slots: new Map(),
     models: [],
     destroy: destroyRenderContext,
   };
@@ -407,32 +420,56 @@ function resolveUrl(url, base) {
 }
 
 /**
- * Replaces the models with one {@link ModelInstanceCollection} per model url.
+ * Loads one {@link ModelInstanceCollection} per model url whose instances
+ * changed.
  *
  * @param {ModelVectorPrimitive} primitive
  * @param {ModelRenderContext} renderContext
  * @ignore
  */
 function loadModels(primitive, renderContext) {
-  destroyModels(renderContext);
-  const generation = renderContext.generation;
+  const slots = renderContext.slots;
+  const batches = primitive._createInstances();
+  for (const [key, slot] of slots) {
+    if (!batches.has(key)) {
+      destroySlot(slot);
+      slots.delete(key);
+    }
+  }
 
-  for (const [
-    key,
-    { url, upAxis, forwardAxis, instances },
-  ] of primitive._createInstances()) {
+  for (const [key, batch] of batches) {
+    let slot = slots.get(key);
+    if (
+      defined(slot) &&
+      instancesEqual(slot.batch.instances, batch.instances)
+    ) {
+      continue;
+    }
+    if (!defined(slot)) {
+      slot = {
+        batch,
+        model: undefined,
+        loadId: 0,
+      };
+      slots.set(key, slot);
+    }
+    destroySlot(slot);
+    slot.batch = batch;
+    const currentSlot = slot;
+    const loadId = ++currentSlot.loadId;
+
     ModelInstanceCollection.fromGltfAsync({
-      url,
-      instances,
-      upAxis,
-      forwardAxis,
+      url: batch.url,
+      instances: batch.instances,
+      upAxis: batch.upAxis,
+      forwardAxis: batch.forwardAxis,
     })
       .then((model) => {
-        if (renderContext.generation !== generation) {
+        if (slots.get(key) !== currentSlot || currentSlot.loadId !== loadId) {
           model.destroy();
           return;
         }
-        renderContext.models.push(model);
+        currentSlot.model = model;
       })
       .catch((error) => {
         oneTimeWarning(
@@ -444,17 +481,33 @@ function loadModels(primitive, renderContext) {
 }
 
 /**
- * Destroys the models and discards models that are still loading.
- *
- * @param {ModelRenderContext} renderContext
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined}>} left
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined}>} right
+ * @returns {boolean}
  * @ignore
  */
-function destroyModels(renderContext) {
-  renderContext.generation++;
-  for (const model of renderContext.models) {
-    model.destroy();
+function instancesEqual(left, right) {
+  if (left.length !== right.length) {
+    return false;
   }
-  renderContext.models.length = 0;
+  for (let i = 0; i < left.length; i++) {
+    if (
+      left[i].size !== right[i].size ||
+      !Matrix4.equals(left[i].modelMatrix, right[i].modelMatrix)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * @param {ModelSlot} slot
+ * @ignore
+ */
+function destroySlot(slot) {
+  slot.model?.destroy();
+  slot.model = undefined;
 }
 
 /**
@@ -463,7 +516,11 @@ function destroyModels(renderContext) {
  */
 function destroyRenderContext() {
   this.collection._removeChangeTracker(this.changeTracker);
-  destroyModels(this);
+  for (const slot of this.slots.values()) {
+    destroySlot(slot);
+  }
+  this.slots.clear();
+  this.models.length = 0;
 }
 
 export default ModelVectorPrimitive;
