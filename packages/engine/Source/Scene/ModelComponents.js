@@ -1265,6 +1265,42 @@ export class TextureReader {
      * @private
      */
     this.constantLod = undefined;
+
+    /**
+     * The wrap mode in the S direction, from the glTF texture's sampler.
+     * Undefined when the texture has no sampler or the sampler doesn't set it.
+     *
+     * @type {number|undefined}
+     * @private
+     */
+    this.wrapS = undefined;
+
+    /**
+     * The wrap mode in the T direction, from the glTF texture's sampler.
+     * Undefined when the texture has no sampler or the sampler doesn't set it.
+     *
+     * @type {number|undefined}
+     * @private
+     */
+    this.wrapT = undefined;
+
+    /**
+     * The minification filter, from the glTF texture's sampler.
+     * Undefined when the texture has no sampler or the sampler doesn't set it.
+     *
+     * @type {number|undefined}
+     * @private
+     */
+    this.minFilter = undefined;
+
+    /**
+     * The magnification filter, from the glTF texture's sampler.
+     * Undefined when the texture has no sampler or the sampler doesn't set it.
+     *
+     * @type {number|undefined}
+     * @private
+     */
+    this.magFilter = undefined;
   }
 }
 

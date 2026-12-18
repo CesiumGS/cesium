@@ -31,7 +31,6 @@ import {
   ModelComponents,
   Resource,
   ResourceCache,
-  ResourceLoaderState,
   Texture,
   TextureMagnificationFilter,
   TextureMinificationFilter,
@@ -1328,6 +1327,36 @@ describe(
             TextureWrap.CLAMP_TO_EDGE,
           );
         },
+      );
+    });
+
+    it("creates a separate texture with nearest filtering for a feature ID texture that a material also uses", async function () {
+      const gltf = await Resource.fetchJson({
+        url: microcosm,
+      });
+      // Use the land cover texture for both the base color and the feature IDs
+      gltf.materials[0].pbrMetallicRoughness.baseColorTexture.index = 2;
+
+      const gltfLoader = await loadGltf(microcosm, {
+        gltfJson: gltf,
+      });
+
+      const primitive = gltfLoader.components.scene.nodes[0].primitives[0];
+      const baseColorTexture =
+        primitive.material.metallicRoughness.baseColorTexture.texture;
+      const featureIdTexture = primitive.featureIds[0].textureReader.texture;
+
+      expect(featureIdTexture).not.toBe(baseColorTexture);
+      expectNearestSamplerWithWrap(
+        featureIdTexture,
+        TextureWrap.REPEAT,
+        TextureWrap.REPEAT,
+      );
+      expect(baseColorTexture.sampler.minificationFilter).toBe(
+        TextureMinificationFilter.LINEAR,
+      );
+      expect(baseColorTexture.sampler.magnificationFilter).toBe(
+        TextureMagnificationFilter.LINEAR,
       );
     });
 
@@ -3436,12 +3465,7 @@ describe(
       // Continue processing to load in textures
       await pollToPromise(function () {
         loaderProcess(gltfLoader, scene);
-        return gltfLoader._textureLoaders.every(function (loader) {
-          return (
-            loader._state === ResourceLoaderState.READY ||
-            loader._state === ResourceLoaderState.FAILED
-          );
-        });
+        return gltfLoader.texturesLoaded;
       });
 
       expect(textureCreate).toHaveBeenCalled();
@@ -3528,6 +3552,83 @@ describe(
       expect(destroyVertexBufferLoader.calls.count()).toBe(2);
       expect(destroyIndexBufferLoader.calls.count()).toBe(1);
       expect(destroyTextureLoader.calls.count()).toBe(1);
+    });
+
+    it("process throws a TextureError if an image fails to load with incrementallyLoadTextures", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
+        const error = new Error("404 Not Found");
+        return Promise.reject(error);
+      });
+
+      const gltfLoader = new GltfLoader(
+        getOptions(boxTextured, {
+          incrementallyLoadTextures: true,
+        }),
+      );
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      let textureError;
+      await pollToPromise(function () {
+        try {
+          loaderProcess(gltfLoader, scene);
+        } catch (error) {
+          textureError = error;
+          return true;
+        }
+        return false;
+      });
+
+      expect(textureError).toBeInstanceOf(RuntimeError);
+      expect(textureError.name).toBe("TextureError");
+      expect(textureError.message).toBe(
+        "Failed to load glTF texture\nFailed to load texture\nFailed to load image: CesiumLogoFlat.png\n404 Not Found",
+      );
+      expect(gltfLoader.texturesLoaded).toBe(false);
+      expect(gltfLoader.components).toBeDefined();
+    });
+
+    it("process throws a TextureError for each texture that fails to load with incrementallyLoadTextures", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
+        const error = new Error("404 Not Found");
+        return Promise.reject(error);
+      });
+
+      const gltfLoader = new GltfLoader(
+        getOptions("./Data/Models/glTF-2.0/BoomBox/glTF/BoomBox.gltf", {
+          incrementallyLoadTextures: true,
+        }),
+      );
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      // The metallic roughness and occlusion textures are the same texture,
+      // so four textures fail
+      const failedImages = [];
+      await pollToPromise(function () {
+        try {
+          loaderProcess(gltfLoader, scene);
+        } catch (error) {
+          expect(error.name).toBe("TextureError");
+          failedImages.push(
+            error.message.match(/Failed to load image: (.*)/)[1],
+          );
+        }
+        return failedImages.length === 4;
+      });
+
+      // Extra frames report no more errors
+      for (let i = 0; i < 3; i++) {
+        loaderProcess(gltfLoader, scene);
+      }
+
+      expect(failedImages.sort()).toEqual([
+        "BoomBox_baseColor.png",
+        "BoomBox_emissive.png",
+        "BoomBox_normal.png",
+        "BoomBox_occlusionRoughnessMetallic.png",
+      ]);
+      expect(gltfLoader.texturesLoaded).toBe(false);
     });
 
     function resolveGltfJsonAfterDestroy(rejectPromise) {
