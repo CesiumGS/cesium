@@ -159,4 +159,22 @@ describe("Scene/Model/ModelImagery", function () {
     const newModelPrimitiveImageries = modelImagery._modelPrimitiveImageries;
     expect(newModelPrimitiveImageries).toBeUndefined();
   });
+
+  it("is destroyed when the model is destroyed", async function () {
+    const tileset = await loadTilesetWithImagery(scene);
+
+    const model = tileset.root.content._model;
+    const modelImagery = model._modelImagery;
+    const modelPrimitiveImageries = modelImagery._modelPrimitiveImageries;
+    expect(modelPrimitiveImageries.length).toBe(4);
+
+    // Destroys the tileset, its content, and thereby the model
+    scene.primitives.removeAll();
+    expect(model.isDestroyed()).toBeTrue();
+
+    expect(modelImagery.isDestroyed()).toBeTrue();
+    for (const modelPrimitiveImagery of modelPrimitiveImageries) {
+      expect(modelPrimitiveImagery.isDestroyed()).toBeTrue();
+    }
+  });
 });
