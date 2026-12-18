@@ -1,6 +1,6 @@
 import { combine } from "@cesium/core";
 import {
-  GltfLoader,
+  GltfSource,
   SelectedFeatureIdPipelineStage,
   ShaderBuilder,
   ShaderDestination,
@@ -23,7 +23,7 @@ describe(
       "./Data/Models/glTF-2.0/LargeFeatureIdTexture/glTF/LargeFeatureIdTexture.gltf";
 
     let scene;
-    const gltfLoaders = [];
+    const gltfSources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -34,14 +34,14 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const gltfSourcesLength = gltfSources.length;
+      for (let i = 0; i < gltfSourcesLength; ++i) {
+        const gltfSource = gltfSources[i];
+        if (!gltfSource.isUnloaded()) {
+          gltfSource.unload();
         }
       }
-      gltfLoaders.length = 0;
+      gltfSources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -83,10 +83,10 @@ describe(
     }
 
     async function loadGltf(gltfPath, options) {
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      return gltfLoader;
+      const gltfSource = new GltfSource(getOptions(gltfPath, options));
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
+      return gltfSource;
     }
 
     function mockRenderResources(node) {
@@ -105,8 +105,8 @@ describe(
     }
 
     it("selects primitive feature IDs", function () {
-      return loadGltf(buildingsMetadata).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(buildingsMetadata).then(function (gltfSource) {
+        const components = gltfSource.components;
         const node = components.nodes[1];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
@@ -143,8 +143,8 @@ describe(
     });
 
     it("selects feature ID texture", function () {
-      return loadGltf(microcosm).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(microcosm).then(function (gltfSource) {
+        const components = gltfSource.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
@@ -174,8 +174,8 @@ describe(
     });
 
     it("selects instance feature IDs", function () {
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxInstanced).then(function (gltfSource) {
+        const components = gltfSource.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;
@@ -211,8 +211,8 @@ describe(
     });
 
     it("handles null feature ID when present", function () {
-      return loadGltf(largeFeatureIdTexture).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(largeFeatureIdTexture).then(function (gltfSource) {
+        const components = gltfSource.components;
         const node = components.nodes[0];
         const primitive = node.primitives[0];
         const frameState = scene.frameState;

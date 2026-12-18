@@ -23,7 +23,7 @@ import {
   GltfIndexBufferLoader,
   GltfJsonLoader,
   GltfIndexDataLoader,
-  GltfLoader,
+  GltfSource,
   GltfVertexDataLoader,
   GltfTextureLoader,
   GltfVertexBufferLoader,
@@ -47,7 +47,7 @@ import pollToPromise from "../../../../Specs/pollToPromise.js";
 import loadModelGpuResources from "./Model/loadModelGpuResources.js";
 
 describe(
-  "Scene/GltfLoader",
+  "Scene/GltfSource",
   function () {
     const boxWithCredits =
       "./Data/Models/glTF-2.0/BoxWithCopyright/glTF/Box.gltf";
@@ -151,7 +151,7 @@ describe(
       "./Data/Models/glTF-2.0/StyledLines/BENTLEY_materials_line_style.gltf";
 
     let scene;
-    const gltfLoaders = [];
+    const gltfSources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -162,20 +162,23 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const gltfSourcesLength = gltfSources.length;
+      for (let i = 0; i < gltfSourcesLength; ++i) {
+        // The list holds sources, and the GPU resources loaded from them
+        const resource = gltfSources[i];
+        if (resource instanceof GltfSource) {
+          resource.unload();
+        } else if (!resource.isDestroyed()) {
+          resource.destroy();
         }
       }
-      gltfLoaders.length = 0;
+      gltfSources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
     it("throws if gltfResource is undefined", function () {
       expect(function () {
-        return new GltfLoader({
+        return new GltfSource({
           gltfResource: undefined,
         });
       }).toThrowDeveloperError();
@@ -191,13 +194,13 @@ describe(
         url: "https://example.com/model.glb",
       });
 
-      const gltfLoader = new GltfLoader({
+      const gltfSource = new GltfSource({
         gltfResource: gltfResource,
         releaseGltfJson: true,
       });
-      gltfLoaders.push(gltfLoader);
+      gltfSources.push(gltfSource);
 
-      await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+      await expectAsync(gltfSource.load()).toBeRejectedWithError(
         RuntimeError,
         "Failed to load glTF\nFailed to load glTF: https://example.com/model.glb\n404 Not Found",
       );
@@ -216,10 +219,10 @@ describe(
     it("load rejects if accessor values fail to load", async function () {
       rejectFetchOf("skinAnimation.bin");
 
-      const gltfLoader = new GltfLoader(getOptions(simpleSkin));
-      gltfLoaders.push(gltfLoader);
+      const gltfSource = new GltfSource(getOptions(simpleSkin));
+      gltfSources.push(gltfSource);
 
-      await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+      await expectAsync(gltfSource.load()).toBeRejectedWithError(
         RuntimeError,
         /^Failed to load glTF\nFailed to load buffer view\nFailed to load external buffer: .*skinAnimation\.bin\n404 Not Found$/,
       );
@@ -228,10 +231,10 @@ describe(
     it("load rejects if structural metadata fails to load", async function () {
       rejectFetchOf("microcosm-metadata.bin");
 
-      const gltfLoader = new GltfLoader(getOptions(microcosm));
-      gltfLoaders.push(gltfLoader);
+      const gltfSource = new GltfSource(getOptions(microcosm));
+      gltfSources.push(gltfSource);
 
-      await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+      await expectAsync(gltfSource.load()).toBeRejectedWithError(
         RuntimeError,
         /^Failed to load glTF\nFailed to load structural metadata\nFailed to load buffer view\n/,
       );
@@ -240,21 +243,21 @@ describe(
     it("load rejects if the data of an outlined primitive fails to load", async function () {
       rejectFetchOf("outlines.bin");
 
-      const gltfLoader = new GltfLoader(getOptions(boxWithPrimitiveOutline));
-      gltfLoaders.push(gltfLoader);
+      const gltfSource = new GltfSource(getOptions(boxWithPrimitiveOutline));
+      gltfSources.push(gltfSource);
 
-      await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+      await expectAsync(gltfSource.load()).toBeRejectedWithError(
         RuntimeError,
         /^Failed to load glTF\n/,
       );
     });
 
     it("unload clears the values of outlined primitives", async function () {
-      const gltfLoader = new GltfLoader(getOptions(boxWithPrimitiveOutline));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
+      const gltfSource = new GltfSource(getOptions(boxWithPrimitiveOutline));
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
 
-      const primitive = gltfLoader.components.nodes.find(
+      const primitive = gltfSource.components.nodes.find(
         (node) => node.primitives.length > 0,
       ).primitives[0];
       const { attributes, indices, outlineCoordinates } = primitive;
@@ -262,7 +265,7 @@ describe(
       expect(indices.typedArray).toBeDefined();
       expect(outlineCoordinates.typedArray).toBeDefined();
 
-      gltfLoader.unload();
+      gltfSource.unload();
 
       expect(attributes[0].typedArray).toBeUndefined();
       expect(indices.typedArray).toBeUndefined();
@@ -275,13 +278,13 @@ describe(
         "load",
       ).and.callThrough();
 
-      const gltfLoader = new GltfLoader(getOptions(triangle));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
+      const gltfSource = new GltfSource(getOptions(triangle));
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
 
       expect(loadVertexData).not.toHaveBeenCalled();
       const attribute =
-        gltfLoader.components.nodes[0].primitives[0].attributes[0];
+        gltfSource.components.nodes[0].primitives[0].attributes[0];
       expect(attribute.vertexDataLoader).toBeDefined();
     });
 
@@ -300,15 +303,15 @@ describe(
     // destroy the loader
     async function loadGltf(gltfPath, options) {
       options = options ?? Frozen.EMPTY_OBJECT;
-      const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
+      const gltfSource = new GltfSource(getOptions(gltfPath, options));
       const targetScene = options.scene ?? scene;
-      gltfLoaders.push(gltfLoader);
+      gltfSources.push(gltfSource);
       const gpuResources = await loadModelGpuResources(
-        gltfLoader,
+        gltfSource,
         targetScene,
         options,
       );
-      gltfLoaders[gltfLoaders.indexOf(gltfLoader)] = gpuResources;
+      gltfSources[gltfSources.indexOf(gltfSource)] = gpuResources;
       return gpuResources;
     }
 
@@ -323,14 +326,14 @@ describe(
         }),
         incrementallyLoadTextures: false,
       });
-      const gltfLoader = new GltfLoader(loaderOptions);
-      gltfLoaders.push(gltfLoader);
+      const gltfSource = new GltfSource(loaderOptions);
+      gltfSources.push(gltfSource);
       const gpuResources = await loadModelGpuResources(
-        gltfLoader,
+        gltfSource,
         scene,
         options,
       );
-      gltfLoaders[gltfLoaders.indexOf(gltfLoader)] = gpuResources;
+      gltfSources[gltfSources.indexOf(gltfSource)] = gpuResources;
       return gpuResources;
     }
 
@@ -513,19 +516,19 @@ describe(
     it("preserves query string in url", async function () {
       const params = "?param1=1&param2=2";
       const url = boxTextured + params;
-      const gltfLoader = new GltfLoader(getOptions(url));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      const loaderResource = gltfLoader._gltfResource;
+      const gltfSource = new GltfSource(getOptions(url));
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
+      const loaderResource = gltfSource._gltfResource;
       expect(loaderResource.url).toEndWith(params);
     });
 
     it("releases GLB typed array when finished loading", async function () {
-      const gltfLoader = new GltfLoader(getOptions(boxTexturedBinary));
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      expect(gltfLoader.components).toBeDefined();
-      expect(gltfLoader._typedArray).not.toBeDefined();
+      const gltfSource = new GltfSource(getOptions(boxTexturedBinary));
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
+      expect(gltfSource.components).toBeDefined();
+      expect(gltfSource._typedArray).not.toBeDefined();
     });
 
     it("loads BoxInterleaved", function () {
@@ -3613,7 +3616,7 @@ describe(
       const textureCreate = spyOn(Texture, "create").and.callThrough();
 
       return Promise.all([loadGltf(duckDraco), loadGltf(duckDraco)]).then(
-        function (gltfLoaders) {
+        function (gltfSources) {
           const cacheEntries = ResourceCache.cacheEntries;
           for (const cacheKey in cacheEntries) {
             if (cacheEntries.hasOwnProperty(cacheKey)) {
@@ -3624,8 +3627,8 @@ describe(
 
           expect(textureCreate.calls.count()).toBe(1);
 
-          gltfLoaders[0].destroy();
-          gltfLoaders[1].destroy();
+          gltfSources[0].destroy();
+          gltfSources[1].destroy();
         },
       );
     });
@@ -3636,18 +3639,18 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const gltfLoader = new GltfLoader(
+      const gltfSource = new GltfSource(
         getOptions(triangle, {
           releaseGltfJson: true,
         }),
       );
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
       expect(destroyGltfJsonLoader).toHaveBeenCalled();
-      expect(gltfLoader.gltfJson).toBeDefined();
+      expect(gltfSource.gltfJson).toBeDefined();
 
-      gltfLoader.unload();
-      expect(gltfLoader.gltfJson).toBeUndefined();
+      gltfSource.unload();
+      expect(gltfSource.gltfJson).toBeUndefined();
     });
 
     it("releases glTF JSON after unload", async function () {
@@ -3656,16 +3659,16 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const gltfLoader = new GltfLoader(
+      const gltfSource = new GltfSource(
         getOptions(triangle, {
           releaseGltfJson: false,
         }),
       );
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
       expect(destroyGltfJsonLoader).not.toHaveBeenCalled();
 
-      gltfLoader.unload();
+      gltfSource.unload();
       expect(destroyGltfJsonLoader).toHaveBeenCalled();
     });
 
@@ -3771,7 +3774,7 @@ describe(
       });
     });
 
-    function resolveGltfJsonAfterDestroy(rejectPromise) {
+    function resolveGltfJsonAfterUnload(rejectPromise) {
       const gltf = {
         asset: {
           version: "2.0",
@@ -3796,27 +3799,27 @@ describe(
         url: gltfUri,
       });
 
-      const gltfLoader = new GltfLoader({
+      const gltfSource = new GltfSource({
         gltfResource: gltfResource,
       });
 
-      expect(gltfLoader.components).not.toBeDefined();
+      expect(gltfSource.components).not.toBeDefined();
 
-      const promise = gltfLoader.load();
-      gltfLoader.destroy();
+      const promise = gltfSource.load();
+      gltfSource.unload();
 
       return promise.then(function () {
-        expect(gltfLoader.components).not.toBeDefined();
-        expect(gltfLoader.isDestroyed()).toBe(true);
+        expect(gltfSource.components).not.toBeDefined();
+        expect(gltfSource.isUnloaded()).toBe(true);
       });
     }
 
-    it("handles resolving glTF JSON after destroy", function () {
-      return resolveGltfJsonAfterDestroy(false);
+    it("handles resolving glTF JSON after unload", function () {
+      return resolveGltfJsonAfterUnload(false);
     });
 
-    it("handles rejecting glTF JSON after destroy", function () {
-      return resolveGltfJsonAfterDestroy(true);
+    it("handles rejecting glTF JSON after unload", function () {
+      return resolveGltfJsonAfterUnload(true);
     });
 
     describe("enableDebugWireframe", function () {
@@ -3896,15 +3899,15 @@ describe(
 
     describe("data loaders", function () {
       async function loadGltfWithoutProcessing(gltfPath) {
-        const gltfLoader = new GltfLoader(getOptions(gltfPath));
-        gltfLoaders.push(gltfLoader);
-        await gltfLoader.load();
-        return gltfLoader;
+        const gltfSource = new GltfSource(getOptions(gltfPath));
+        gltfSources.push(gltfSource);
+        await gltfSource.load();
+        return gltfSource;
       }
 
       it("load() gives vertex attributes and indices their data loaders", async function () {
-        const gltfLoader = await loadGltfWithoutProcessing(boxInterleaved);
-        const components = gltfLoader.components;
+        const gltfSource = await loadGltfWithoutProcessing(boxInterleaved);
+        const components = gltfSource.components;
         const scene = components.scene;
         const rootNode = scene.nodes[0];
         const childNode = rootNode.children[0];
@@ -3940,10 +3943,10 @@ describe(
       });
 
       it("load() gives instance attributes their data loaders", async function () {
-        const gltfLoader = await loadGltfWithoutProcessing(
+        const gltfSource = await loadGltfWithoutProcessing(
           boxInstancedTranslationMinMax,
         );
-        const rootNode = gltfLoader.components.scene.nodes[0];
+        const rootNode = gltfSource.components.scene.nodes[0];
         const translationAttribute = getAttribute(
           rootNode.instances.attributes,
           InstanceAttributeSemantic.TRANSLATION,
@@ -4431,28 +4434,28 @@ describe(
       });
 
       it("load throws when loading instanced model for classification", async function () {
-        const gltfLoader = new GltfLoader(
+        const gltfSource = new GltfSource(
           getOptions(boxInstanced, {
             loadForClassification: true,
           }),
         );
-        gltfLoaders.push(gltfLoader);
+        gltfSources.push(gltfSource);
 
-        await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+        await expectAsync(gltfSource.load()).toBeRejectedWithError(
           RuntimeError,
           "Failed to load glTF\nModels with the EXT_mesh_gpu_instancing extension cannot be used for classification.",
         );
       });
 
       it("load throws when loading non-triangle mesh for classification", async function () {
-        const gltfLoader = new GltfLoader(
+        const gltfSource = new GltfSource(
           getOptions(pointCloudWithPropertyAttributes, {
             loadForClassification: true,
           }),
         );
-        gltfLoaders.push(gltfLoader);
+        gltfSources.push(gltfSource);
 
-        await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+        await expectAsync(gltfSource.load()).toBeRejectedWithError(
           RuntimeError,
           "Failed to load glTF\nOnly triangle meshes can be used for classification.",
         );
@@ -4925,12 +4928,12 @@ describe(
     });
 
     it("loads model with KHR_mesh_primitive_restart extension", async function () {
-      const gltfLoader = new GltfLoader(
+      const gltfSource = new GltfSource(
         getOptions(meshPrimitiveRestartKhrTestData),
       );
-      gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      const components = gltfLoader.components;
+      gltfSources.push(gltfSource);
+      await gltfSource.load();
+      const components = gltfSource.components;
       const primitives = components.nodes[0].primitives;
 
       // Three line strips batched into a single LINE_STRIP primitive.
@@ -5074,7 +5077,7 @@ describe(
     });
 
     it("loads edge visibility material color override", async function () {
-      const gltfLoader = await loadModifiedGlbAndTest(
+      const gltfSource = await loadModifiedGlbAndTest(
         edgeVisibilityMaterialTestData,
         undefined,
         function (gltf) {
@@ -5093,7 +5096,7 @@ describe(
         },
       );
 
-      const primitive = gltfLoader.components.scene.nodes[0].primitives[0];
+      const primitive = gltfSource.components.scene.nodes[0].primitives[0];
       const edgeVisibility = primitive.edgeVisibility;
       expect(edgeVisibility).toBeDefined();
       expect(edgeVisibility.materialColor).toEqualEpsilon(
@@ -5103,7 +5106,7 @@ describe(
     });
 
     it("loads edge visibility line strings", async function () {
-      const gltfLoader = await loadModifiedGlbAndTest(
+      const gltfSource = await loadModifiedGlbAndTest(
         edgeVisibilityLineStringTestData,
         undefined,
         function (gltf) {
@@ -5128,7 +5131,7 @@ describe(
         },
       );
 
-      const primitive = gltfLoader.components.scene.nodes[0].primitives[0];
+      const primitive = gltfSource.components.scene.nodes[0].primitives[0];
       const edgeVisibility = primitive.edgeVisibility;
       expect(edgeVisibility).toBeDefined();
       expect(edgeVisibility.lineStrings).toBeDefined();

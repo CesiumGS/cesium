@@ -1,13 +1,13 @@
 import { IndexDatatype, Matrix4, PrimitiveType } from "@cesium/core";
 import {
-  GeoJsonLoader,
+  GeoJsonSource,
   Resource,
   ResourceCache,
   VertexAttributeSemantic,
 } from "../../../index.js";
 
 describe(
-  "Scene/Model/GeoJsonLoader",
+  "Scene/Model/GeoJsonSource",
   function () {
     const geoJsonMultiPointUrl =
       "./Data/Cesium3DTiles/GeoJson/MultiPoint/multiPoint.geojson";
@@ -29,16 +29,16 @@ describe(
     const geoJsonMultipleFeaturesUrl =
       "./Data/Cesium3DTiles/GeoJson/MultipleFeatures/multipleFeatures.geojson";
 
-    const geoJsonLoaders = [];
+    const geoJsonSources = [];
 
     afterEach(function () {
-      for (let i = 0; i < geoJsonLoaders.length; i++) {
-        const loader = geoJsonLoaders[i];
-        if (!loader.isDestroyed()) {
-          loader.destroy();
+      for (let i = 0; i < geoJsonSources.length; i++) {
+        const loader = geoJsonSources[i];
+        if (!loader.isUnloaded()) {
+          loader.unload();
         }
       }
-      geoJsonLoaders.length = 0;
+      geoJsonSources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -47,11 +47,11 @@ describe(
         url: geoJsonPath,
       });
 
-      const loader = new GeoJsonLoader({
+      const loader = new GeoJsonSource({
         geoJson: json,
       });
 
-      geoJsonLoaders.push(loader);
+      geoJsonSources.push(loader);
       await loader.load();
       return loader;
     }
@@ -226,16 +226,16 @@ describe(
       });
     });
 
-    it("destroys GeoJson loader", function () {
+    it("unloads GeoJSON source", function () {
       return loadGeoJson(geoJsonPolygonUrl).then(function (loader) {
         expect(loader.components).toBeDefined();
-        expect(loader.isDestroyed()).toBe(false);
+        expect(loader.isUnloaded()).toBe(false);
         const primitive = loader.components.nodes[0].primitives[0];
         expect(primitive.attributes[0].typedArray).toBeDefined();
         expect(primitive.indices.typedArray).toBeDefined();
-        loader.destroy();
+        loader.unload();
         expect(loader.components).toBeUndefined();
-        expect(loader.isDestroyed()).toBe(true);
+        expect(loader.isUnloaded()).toBe(true);
         expect(primitive.attributes[0].typedArray).toBeUndefined();
         expect(primitive.indices.typedArray).toBeUndefined();
       });
