@@ -58,6 +58,12 @@ AttributeCompression.octEncodeInRange = function (vector, rangeMax, result) {
   result.x = CesiumMath.toSNorm(result.x, rangeMax);
   result.y = CesiumMath.toSNorm(result.y, rangeMax);
 
+  // czm_octDecode reads (0, 0) as no vector. (rangeMax, rangeMax) decodes to the same direction.
+  if (result.x === 0 && result.y === 0) {
+    result.x = rangeMax;
+    result.y = rangeMax;
+  }
+
   return result;
 };
 
