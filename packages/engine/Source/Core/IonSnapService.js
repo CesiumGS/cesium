@@ -125,7 +125,7 @@ const scratchWorldToView = new Matrix4();
  * const snapper = await Cesium.IonSnapService.fromAssetId(123456);
  * const canvas = viewer.scene.canvas;
  * const result = await snapper.snap({
- *   elementId: "0x30000000df2",
+ *   elementId: "3298534886898",
  *   testPoint: pickedPosition,
  *   camera: viewer.camera,
  *   canvasWidth: canvas.clientWidth,
@@ -270,7 +270,9 @@ class IonSnapService {
    * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
    *
    * @param {object} options Object with the following properties:
-   * @param {string} options.elementId The element id to snap to, as a hex string, e.g. <code>"0x30000000df2"</code>.
+   * @param {string} options.elementId The element id as a decimal integer string, e.g.
+   *   <code>"3298534886898"</code> (use <code>bigint.toString(10)</code>). Hexadecimal strings
+   *   such as <code>"0x30000000df2"</code> are also accepted.
    * @param {Cartesian3} options.testPoint The point to snap from, typically the picked cursor position.
    * @param {Camera} options.camera The camera defining the current view. Must be viewing in {@link SceneMode.SCENE3D}.
    * @param {number} options.canvasWidth The canvas width in CSS pixels.
