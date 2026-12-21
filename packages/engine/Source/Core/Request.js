@@ -6,7 +6,7 @@ import RequestType from "./RequestType.js";
 
 /**
  * Options accepted by the {@link Request} constructor.
- * @typedef {object} RequestConstructorOptions
+ * @typedef {object} Request.ConstructorOptions
  * @property {string} [url] Target url.
  * @property {Request.RequestCallback} [requestFunction] Performs the data request.
  * @property {Request.CancelCallback} [cancelFunction] Invoked on cancellation.
@@ -24,11 +24,11 @@ import RequestType from "./RequestType.js";
 
 export class Request {
   /**
-   * @param {RequestConstructorOptions} [options] Settings for this request.
+   * @param {Request.ConstructorOptions} [options] Settings for this request.
    */
 
   constructor(options) {
-    /** @type {RequestConstructorOptions} */
+    /** @type {Request.ConstructorOptions} */
     options = options ?? Frozen.EMPTY_OBJECT;
 
     const throttleByServer = options.throttleByServer ?? false;
