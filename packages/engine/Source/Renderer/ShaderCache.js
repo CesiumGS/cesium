@@ -281,6 +281,10 @@ ShaderCache.prototype.destroy = function () {
       shaders[keyword].shaderProgram.finalDestroy();
     }
   }
+  this._shaders = {};
+  this._shadersToRelease = {};
+  this._numberOfShaders = 0;
+  this._context = undefined;
   return destroyObject(this);
 };
 export default ShaderCache;
