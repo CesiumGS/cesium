@@ -396,6 +396,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
       createComponents(node),
+      mockGpuResources,
     );
 
     const polygon = new BufferPolygon();
