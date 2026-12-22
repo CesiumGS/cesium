@@ -489,8 +489,21 @@ describe("Scene/IonAssetElementService", function () {
   it("getElementTreeParents requests and adapts the path", async function () {
     const getFetchedResource = mockFetchJson({
       path: [
-        { kind: "model", id: 7 },
-        { kind: "element", id: 8589934767 },
+        {
+          kind: "subject",
+          id: 1,
+          label: "Building",
+          key: "subject-key",
+          hasChildren: true,
+          ignored: true,
+        },
+        {
+          kind: "element",
+          id: 8589934767,
+          label: null,
+          key: "element-key",
+          hasChildren: false,
+        },
       ],
     });
 
@@ -503,8 +516,20 @@ describe("Scene/IonAssetElementService", function () {
     expect(resource.queryParameters).toEqual({ elementId: "8589934767" });
     expect(result).toEqual({
       path: [
-        { kind: "model", id: "7" },
-        { kind: "element", id: "8589934767" },
+        {
+          kind: "subject",
+          id: "1",
+          label: "Building",
+          key: "subject-key",
+          hasChildren: true,
+        },
+        {
+          kind: "element",
+          id: "8589934767",
+          label: undefined,
+          key: "element-key",
+          hasChildren: false,
+        },
       ],
     });
   });
