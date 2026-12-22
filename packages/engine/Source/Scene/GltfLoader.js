@@ -1586,14 +1586,22 @@ function loadTexture(
   textureReader.magFilter =
     magnificationFilterOverride ?? textureReader.magFilter;
 
-  const textureLoader = ResourceCache.getTextureLoader({
+  const imageLoader = ResourceCache.getImageLoader({
     gltf: gltf,
-    textureReader: textureReader,
+    imageId: imageId,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
+  });
+
+  const textureLoader = ResourceCache.getTextureLoader({
+    imageLoader: imageLoader,
+    textureReader: textureReader,
     frameState: frameState,
     asynchronous: loader._asynchronous,
   });
+
+  // The texture loader holds its own reference to the image loader
+  ResourceCache.unload(imageLoader);
 
   const index = loader._textureLoaders.length;
   loader._textureLoaders.push(textureLoader);

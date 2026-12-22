@@ -10,7 +10,6 @@ import Texture from "../Renderer/Texture.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import TextureWrap from "../Renderer/TextureWrap.js";
-import GltfLoaderUtil from "./GltfLoaderUtil.js";
 import JobType from "./JobType.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
@@ -28,10 +27,8 @@ class GltfTextureLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
-   * @param {object} options.gltf The glTF JSON.
-   * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the index and sampler values of the texture.
-   * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
-   * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
+   * @param {GltfImageLoader} options.imageLoader The cached loader holding the image.
+   * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the sampler values to create the texture with.
    * @param {string} [options.cacheKey] The cache key of the resource.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    */
@@ -40,37 +37,22 @@ class GltfTextureLoader extends ResourceLoader {
 
     options = options ?? Frozen.EMPTY_OBJECT;
     const resourceCache = options.resourceCache;
-    const gltf = options.gltf;
+    const imageLoader = options.imageLoader;
     const textureReader = options.textureReader;
-    const gltfResource = options.gltfResource;
-    const baseResource = options.baseResource;
     const cacheKey = options.cacheKey;
     const asynchronous = options.asynchronous ?? true;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
-    Check.typeOf.object("options.gltf", gltf);
+    Check.typeOf.object("options.imageLoader", imageLoader);
     Check.typeOf.object("options.textureReader", textureReader);
-    Check.typeOf.object("options.gltfResource", gltfResource);
-    Check.typeOf.object("options.baseResource", baseResource);
     //>>includeEnd('debug');
 
-    // imageId is guaranteed to be defined otherwise the GltfTextureLoader
-    // wouldn't have been created
-    const imageId = GltfLoaderUtil.getImageIdFromTexture({
-      gltf: gltf,
-      textureId: textureReader.index,
-    });
-
     this._resourceCache = resourceCache;
-    this._gltf = gltf;
+    this._imageLoader = resourceCache.get(imageLoader.cacheKey);
     this._textureReader = textureReader;
-    this._imageId = imageId;
-    this._gltfResource = gltfResource;
-    this._baseResource = baseResource;
     this._cacheKey = cacheKey;
     this._asynchronous = asynchronous;
-    this._imageLoader = undefined;
     this._image = undefined;
     this._mipLevels = undefined;
     this._texture = undefined;
@@ -204,7 +186,6 @@ class GltfTextureLoader extends ResourceLoader {
     this._image = undefined;
     this._mipLevels = undefined;
     this._texture = undefined;
-    this._gltf = undefined;
   }
 
   /**
@@ -396,15 +377,8 @@ function createTexture(textureReader, textureId, image, mipLevels, context) {
 const scratchTextureJob = new CreateTextureJob();
 
 async function loadResources(loader) {
-  const resourceCache = loader._resourceCache;
   try {
-    const imageLoader = resourceCache.getImageLoader({
-      gltf: loader._gltf,
-      imageId: loader._imageId,
-      gltfResource: loader._gltfResource,
-      baseResource: loader._baseResource,
-    });
-    loader._imageLoader = imageLoader;
+    const imageLoader = loader._imageLoader;
     await imageLoader.load();
 
     if (loader.isDestroyed()) {

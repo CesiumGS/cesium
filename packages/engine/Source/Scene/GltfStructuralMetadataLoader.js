@@ -424,18 +424,31 @@ function loadTextures(structuralMetadataLoader) {
   const texturePromises = [];
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
-      const textureReader = GltfLoaderUtil.createModelTextureReader({
+      const textureInfo = textureIds[textureId];
+      const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltf,
-        textureInfo: textureIds[textureId],
+        textureId: textureInfo.index,
       });
-      const textureLoader = ResourceCache.getTextureLoader({
+      const imageLoader = ResourceCache.getImageLoader({
         gltf: gltf,
-        textureReader: textureReader,
+        imageId: imageId,
         gltfResource: gltfResource,
         baseResource: baseResource,
+      });
+      const textureReader = GltfLoaderUtil.createModelTextureReader({
+        gltf: gltf,
+        textureInfo: textureInfo,
+      });
+      const textureLoader = ResourceCache.getTextureLoader({
+        imageLoader: imageLoader,
+        textureReader: textureReader,
         frameState: frameState,
         asynchronous: asynchronous,
       });
+
+      // The texture loader holds its own reference to the image loader
+      ResourceCache.unload(imageLoader);
+
       structuralMetadataLoader._textureLoaders.push(textureLoader);
       structuralMetadataLoader._textureIds.push(textureId);
       texturePromises.push(textureLoader.load());

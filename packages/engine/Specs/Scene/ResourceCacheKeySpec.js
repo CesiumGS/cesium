@@ -240,12 +240,6 @@ describe("ResourceCacheKey", function () {
         mimeType: "image/jpeg",
         bufferView: 0,
       },
-      {
-        uri: "image.webp",
-      },
-      {
-        uri: "image.ktx2",
-      },
     ],
     textures: [
       {
@@ -255,22 +249,6 @@ describe("ResourceCacheKey", function () {
       {
         sampler: 0,
         source: 1,
-      },
-      {
-        source: 0,
-        extensions: {
-          EXT_texture_webp: {
-            source: 2,
-          },
-        },
-      },
-      {
-        source: 0,
-        extensions: {
-          KHR_texture_basisu: {
-            source: 3,
-          },
-        },
       },
     ],
     samplers: [
@@ -1014,31 +992,31 @@ describe("ResourceCacheKey", function () {
     });
   }
 
+  const imageLoader = {
+    cacheKey: "image:https://example.com/resources/image.png",
+  };
+
   it("getTextureCacheKey works with default sampler", function () {
     const cacheKey = ResourceCacheKey.getTextureCacheKey({
-      gltf: gltfWithTextures,
+      imageLoader: imageLoader,
       textureReader: createTextureReader(0),
-      gltfResource: gltfResource,
-      baseResource: baseResource,
       frameState: mockFrameState,
     });
 
     expect(cacheKey).toBe(
-      "texture:https://example.com/resources/image.png-sampler-10497-10497-9729-9729-context-01234",
+      "texture:image:https://example.com/resources/image.png-sampler-10497-10497-9729-9729-context-01234",
     );
   });
 
   it("getTextureCacheKey works with explicit sampler", function () {
     const cacheKey = ResourceCacheKey.getTextureCacheKey({
-      gltf: gltfWithTextures,
+      imageLoader: imageLoader,
       textureReader: createTextureReader(1),
-      gltfResource: gltfResource,
-      baseResource: baseResource,
       frameState: mockFrameState,
     });
 
     expect(cacheKey).toBe(
-      "texture:https://example.com/resources/external.bin-range-0-100-sampler-33071-33648-9984-9728-context-01234",
+      "texture:image:https://example.com/resources/image.png-sampler-33071-33648-9984-9728-context-01234",
     );
   });
 
@@ -1048,53 +1026,21 @@ describe("ResourceCacheKey", function () {
     textureReader.magFilter = TextureMagnificationFilter.LINEAR;
 
     const cacheKey = ResourceCacheKey.getTextureCacheKey({
-      gltf: gltfWithTextures,
+      imageLoader: imageLoader,
       textureReader: textureReader,
-      gltfResource: gltfResource,
-      baseResource: baseResource,
       frameState: mockFrameState,
     });
 
     expect(cacheKey).toBe(
-      "texture:https://example.com/resources/external.bin-range-0-100-sampler-33071-33648-9728-9729-context-01234",
+      "texture:image:https://example.com/resources/image.png-sampler-33071-33648-9728-9729-context-01234",
     );
   });
 
-  it("getTextureCacheKey works with EXT_texture_webp extension", function () {
-    const cacheKey = ResourceCacheKey.getTextureCacheKey({
-      gltf: gltfWithTextures,
-      textureReader: createTextureReader(2),
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-    });
-
-    expect(cacheKey).toBe(
-      "texture:https://example.com/resources/image.webp-sampler-10497-10497-9729-9729-context-01234",
-    );
-  });
-
-  it("getTextureCacheKey works with KHR_texture_basisu extension", function () {
-    const cacheKey = ResourceCacheKey.getTextureCacheKey({
-      gltf: gltfWithTextures,
-      textureReader: createTextureReader(3),
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      frameState: mockFrameState,
-    });
-
-    expect(cacheKey).toBe(
-      "texture:https://example.com/resources/image.ktx2-sampler-10497-10497-9729-9729-context-01234",
-    );
-  });
-
-  it("getTextureCacheKey throws if gltf is undefined", function () {
+  it("getTextureCacheKey throws if imageLoader is undefined", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
-        gltf: undefined,
+        imageLoader: undefined,
         textureReader: createTextureReader(0),
-        gltfResource: gltfResource,
-        baseResource: baseResource,
         frameState: mockFrameState,
       });
     }).toThrowDeveloperError();
@@ -1103,34 +1049,8 @@ describe("ResourceCacheKey", function () {
   it("getTextureCacheKey throws if textureReader is undefined", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
-        gltf: gltfWithTextures,
+        imageLoader: imageLoader,
         textureReader: undefined,
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getTextureCacheKey throws if gltfResource is undefined", function () {
-    expect(function () {
-      ResourceCacheKey.getTextureCacheKey({
-        gltf: gltfWithTextures,
-        textureReader: createTextureReader(0),
-        gltfResource: undefined,
-        baseResource: baseResource,
-        frameState: mockFrameState,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getTextureCacheKey throws if baseResource is undefined", function () {
-    expect(function () {
-      ResourceCacheKey.getTextureCacheKey({
-        gltf: gltfWithTextures,
-        textureReader: createTextureReader(0),
-        gltfResource: gltfResource,
-        baseResource: undefined,
         frameState: mockFrameState,
       });
     }).toThrowDeveloperError();
@@ -1139,10 +1059,8 @@ describe("ResourceCacheKey", function () {
   it("getTextureCacheKey throws if frameState is undefined", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
-        gltf: gltfWithTextures,
+        imageLoader: imageLoader,
         textureReader: createTextureReader(0),
-        gltfResource: gltfResource,
-        baseResource: baseResource,
         frameState: undefined,
       });
     }).toThrowDeveloperError();

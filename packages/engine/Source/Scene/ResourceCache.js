@@ -749,10 +749,8 @@ ResourceCache.getImageLoader = function (options) {
  * Gets an existing glTF texture from the cache, or creates a new loader if one does not already exist.
  *
  * @param {object} options Object with the following properties:
- * @param {object} options.gltf The glTF JSON.
- * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the index and sampler values of the texture.
- * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
- * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
+ * @param {GltfImageLoader} options.imageLoader The cached loader holding the image.
+ * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the sampler values to create the texture with.
  * @param {FrameState} options.frameState The frame state.
  * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
  *
@@ -762,27 +760,21 @@ ResourceCache.getImageLoader = function (options) {
 ResourceCache.getTextureLoader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const {
-    gltf,
+    imageLoader,
     textureReader,
-    gltfResource,
-    baseResource,
     frameState,
     asynchronous = true,
   } = options;
 
   //>>includeStart('debug', pragmas.debug);
-  Check.typeOf.object("options.gltf", gltf);
+  Check.typeOf.object("options.imageLoader", imageLoader);
   Check.typeOf.object("options.textureReader", textureReader);
-  Check.typeOf.object("options.gltfResource", gltfResource);
-  Check.typeOf.object("options.baseResource", baseResource);
   Check.typeOf.object("options.frameState", frameState);
   //>>includeEnd('debug');
 
   const cacheKey = ResourceCacheKey.getTextureCacheKey({
-    gltf: gltf,
+    imageLoader: imageLoader,
     textureReader: textureReader,
-    gltfResource: gltfResource,
-    baseResource: baseResource,
     frameState: frameState,
   });
 
@@ -793,10 +785,8 @@ ResourceCache.getTextureLoader = function (options) {
 
   textureLoader = new GltfTextureLoader({
     resourceCache: ResourceCache,
-    gltf: gltf,
+    imageLoader: imageLoader,
     textureReader: textureReader,
-    gltfResource: gltfResource,
-    baseResource: baseResource,
     cacheKey: cacheKey,
     asynchronous: asynchronous,
   });

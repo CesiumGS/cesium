@@ -162,86 +162,63 @@ describe(
       });
     }
 
-    function createTextureLoader(options) {
-      const { gltf, textureInfo, baseResource, asynchronous } = options;
-      return new GltfTextureLoader({
-        resourceCache: ResourceCache,
+    function getImageLoader(gltf, textureInfo, baseResource) {
+      const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltf,
-        textureReader: createTextureReader(gltf, textureInfo),
+        textureId: textureInfo.index,
+      });
+      return ResourceCache.getImageLoader({
+        gltf: gltf,
+        imageId: imageId,
         gltfResource: gltfResource,
         baseResource: baseResource ?? gltfResource,
-        asynchronous: asynchronous,
       });
     }
 
+    function createTextureLoader(options) {
+      const { gltf, textureInfo, baseResource, asynchronous } = options;
+      const imageLoader = getImageLoader(gltf, textureInfo, baseResource);
+      const textureLoader = new GltfTextureLoader({
+        resourceCache: ResourceCache,
+        imageLoader: imageLoader,
+        textureReader: createTextureReader(gltf, textureInfo),
+        asynchronous: asynchronous,
+      });
+
+      // The texture loader holds its own reference to the image loader
+      ResourceCache.unload(imageLoader);
+      return textureLoader;
+    }
+
     it("throws if resourceCache is undefined", function () {
+      const textureInfo = gltf.materials[0].emissiveTexture;
       expect(function () {
         return new GltfTextureLoader({
           resourceCache: undefined,
-          gltf: gltf,
-          textureReader: createTextureReader(
-            gltf,
-            gltf.materials[0].emissiveTexture,
-          ),
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
+          imageLoader: getImageLoader(gltf, textureInfo),
+          textureReader: createTextureReader(gltf, textureInfo),
         });
       }).toThrowDeveloperError();
     });
 
-    it("throws if gltf is undefined", function () {
+    it("throws if imageLoader is undefined", function () {
+      const textureInfo = gltf.materials[0].emissiveTexture;
       expect(function () {
         return new GltfTextureLoader({
           resourceCache: ResourceCache,
-          gltf: undefined,
-          textureReader: createTextureReader(
-            gltf,
-            gltf.materials[0].emissiveTexture,
-          ),
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
+          imageLoader: undefined,
+          textureReader: createTextureReader(gltf, textureInfo),
         });
       }).toThrowDeveloperError();
     });
 
     it("throws if textureReader is undefined", function () {
+      const textureInfo = gltf.materials[0].emissiveTexture;
       expect(function () {
         return new GltfTextureLoader({
           resourceCache: ResourceCache,
-          gltf: gltf,
+          imageLoader: getImageLoader(gltf, textureInfo),
           textureReader: undefined,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if gltfResource is undefined", function () {
-      expect(function () {
-        return new GltfTextureLoader({
-          resourceCache: ResourceCache,
-          gltf: gltf,
-          textureReader: createTextureReader(
-            gltf,
-            gltf.materials[0].emissiveTexture,
-          ),
-          gltfResource: undefined,
-          baseResource: gltfResource,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if baseResource is undefined", function () {
-      expect(function () {
-        return new GltfTextureLoader({
-          resourceCache: ResourceCache,
-          gltf: gltf,
-          textureReader: createTextureReader(
-            gltf,
-            gltf.materials[0].emissiveTexture,
-          ),
-          gltfResource: gltfResource,
-          baseResource: undefined,
         });
       }).toThrowDeveloperError();
     });
