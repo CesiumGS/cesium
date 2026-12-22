@@ -284,16 +284,29 @@ function buildVectorGltfFromMVT(decoded, tileCoordinates, options) {
       return undefined;
     }
 
-    // 1. Determine union of all property names and infer types.
+    const count = featureIdLookup.size;
+
+    // 1. Determine union of all property names and infer types, and gather each property's
+    // values by feature ID. Most features have only a few of the properties, so gathering the
+    // values that are present keeps the work proportional to them rather than to
+    // features × properties.
     // propertyName -> "STRING"|"SCALAR"|"BOOLEAN"
     /** @type {Map<string, string>} */
     const propertyTypes = new Map();
+    /** @type {Map<string, Array<*>>} */
+    const propertyValues = new Map();
 
-    for (const props of featureProperties.values()) {
+    for (const [featureId, props] of featureProperties) {
       for (const [key, value] of Object.entries(props)) {
         if (!defined(value)) {
           continue;
         }
+        let values = propertyValues.get(key);
+        if (!defined(values)) {
+          values = new Array(count);
+          propertyValues.set(key, values);
+        }
+        values[featureId] = value;
         const jsType = typeof value;
         let metaType;
         if (jsType === "string") {
@@ -344,14 +357,14 @@ function buildVectorGltfFromMVT(decoded, tileCoordinates, options) {
     // 3. Encode property values into binary buffers.
     /** @type {Object.<string, *>} */
     const tableProperties = {};
-    const count = featureIdLookup.size;
+    const encoder = new TextEncoder();
 
     for (const [name, type] of propertyTypes) {
+      const column = /** @type {Array<*>} */ (propertyValues.get(name));
       if (type === "SCALAR") {
         const values = new Float64Array(count);
         for (let i = 0; i < count; i++) {
-          const props = featureProperties.get(i);
-          const raw = props?.[name];
+          const raw = column[i];
           values[i] =
             typeof raw === "number" && Number.isFinite(raw) ? raw : NaN;
         }
@@ -364,49 +377,46 @@ function buildVectorGltfFromMVT(decoded, tileCoordinates, options) {
         const byteCount = Math.ceil(count / 8);
         const values = new Uint8Array(byteCount);
         for (let i = 0; i < count; i++) {
-          const props = featureProperties.get(i);
-          const raw = props?.[name];
-          if (raw) {
+          if (column[i]) {
             values[i >> 3] |= 1 << (i & 7);
           }
         }
         const bvIndex = addMetadataBufferView(values);
         tableProperties[name] = { values: bvIndex };
       } else {
-        // STRING encoding: values (UTF-8 bytes) + stringOffsets (Uint32)
-        const encoder = new TextEncoder();
-        /** @type {Uint8Array[]} */
-        const stringParts = [];
+        // STRING encoding: values (UTF-8 bytes) + stringOffsets (Uint32).
+        // Missing values are empty strings, which take no bytes. The others are encoded
+        // straight into one growing buffer.
         const offsets = new Uint32Array(count + 1);
+        let valuesBuffer = new Uint8Array(1024);
         let totalBytes = 0;
 
         for (let i = 0; i < count; i++) {
           offsets[i] = totalBytes;
-          const props = featureProperties.get(i);
-          const raw = props?.[name];
-          let str;
-          if (raw === null || raw === undefined) {
-            str = "";
-          } else if (typeof raw === "string") {
-            str = raw;
-          } else {
-            str = String(raw);
+          const raw = column[i];
+          if (raw === undefined) {
+            continue;
           }
-          const encoded = encoder.encode(str);
-          stringParts.push(encoded);
-          totalBytes += encoded.byteLength;
+          const str = typeof raw === "string" ? raw : String(raw);
+          // UTF-8 needs at most 3 bytes per UTF-16 code unit.
+          const maxBytes = totalBytes + str.length * 3;
+          if (maxBytes > valuesBuffer.length) {
+            const grown = new Uint8Array(
+              Math.max(maxBytes, valuesBuffer.length * 2),
+            );
+            grown.set(valuesBuffer.subarray(0, totalBytes));
+            valuesBuffer = grown;
+          }
+          totalBytes += encoder.encodeInto(
+            str,
+            valuesBuffer.subarray(totalBytes),
+          ).written;
         }
         offsets[count] = totalBytes;
 
-        // Concatenate string bytes
-        const valuesBuffer = new Uint8Array(totalBytes);
-        let writeOffset = 0;
-        for (const part of stringParts) {
-          valuesBuffer.set(part, writeOffset);
-          writeOffset += part.byteLength;
-        }
-
-        const valuesBv = addMetadataBufferView(valuesBuffer);
+        const valuesBv = addMetadataBufferView(
+          valuesBuffer.subarray(0, totalBytes),
+        );
         const offsetsBv = addMetadataBufferView(
           new Uint8Array(
             offsets.buffer,

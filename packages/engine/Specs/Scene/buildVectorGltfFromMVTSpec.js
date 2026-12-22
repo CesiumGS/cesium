@@ -14,6 +14,55 @@ function parseGlbJson(glb) {
   return JSON.parse(new TextDecoder().decode(jsonBytes));
 }
 
+/**
+ * Decode the values of one property table column from a GLB.
+ * @param {Uint8Array} glb
+ * @param {object} gltf The glTF JSON parsed from the GLB.
+ * @param {string} name The property name.
+ * @returns {Array<*>} One value per feature ID.
+ */
+function readPropertyColumn(glb, gltf, name) {
+  const view = new DataView(glb.buffer, glb.byteOffset);
+  const jsonLength = view.getUint32(12, true);
+  // BIN chunk follows the JSON chunk: 4-byte length + 4-byte type + data
+  const binStart = glb.byteOffset + 20 + jsonLength + 8;
+  const getBytes = (index) => {
+    const bufferView = gltf.bufferViews[index];
+    return new Uint8Array(
+      glb.buffer,
+      binStart + (bufferView.byteOffset ?? 0),
+      bufferView.byteLength,
+    );
+  };
+
+  const metadata = gltf.extensions.EXT_structural_metadata;
+  const table = metadata.propertyTables[0];
+  const type = metadata.schema.classes.mvt_feature.properties[name].type;
+  const property = table.properties[name];
+  const values = getBytes(property.values);
+  const result = [];
+
+  if (type === "SCALAR") {
+    const scalars = new Float64Array(values.slice().buffer);
+    for (let i = 0; i < table.count; i++) {
+      result.push(scalars[i]);
+    }
+  } else if (type === "BOOLEAN") {
+    for (let i = 0; i < table.count; i++) {
+      result.push(((values[i >> 3] >> (i & 7)) & 1) === 1);
+    }
+  } else {
+    const offsets = new Uint32Array(
+      getBytes(property.stringOffsets).slice().buffer,
+    );
+    const decoder = new TextDecoder();
+    for (let i = 0; i < table.count; i++) {
+      result.push(decoder.decode(values.subarray(offsets[i], offsets[i + 1])));
+    }
+  }
+  return result;
+}
+
 describe("Scene/buildVectorGltfFromMVT", function () {
   const tileCoordinates = {
     tileX: 0,
@@ -255,6 +304,100 @@ describe("Scene/buildVectorGltfFromMVT", function () {
     // Verify _layer property
     expect(table.properties._layer.values).toBeDefined();
     expect(table.properties._layer.stringOffsets).toBeDefined();
+  });
+
+  it("encodes property values for features that have only some of the properties", function () {
+    const longName = "x".repeat(2000);
+    const decoded = {
+      layers: [
+        {
+          name: "roads",
+          extent: 4096,
+          features: [
+            {
+              type: "Point",
+              geometry: [{ x: 100, y: 100 }],
+              properties: { name: "Αθήνα", lanes: 4, oneway: true, ref: "A1" },
+            },
+            {
+              type: "Point",
+              geometry: [{ x: 200, y: 200 }],
+              properties: { lanes: 2, ref: 7 },
+            },
+            {
+              type: "Point",
+              geometry: [{ x: 300, y: 300 }],
+              properties: {},
+            },
+          ],
+        },
+        {
+          name: "buildings",
+          extent: 4096,
+          features: [
+            {
+              type: "Point",
+              geometry: [{ x: 400, y: 400 }],
+              properties: { name: longName, height: 12.5 },
+            },
+            {
+              type: "Point",
+              geometry: [{ x: 500, y: 500 }],
+              properties: { name: "🏛️ Παρθενών", oneway: false },
+            },
+          ],
+        },
+      ],
+    };
+
+    const glb = buildVectorGltfFromMVT(decoded, tileCoordinates);
+    const gltf = parseGlbJson(glb);
+    const table = gltf.extensions.EXT_structural_metadata.propertyTables[0];
+    expect(table.count).toBe(5);
+
+    expect(readPropertyColumn(glb, gltf, "_layer")).toEqual([
+      "roads",
+      "roads",
+      "roads",
+      "buildings",
+      "buildings",
+    ]);
+    expect(readPropertyColumn(glb, gltf, "name")).toEqual([
+      "Αθήνα",
+      "",
+      "",
+      longName,
+      "🏛️ Παρθενών",
+    ]);
+    // Mixed string and number values are encoded as strings
+    expect(readPropertyColumn(glb, gltf, "ref")).toEqual([
+      "A1",
+      "7",
+      "",
+      "",
+      "",
+    ]);
+    expect(readPropertyColumn(glb, gltf, "lanes")).toEqual([
+      4,
+      2,
+      NaN,
+      NaN,
+      NaN,
+    ]);
+    expect(readPropertyColumn(glb, gltf, "height")).toEqual([
+      NaN,
+      NaN,
+      NaN,
+      12.5,
+      NaN,
+    ]);
+    expect(readPropertyColumn(glb, gltf, "oneway")).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it("handles features with no properties gracefully", function () {
