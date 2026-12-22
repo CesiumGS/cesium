@@ -302,6 +302,7 @@ function appendCss(container) {
   const styleElem = document.createElement("style");
   styleElem.innerHTML = style;
   shadowRootOrDocumentHead.appendChild(styleElem);
+  return styleElem;
 }
 
 /**
@@ -398,7 +399,7 @@ function CreditDisplay(container, delimiter, viewport) {
   expandLink.setAttribute("aria-expanded", "false");
   container.appendChild(expandLink);
 
-  appendCss(container);
+  this._styleElement = appendCss(container);
   const cesiumCredit = Credit.clone(CreditDisplay.cesiumCredit);
 
   this._delimiter = delimiter ?? "•";
@@ -645,6 +646,11 @@ CreditDisplay.prototype.destroy = function () {
   this.container.removeChild(this._screenContainer);
   this.container.removeChild(this._expandLink);
   this.viewport.removeChild(this._lightbox);
+
+  if (defined(this._styleElement)) {
+    this._styleElement.remove();
+    this._styleElement = undefined;
+  }
 
   return destroyObject(this);
 };
