@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
   Check,
   DeveloperError,
@@ -14,6 +16,10 @@ import InstancedModelLoader from "./InstancedModelLoader.js";
 import Model from "./Model.js";
 import ModelType from "./ModelType.js";
 import ModelUtility from "./ModelUtility.js";
+
+/** @import { BoundingSphere } from "@cesium/core"; */
+/** @import Axis from "../Axis.js"; */
+/** @import FrameState from "../FrameState.js"; */
 
 const scratchRotationScale = new Matrix3();
 
@@ -37,12 +43,13 @@ class ModelInstanceCollection {
    * @privateParam {Model} model The instanced model.
    * @privateParam {number} length The number of instances.
    */
-  constructor(model, length) {
-    this._model = model;
+  constructor(/** @type {Model} */ model, /** @type {number} */ length) {
+    // Requires Model conversion to ES6 class.
+    this._model = /** @type {*} */ (model);
     this._length = length;
     this._readyEvent = new Event();
 
-    model.readyEvent.addEventListener(() => {
+    this._model.readyEvent.addEventListener(() => {
       this._readyEvent.raiseEvent(this);
     });
   }
@@ -127,6 +134,8 @@ class ModelInstanceCollection {
    * list the exceptions that may be propagated when the scene is rendered:
    * </p>
    *
+   * @param {FrameState} frameState
+   *
    * @exception {RuntimeError} Failed to load external reference.
    */
   update(frameState) {
@@ -177,7 +186,7 @@ class ModelInstanceCollection {
    *
    * @param {object} options Object with the following properties:
    * @param {string|Resource} options.url The url to the .gltf or .glb file.
-   * @param {ModelInstanceCollection.Instance[]} options.instances The instances to draw. Must contain at least one instance.
+   * @param {ModelInstanceOptions[]} options.instances The instances to draw. Must contain at least one instance.
    * @param {boolean} [options.show=true] Whether or not to render the instances.
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the model is loaded.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until completion once all glTF files are loaded.
@@ -241,10 +250,12 @@ class ModelInstanceCollection {
     });
 
     try {
+      // @ts-expect-error The 'load' function is private
       await loader.load();
     } catch (error) {
+      // @ts-expect-error The 'destroy' function is private
       loader.destroy();
-      throw ModelUtility.getError("model", gltfResource, error);
+      throw ModelUtility.getError("model", gltfResource.toString(), error);
     }
 
     const model = new Model({
@@ -255,6 +266,7 @@ class ModelInstanceCollection {
       allowPicking: false,
     });
 
+    // @ts-expect-error The 'credits' property is private
     const resourceCredits = gltfResource.credits;
     if (defined(resourceCredits)) {
       for (let i = 0; i < resourceCredits.length; i++) {
@@ -267,7 +279,7 @@ class ModelInstanceCollection {
 }
 
 /**
- * @typedef {object} ModelInstanceCollection.Instance
+ * @typedef {object} ModelInstanceOptions
  * @property {Matrix4} modelMatrix The 4x4 transformation matrix that transforms the instance from model to world coordinates. Must have a positive scale on every axis.
  */
 

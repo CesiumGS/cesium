@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
   AttributeType,
   BoundingSphere,
@@ -13,6 +15,8 @@ import GltfLoader from "../GltfLoader.js";
 import InstanceAttributeSemantic from "../InstanceAttributeSemantic.js";
 import ModelComponents from "../ModelComponents.js";
 import ResourceLoader from "../ResourceLoader.js";
+
+/** @import FrameState from "../FrameState.js"; */
 
 const Attribute = ModelComponents.Attribute;
 const Instances = ModelComponents.Instances;
@@ -30,7 +34,7 @@ class InstancedModelLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {Matrix4[]} options.instanceTransforms The world-space transform of each instance.
-   * @param {object} options.gltfLoaderOptions Options for the {@link GltfLoader}.
+   * @param {ConstructorParameters<typeof GltfLoader>[0]} options.gltfLoaderOptions Options for the {@link GltfLoader}.
    */
   constructor(options) {
     super();
@@ -44,7 +48,10 @@ class InstancedModelLoader extends ResourceLoader {
     //>>includeEnd('debug');
 
     this._instanceTransforms = options.instanceTransforms;
-    this._gltfLoader = new GltfLoader(options.gltfLoaderOptions);
+    // The members of GltfLoader are private.
+    this._gltfLoader = /** @type {*} */ (
+      new GltfLoader(options.gltfLoaderOptions)
+    );
     this._components = undefined;
     this._unloaded = false;
   }
@@ -98,6 +105,7 @@ class InstancedModelLoader extends ResourceLoader {
    * @returns {Promise<InstancedModelLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
+  // @ts-expect-error The 'load' function is private
   async load() {
     await this._gltfLoader.load();
     return this;
@@ -154,6 +162,11 @@ const scratchRotation = new Matrix3();
 const scratchQuaternion = new Quaternion();
 const scratchScale = new Cartesian3();
 
+/**
+ * @param {*} components The loaded {@link ModelComponents.Components}.
+ * @param {Matrix4[]} transforms
+ * @ignore
+ */
 function addInstances(components, transforms) {
   const count = transforms.length;
   const componentTransform = components.transform;
@@ -184,15 +197,18 @@ function addInstances(components, transforms) {
       center,
       scratchTranslation,
     );
+    // @ts-expect-error The array may be a typed array
     Cartesian3.pack(translation, translationTypedArray, i * 3);
 
     const rotation = Quaternion.fromRotationMatrix(
       Matrix4.getRotation(transform, scratchRotation),
       scratchQuaternion,
     );
+    // @ts-expect-error The array may be a typed array
     Quaternion.pack(rotation, rotationTypedArray, i * 4);
 
     const scale = Matrix4.getScale(transform, scratchScale);
+    // @ts-expect-error The array may be a typed array
     Cartesian3.pack(scale, scaleTypedArray, i * 3);
   }
 
@@ -232,6 +248,14 @@ function addInstances(components, transforms) {
   }
 }
 
+/**
+ * @param {string} semantic
+ * @param {AttributeType} type
+ * @param {Float32Array} typedArray
+ * @param {number} count
+ * @returns {*}
+ * @ignore
+ */
 function createAttribute(semantic, type, typedArray, count) {
   const attribute = new Attribute();
   attribute.semantic = semantic;
