@@ -1,8 +1,4 @@
-import {
-  Resource,
-  ResourceCacheKey,
-  SupportedImageFormats,
-} from "../../index.js";
+import { Resource, ResourceCacheKey } from "../../index.js";
 
 describe("ResourceCacheKey", function () {
   const schemaUri = "https://example.com/schema.json";
@@ -1011,7 +1007,6 @@ describe("ResourceCacheKey", function () {
       },
       gltfResource: gltfResource,
       baseResource: baseResource,
-      supportedImageFormats: new SupportedImageFormats(),
       frameState: mockFrameState,
     });
 
@@ -1029,7 +1024,6 @@ describe("ResourceCacheKey", function () {
       },
       gltfResource: gltfResource,
       baseResource: baseResource,
-      supportedImageFormats: new SupportedImageFormats(),
       frameState: mockFrameState,
     });
 
@@ -1047,32 +1041,11 @@ describe("ResourceCacheKey", function () {
       },
       gltfResource: gltfResource,
       baseResource: baseResource,
-      supportedImageFormats: new SupportedImageFormats({
-        webp: true,
-      }),
       frameState: mockFrameState,
     });
 
     expect(cacheKey).toBe(
       "texture:https://example.com/resources/image.webp-sampler-10497-10497-9729-9729-context-01234",
-    );
-  });
-
-  it("getTextureCacheKey ignores EXT_texture_webp extension if WebP is not supported", function () {
-    const cacheKey = ResourceCacheKey.getTextureCacheKey({
-      gltf: gltfWithTextures,
-      textureInfo: {
-        index: 2,
-        texCoord: 0,
-      },
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      supportedImageFormats: new SupportedImageFormats(),
-      frameState: mockFrameState,
-    });
-
-    expect(cacheKey).toBe(
-      "texture:https://example.com/resources/image.png-sampler-10497-10497-9729-9729-context-01234",
     );
   });
 
@@ -1085,32 +1058,11 @@ describe("ResourceCacheKey", function () {
       },
       gltfResource: gltfResource,
       baseResource: baseResource,
-      supportedImageFormats: new SupportedImageFormats({
-        basis: true,
-      }),
       frameState: mockFrameState,
     });
 
     expect(cacheKey).toBe(
       "texture:https://example.com/resources/image.ktx2-sampler-10497-10497-9729-9729-context-01234",
-    );
-  });
-
-  it("getTextureCacheKey ignores KHR_texture_basisu extension if Basis is not supported", function () {
-    const cacheKey = ResourceCacheKey.getTextureCacheKey({
-      gltf: gltfWithTextures,
-      textureInfo: {
-        index: 3,
-        texCoord: 0,
-      },
-      gltfResource: gltfResource,
-      baseResource: baseResource,
-      supportedImageFormats: new SupportedImageFormats(),
-      frameState: mockFrameState,
-    });
-
-    expect(cacheKey).toBe(
-      "texture:https://example.com/resources/image.png-sampler-10497-10497-9729-9729-context-01234",
     );
   });
 
@@ -1124,7 +1076,6 @@ describe("ResourceCacheKey", function () {
         },
         gltfResource: gltfResource,
         baseResource: baseResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
     }).toThrowDeveloperError();
@@ -1137,7 +1088,6 @@ describe("ResourceCacheKey", function () {
         textureInfo: undefined,
         gltfResource: gltfResource,
         baseResource: baseResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
     }).toThrowDeveloperError();
@@ -1153,7 +1103,6 @@ describe("ResourceCacheKey", function () {
         },
         gltfResource: undefined,
         baseResource: baseResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
     }).toThrowDeveloperError();
@@ -1169,23 +1118,6 @@ describe("ResourceCacheKey", function () {
         },
         gltfResource: gltfResource,
         baseResource: undefined,
-        supportedImageFormats: new SupportedImageFormats(),
-        frameState: mockFrameState,
-      });
-    }).toThrowDeveloperError();
-  });
-
-  it("getTextureCacheKey throws if supportedImageFormats is undefined", function () {
-    expect(function () {
-      ResourceCacheKey.getTextureCacheKey({
-        gltf: gltfWithTextures,
-        textureInfo: {
-          index: 0,
-          texCoord: 0,
-        },
-        gltfResource: gltfResource,
-        baseResource: baseResource,
-        supportedImageFormats: undefined,
         frameState: mockFrameState,
       });
     }).toThrowDeveloperError();
@@ -1201,7 +1133,6 @@ describe("ResourceCacheKey", function () {
         },
         gltfResource: gltfResource,
         baseResource: baseResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: undefined,
       });
     }).toThrowDeveloperError();

@@ -540,7 +540,6 @@ ResourceCacheKey.getImageCacheKey = function (options) {
  * @param {object} options.textureInfo The texture info object.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
  * @param {FrameState} options.frameState The frame state.
  *
  * @returns {string} The texture cache key.
@@ -548,21 +547,13 @@ ResourceCacheKey.getImageCacheKey = function (options) {
  */
 ResourceCacheKey.getTextureCacheKey = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const {
-    gltf,
-    textureInfo,
-    gltfResource,
-    baseResource,
-    supportedImageFormats,
-    frameState,
-  } = options;
+  const { gltf, textureInfo, gltfResource, baseResource, frameState } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.object("options.textureInfo", textureInfo);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
   Check.typeOf.object("options.frameState", frameState);
   //>>includeEnd('debug');
 
@@ -571,7 +562,6 @@ ResourceCacheKey.getTextureCacheKey = function (options) {
   const imageId = GltfLoaderUtil.getImageIdFromTexture({
     gltf: gltf,
     textureId: textureId,
-    supportedImageFormats: supportedImageFormats,
   });
 
   const imageCacheKey = getImageCacheKey(

@@ -6,7 +6,6 @@ import {
   MetadataSchemaLoader,
   Resource,
   ResourceCache,
-  SupportedImageFormats,
 } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
 import loaderProcess from "../../../../Specs/loaderProcess.js";
@@ -178,7 +177,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -192,7 +190,6 @@ describe(
           extensionLegacy: undefined,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -205,7 +202,6 @@ describe(
           extension: extension,
           gltfResource: undefined,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -218,20 +214,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: undefined,
-          supportedImageFormats: new SupportedImageFormats(),
-          frameState: mockFrameState,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if supportedImageFormats is undefined", function () {
-      expect(function () {
-        return new GltfStructuralMetadataLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-          supportedImageFormats: undefined,
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -244,7 +226,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: undefined,
         });
       }).toThrowDeveloperError();
@@ -265,7 +246,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -290,7 +270,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -319,7 +298,6 @@ describe(
         extension: extensionSchemaUri,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -343,7 +321,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -414,7 +391,6 @@ describe(
         extension: extensionSchemaUri,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -463,7 +439,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -514,7 +489,6 @@ describe(
         extension: extensionSchemaUri,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
       expect(structuralMetadataLoader.structuralMetadata).not.toBeDefined();

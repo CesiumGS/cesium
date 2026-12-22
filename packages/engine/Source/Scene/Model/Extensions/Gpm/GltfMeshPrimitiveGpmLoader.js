@@ -29,7 +29,6 @@ import MeshPrimitiveGpmLocal from "./MeshPrimitiveGpmLocal.js";
  * @param {string} [options.extension] The <code>NGA_gpm_local</code> extension object.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
  * @param {FrameState} options.frameState The frame state.
  * @param {string} [options.cacheKey] The cache key of the resource.
  * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
@@ -42,7 +41,6 @@ function GltfMeshPrimitiveGpmLoader(options) {
   const extension = options.extension;
   const gltfResource = options.gltfResource;
   const baseResource = options.baseResource;
-  const supportedImageFormats = options.supportedImageFormats;
   const frameState = options.frameState;
   const cacheKey = options.cacheKey;
   const asynchronous = options.asynchronous ?? true;
@@ -52,7 +50,6 @@ function GltfMeshPrimitiveGpmLoader(options) {
   Check.typeOf.object("options.extension", extension);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
   Check.typeOf.object("options.frameState", frameState);
   //>>includeEnd('debug');
 
@@ -60,7 +57,6 @@ function GltfMeshPrimitiveGpmLoader(options) {
   this._baseResource = baseResource;
   this._gltf = gltf;
   this._extension = extension;
-  this._supportedImageFormats = supportedImageFormats;
   this._frameState = frameState;
   this._cacheKey = cacheKey;
   this._asynchronous = asynchronous;
@@ -192,7 +188,6 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
   const gltf = this._gltf;
   const gltfResource = this._gltfResource;
   const baseResource = this._baseResource;
-  const supportedImageFormats = this._supportedImageFormats;
   const frameState = this._frameState;
   const asynchronous = this._asynchronous;
 
@@ -205,7 +200,6 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
         textureInfo: textureIds[textureId],
         gltfResource: gltfResource,
         baseResource: baseResource,
-        supportedImageFormats: supportedImageFormats,
         frameState: frameState,
         asynchronous: asynchronous,
       });

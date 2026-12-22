@@ -14,7 +14,6 @@ import {
   Resource,
   ResourceCache,
   ResourceCacheKey,
-  SupportedImageFormats,
 } from "../../index.js";
 import concatTypedArrays from "../../../../Specs/concatTypedArrays.js";
 import createScene from "../../../../Specs/createScene.js";
@@ -1447,7 +1446,6 @@ describe("ResourceCache", function () {
       textureInfo: gltfWithTextures.materials[0].emissiveTexture,
       gltfResource: gltfResource,
       baseResource: gltfResource,
-      supportedImageFormats: new SupportedImageFormats(),
       frameState: mockFrameState,
     });
     const textureLoader = ResourceCache.getTextureLoader({
@@ -1456,7 +1454,6 @@ describe("ResourceCache", function () {
       gltfResource: gltfResource,
       baseResource: gltfResource,
       frameState: mockFrameState,
-      supportedImageFormats: new SupportedImageFormats(),
     });
     const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
     expect(textureLoader.cacheKey).toBe(expectedCacheKey);
@@ -1471,7 +1468,6 @@ describe("ResourceCache", function () {
         gltfResource: gltfResource,
         baseResource: gltfResource,
         frameState: mockFrameState,
-        supportedImageFormats: new SupportedImageFormats(),
       }),
     ).toBe(textureLoader);
 
@@ -1485,7 +1481,6 @@ describe("ResourceCache", function () {
       gltfResource: gltfResource,
       baseResource: gltfResource,
       frameState: mockFrameState,
-      supportedImageFormats: new SupportedImageFormats(),
     });
 
     const textureLoader2 = ResourceCache.getTextureLoader({
@@ -1494,7 +1489,6 @@ describe("ResourceCache", function () {
       gltfResource: gltfResource,
       baseResource: gltfResource,
       frameState: mockFrameState2,
-      supportedImageFormats: new SupportedImageFormats(),
     });
 
     expect(textureLoader1).toBeDefined();
@@ -1510,7 +1504,6 @@ describe("ResourceCache", function () {
         textureInfo: gltfWithTextures.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       }),
     ).toThrowDeveloperError();
@@ -1523,7 +1516,6 @@ describe("ResourceCache", function () {
         textureInfo: undefined,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       }),
     ).toThrowDeveloperError();
@@ -1536,7 +1528,6 @@ describe("ResourceCache", function () {
         textureInfo: gltfWithTextures.materials[0].emissiveTexture,
         gltfResource: undefined,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       }),
     ).toThrowDeveloperError();
@@ -1549,20 +1540,6 @@ describe("ResourceCache", function () {
         textureInfo: gltfWithTextures.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: undefined,
-        supportedImageFormats: new SupportedImageFormats(),
-        frameState: mockFrameState,
-      }),
-    ).toThrowDeveloperError();
-  });
-
-  it("getTextureLoader throws if supportedImageFormats is undefined", function () {
-    expect(() =>
-      ResourceCache.getTextureLoader({
-        gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        supportedImageFormats: undefined,
         frameState: mockFrameState,
       }),
     ).toThrowDeveloperError();
@@ -1575,7 +1552,6 @@ describe("ResourceCache", function () {
         textureInfo: gltfWithTextures.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: undefined,
       }),
     ).toThrowDeveloperError();

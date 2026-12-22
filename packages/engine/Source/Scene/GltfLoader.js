@@ -22,7 +22,6 @@ import {
 } from "@cesium/gltf";
 import ArticulationStageType from "../Core/ArticulationStageType.js";
 import Credit from "../Core/Credit.js";
-import FeatureDetection from "../Core/FeatureDetection.js";
 import Sampler from "../Renderer/Sampler.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
@@ -36,7 +35,6 @@ import ModelComponents from "./ModelComponents.js";
 import PrimitiveLoadPlan from "./PrimitiveLoadPlan.js";
 import ResourceCache from "./ResourceCache.js";
 import ResourceLoader from "./ResourceLoader.js";
-import SupportedImageFormats from "./SupportedImageFormats.js";
 import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
 import GltfGpmLoader from "./Model/Extensions/Gpm/GltfGpmLoader.js";
 import GltfMeshPrimitiveGpmLoader from "./Model/Extensions/Gpm/GltfMeshPrimitiveGpmLoader.js";
@@ -282,8 +280,6 @@ class GltfLoader extends ResourceLoader {
     this._loadResourcesPromise = undefined;
     this._resourcesLoaded = false;
     this._texturesLoaded = false;
-
-    this._supportedImageFormats = undefined;
 
     // In some cases where geometry post-processing is needed (like generating
     // outlines) new attributes are added that may have GPU resources attached.
@@ -583,15 +579,6 @@ async function loadGltfJson(loader) {
 }
 
 async function loadResources(loader, frameState) {
-  if (!FeatureDetection.supportsWebP.initialized) {
-    await FeatureDetection.supportsWebP.initialize();
-  }
-
-  loader._supportedImageFormats = new SupportedImageFormats({
-    webp: FeatureDetection.supportsWebP(),
-    basis: frameState.context.supportsBasis,
-  });
-
   // Loaders that create GPU resources need to be processed every frame until they become
   // ready since the JobScheduler is not able to execute all jobs in a single
   // frame. Any promise failures are collected, and will be handled synchronously in process().
@@ -1613,7 +1600,6 @@ function loadTexture(
   const imageId = GltfLoaderUtil.getImageIdFromTexture({
     gltf: gltf,
     textureId: textureInfo.index,
-    supportedImageFormats: loader._supportedImageFormats,
   });
 
   if (!defined(imageId)) {
@@ -1625,7 +1611,6 @@ function loadTexture(
     textureInfo: textureInfo,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    supportedImageFormats: loader._supportedImageFormats,
     frameState: frameState,
     asynchronous: loader._asynchronous,
   });
@@ -3026,7 +3011,6 @@ async function loadStructuralMetadata(
     extensionLegacy: extensionLegacy,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    supportedImageFormats: loader._supportedImageFormats,
     frameState: frameState,
     asynchronous: loader._asynchronous,
   });
@@ -3040,7 +3024,6 @@ async function loadMeshPrimitiveGpm(loader, gltf, extension, frameState) {
     extension: extension,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    supportedImageFormats: loader._supportedImageFormats,
     frameState: frameState,
     asynchronous: loader._asynchronous,
   });

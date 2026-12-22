@@ -17,37 +17,33 @@ const GltfLoaderUtil = {};
 /**
  * Get the image ID referenced by a texture.
  * <p>
- * When the texture has the EXT_texture_webp extension and the browser supports
- * WebP images the WebP image ID is returned.
+ * When the texture has the EXT_texture_webp extension, the WebP image ID is
+ * returned. Otherwise, when it has the KHR_texture_basisu extension, the KTX2
+ * image ID is returned.
  * </p>
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
  * @param {number} options.textureId The texture ID.
- * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
  *
  * @returns {number} The image ID.
  * @private
  */
 GltfLoaderUtil.getImageIdFromTexture = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const { gltf, textureId, supportedImageFormats } = options;
+  const { gltf, textureId } = options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
   Check.typeOf.number("options.textureId", textureId);
-  Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
   //>>includeEnd('debug');
 
   const texture = gltf.textures[textureId];
   const extensions = texture.extensions;
   if (defined(extensions)) {
-    if (supportedImageFormats.webp && defined(extensions.EXT_texture_webp)) {
+    if (defined(extensions.EXT_texture_webp)) {
       return extensions.EXT_texture_webp.source;
-    } else if (
-      supportedImageFormats.basis &&
-      defined(extensions.KHR_texture_basisu)
-    ) {
+    } else if (defined(extensions.KHR_texture_basisu)) {
       return extensions.KHR_texture_basisu.source;
     }
   }

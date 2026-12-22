@@ -30,7 +30,6 @@ class GltfTextureLoader extends ResourceLoader {
    * @param {object} options.textureInfo The texture info object.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
-   * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
    * @param {string} [options.cacheKey] The cache key of the resource.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
    */
@@ -43,7 +42,6 @@ class GltfTextureLoader extends ResourceLoader {
     const textureInfo = options.textureInfo;
     const gltfResource = options.gltfResource;
     const baseResource = options.baseResource;
-    const supportedImageFormats = options.supportedImageFormats;
     const cacheKey = options.cacheKey;
     const asynchronous = options.asynchronous ?? true;
 
@@ -53,7 +51,6 @@ class GltfTextureLoader extends ResourceLoader {
     Check.typeOf.object("options.textureInfo", textureInfo);
     Check.typeOf.object("options.gltfResource", gltfResource);
     Check.typeOf.object("options.baseResource", baseResource);
-    Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
     //>>includeEnd('debug');
 
     const textureId = textureInfo.index;
@@ -63,7 +60,6 @@ class GltfTextureLoader extends ResourceLoader {
     const imageId = GltfLoaderUtil.getImageIdFromTexture({
       gltf: gltf,
       textureId: textureId,
-      supportedImageFormats: supportedImageFormats,
     });
 
     this._resourceCache = resourceCache;

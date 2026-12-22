@@ -1,7 +1,6 @@
 import { Matrix3, PixelDatatype, PixelFormat } from "@cesium/core";
 import {
   GltfLoaderUtil,
-  SupportedImageFormats,
   Texture,
   TextureWrap,
   TextureMagnificationFilter,
@@ -56,7 +55,6 @@ describe(
         GltfLoaderUtil.getImageIdFromTexture({
           gltf: undefined,
           textureId: 0,
-          supportedImageFormats: new SupportedImageFormats(),
         });
       }).toThrowDeveloperError();
     });
@@ -66,17 +64,6 @@ describe(
         GltfLoaderUtil.getImageIdFromTexture({
           gltf: gltfWithTextures,
           textureId: undefined,
-          supportedImageFormats: new SupportedImageFormats(),
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("getImageIdFromTexture throws if supportedImageFormats is undefined", function () {
-      expect(function () {
-        GltfLoaderUtil.getImageIdFromTexture({
-          gltf: gltfWithTextures,
-          textureId: 0,
-          supportedImageFormats: undefined,
         });
       }).toThrowDeveloperError();
     });
@@ -85,53 +72,24 @@ describe(
       const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltfWithTextures,
         textureId: 0,
-        supportedImageFormats: new SupportedImageFormats(),
       });
       expect(imageId).toBe(0);
     });
 
-    it("getImageIdFromTexture gets WebP image when EXT_texture_webp extension is supported", function () {
+    it("getImageIdFromTexture gets WebP image from EXT_texture_webp extension", function () {
       const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltfWithTextures,
         textureId: 1,
-        supportedImageFormats: new SupportedImageFormats({
-          webp: true,
-        }),
       });
       expect(imageId).toBe(2);
     });
 
-    it("getImageIdFromTexture gets default image when EXT_texture_webp extension is not supported", function () {
-      const imageId = GltfLoaderUtil.getImageIdFromTexture({
-        gltf: gltfWithTextures,
-        textureId: 1,
-        supportedImageFormats: new SupportedImageFormats({
-          webp: false,
-        }),
-      });
-      expect(imageId).toBe(0);
-    });
-
-    it("getImageIdFromTexture gets KTX2 image when KHR_texture_basisu extension is supported", function () {
+    it("getImageIdFromTexture gets KTX2 image from KHR_texture_basisu extension", function () {
       const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltfWithTextures,
         textureId: 2,
-        supportedImageFormats: new SupportedImageFormats({
-          basis: true,
-        }),
       });
       expect(imageId).toBe(3);
-    });
-
-    it("getImageIdFromTexture gets default image when KHR_texture_basisu extension is not supported", function () {
-      const imageId = GltfLoaderUtil.getImageIdFromTexture({
-        gltf: gltfWithTextures,
-        textureId: 2,
-        supportedImageFormats: new SupportedImageFormats({
-          basis: false,
-        }),
-      });
-      expect(imageId).toBe(0);
     });
 
     it("createSampler throws if gltf is undefined", function () {

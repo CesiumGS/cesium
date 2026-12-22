@@ -22,7 +22,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
    * @param {string} [options.extensionLegacy] The legacy <code>EXT_feature_metadata</code> extension for backwards compatibility.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
-   * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
    * @param {FrameState} options.frameState The frame state.
    * @param {string} [options.cacheKey] The cache key of the resource.
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
@@ -37,7 +36,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
       extensionLegacy,
       gltfResource,
       baseResource,
-      supportedImageFormats,
       frameState,
       cacheKey,
       asynchronous = true,
@@ -47,7 +45,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     Check.typeOf.object("options.gltf", gltf);
     Check.typeOf.object("options.gltfResource", gltfResource);
     Check.typeOf.object("options.baseResource", baseResource);
-    Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
     Check.typeOf.object("options.frameState", frameState);
 
     if (!defined(options.extension) && !defined(options.extensionLegacy)) {
@@ -62,7 +59,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     this._gltf = gltf;
     this._extension = extension;
     this._extensionLegacy = extensionLegacy;
-    this._supportedImageFormats = supportedImageFormats;
     this._frameState = frameState;
     this._cacheKey = cacheKey;
     this._asynchronous = asynchronous;
@@ -420,7 +416,6 @@ function loadTextures(structuralMetadataLoader) {
   const gltf = structuralMetadataLoader._gltf;
   const gltfResource = structuralMetadataLoader._gltfResource;
   const baseResource = structuralMetadataLoader._baseResource;
-  const supportedImageFormats = structuralMetadataLoader._supportedImageFormats;
   const frameState = structuralMetadataLoader._frameState;
   const asynchronous = structuralMetadataLoader._asynchronous;
 
@@ -433,7 +428,6 @@ function loadTextures(structuralMetadataLoader) {
         textureInfo: textureIds[textureId],
         gltfResource: gltfResource,
         baseResource: baseResource,
-        supportedImageFormats: supportedImageFormats,
         frameState: frameState,
         asynchronous: asynchronous,
       });

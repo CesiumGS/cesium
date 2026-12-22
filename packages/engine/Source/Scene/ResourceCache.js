@@ -753,7 +753,6 @@ ResourceCache.getImageLoader = function (options) {
  * @param {object} options.textureInfo The texture info object.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
  * @param {FrameState} options.frameState The frame state.
  * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
  *
@@ -767,7 +766,6 @@ ResourceCache.getTextureLoader = function (options) {
     textureInfo,
     gltfResource,
     baseResource,
-    supportedImageFormats,
     frameState,
     asynchronous = true,
   } = options;
@@ -777,7 +775,6 @@ ResourceCache.getTextureLoader = function (options) {
   Check.typeOf.object("options.textureInfo", textureInfo);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
   Check.typeOf.object("options.frameState", frameState);
   //>>includeEnd('debug');
 
@@ -786,7 +783,6 @@ ResourceCache.getTextureLoader = function (options) {
     textureInfo: textureInfo,
     gltfResource: gltfResource,
     baseResource: baseResource,
-    supportedImageFormats: supportedImageFormats,
     frameState: frameState,
   });
 
@@ -801,7 +797,6 @@ ResourceCache.getTextureLoader = function (options) {
     textureInfo: textureInfo,
     gltfResource: gltfResource,
     baseResource: baseResource,
-    supportedImageFormats: supportedImageFormats,
     cacheKey: cacheKey,
     asynchronous: asynchronous,
   });

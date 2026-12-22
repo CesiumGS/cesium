@@ -6,7 +6,6 @@ import {
   JobScheduler,
   Resource,
   ResourceCache,
-  SupportedImageFormats,
   Texture,
   TextureMinificationFilter,
 } from "../../index.js";
@@ -162,7 +161,6 @@ describe(
           imageId: 0,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
         });
       }).toThrowDeveloperError();
     });
@@ -175,7 +173,6 @@ describe(
           textureInfo: gltf.materials[0].emissiveTexture,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
         });
       }).toThrowDeveloperError();
     });
@@ -188,7 +185,6 @@ describe(
           textureInfo: undefined,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
         });
       }).toThrowDeveloperError();
     });
@@ -201,7 +197,6 @@ describe(
           textureInfo: gltf.materials[0].emissiveTexture,
           gltfResource: undefined,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
         });
       }).toThrowDeveloperError();
     });
@@ -214,20 +209,6 @@ describe(
           textureInfo: gltf.materials[0].emissiveTexture,
           gltfResource: gltfResource,
           baseResource: undefined,
-          supportedImageFormats: new SupportedImageFormats(),
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if supportedImageFormats is undefined", function () {
-      expect(function () {
-        return new GltfTextureLoader({
-          resourceCache: ResourceCache,
-          gltf: gltf,
-          textureInfo: gltf.materials[0].emissiveTexture,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-          supportedImageFormats: undefined,
         });
       }).toThrowDeveloperError();
     });
@@ -243,7 +224,6 @@ describe(
         textureInfo: gltf.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
       });
 
       await expectAsync(textureLoader.load()).toBeRejectedWithError(
@@ -277,7 +257,6 @@ describe(
         textureInfo: gltf.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
       });
 
       expect(() => loaderProcess(textureLoader, scene)).not.toThrowError();
@@ -304,7 +283,6 @@ describe(
         textureInfo: gltf.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         asynchronous: false,
       });
 
@@ -330,9 +308,6 @@ describe(
         textureInfo: gltf.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfKtx2BaseResource,
-        supportedImageFormats: new SupportedImageFormats({
-          basis: true,
-        }),
       });
 
       await textureLoader.load();
@@ -357,9 +332,6 @@ describe(
         textureInfo: gltf.materials[0].occlusionTexture,
         gltfResource: gltfResource,
         baseResource: gltfKtx2BaseResource,
-        supportedImageFormats: new SupportedImageFormats({
-          basis: true,
-        }),
       });
 
       await textureLoader.load();
@@ -387,9 +359,6 @@ describe(
         textureInfo: gltfKtx2MissingMipmap.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfKtx2BaseResource,
-        supportedImageFormats: new SupportedImageFormats({
-          basis: true,
-        }),
         asynchronous: false,
       });
 
@@ -422,7 +391,6 @@ describe(
         textureInfo: gltf.materials[0].occlusionTexture, // This texture has a sampler that require a mipmap
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
       });
 
       await textureLoader.load();
@@ -444,7 +412,6 @@ describe(
         textureInfo: gltf.materials[0].occlusionTexture, // This texture has a sampler that require power-of-two texture
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
       });
 
       await textureLoader.load();
@@ -465,7 +432,6 @@ describe(
         textureInfo: gltf.materials[0].normalTexture, // This texture has a sampler that does not require power-of-two texture
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
       });
 
       await textureLoader.load();
@@ -496,7 +462,6 @@ describe(
         textureInfo: gltf.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
       });
 
       expect(textureLoader.texture).not.toBeDefined();
@@ -532,7 +497,6 @@ describe(
         textureInfo: gltf.materials[0].emissiveTexture,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
       });
 
       expect(textureLoader.texture).not.toBeDefined();

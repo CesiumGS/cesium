@@ -1,4 +1,4 @@
-import { Check, DeveloperError, defined } from "@cesium/core";
+import { Check, defined } from "@cesium/core";
 import Fullscreen from "./Fullscreen.js";
 
 let theNavigator;
@@ -185,49 +185,6 @@ function imageRenderingValue() {
     : undefined;
 }
 
-function supportsWebP() {
-  //>>includeStart('debug', pragmas.debug);
-  if (!supportsWebP.initialized) {
-    throw new DeveloperError(
-      "You must call FeatureDetection.supportsWebP.initialize and wait for the promise to resolve before calling FeatureDetection.supportsWebP",
-    );
-  }
-  //>>includeEnd('debug');
-  return supportsWebP._result;
-}
-supportsWebP._promise = undefined;
-supportsWebP._result = undefined;
-supportsWebP.initialize = function () {
-  // From https://developers.google.com/speed/webp/faq#how_can_i_detect_browser_support_for_webp
-  if (defined(supportsWebP._promise)) {
-    return supportsWebP._promise;
-  }
-
-  supportsWebP._promise = new Promise((resolve) => {
-    const image = new Image();
-    image.onload = function () {
-      supportsWebP._result = image.width > 0 && image.height > 0;
-      resolve(supportsWebP._result);
-    };
-
-    image.onerror = function () {
-      supportsWebP._result = false;
-      resolve(supportsWebP._result);
-    };
-    image.src =
-      "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
-  });
-
-  return supportsWebP._promise;
-};
-Object.defineProperties(supportsWebP, {
-  initialized: {
-    get: function () {
-      return defined(supportsWebP._result);
-    },
-  },
-});
-
 const typedArrayTypes = [];
 if (typeof ArrayBuffer !== "undefined") {
   typedArrayTypes.push(
@@ -281,7 +238,6 @@ const FeatureDetection = {
   hardwareConcurrency: theNavigator.hardwareConcurrency ?? 3,
   supportsPointerEvents: supportsPointerEvents,
   supportsImageRenderingPixelated: supportsImageRenderingPixelated,
-  supportsWebP: supportsWebP,
   imageRenderingValue: imageRenderingValue,
   typedArrayTypes: typedArrayTypes,
 };
