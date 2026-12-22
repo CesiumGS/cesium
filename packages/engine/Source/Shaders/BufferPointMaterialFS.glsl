@@ -23,6 +23,18 @@ void main()
         discard;
     }
 
+#if defined(OPAQUE_PASS)
+    if (color.a < 0.995)   // matches below 254/255
+    {
+        discard;
+    }
+#elif defined(TRANSLUCENT_PASS)
+    if (color.a >= 0.995)
+    {
+        discard;
+    }
+#endif
+
     out_FragColor = czm_gammaCorrect(color);
     czm_writeLogDepth();
 }
