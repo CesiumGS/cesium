@@ -1213,6 +1213,10 @@ class GlobeSurfaceTileProvider {
    * @see GlobeSurfaceTileProvider#isDestroyed
    */
   destroy() {
+    for (const vertexArray of this._vertexArraysToDestroy) {
+      GlobeSurfaceTile._freeVertexArray(vertexArray);
+    }
+    this._vertexArraysToDestroy.length = 0;
     this._tileProvider = this._tileProvider && this._tileProvider.destroy();
     this._clippingPlanes =
       this._clippingPlanes && this._clippingPlanes.destroy();
