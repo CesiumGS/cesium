@@ -599,7 +599,7 @@ describe("Scene/GltfJsonLoader", function () {
 
   it("load throws if an unsupported extension is required", async function () {
     const arrayBuffer = generateJsonBuffer({
-      ...gltf1,
+      ...gltf2,
       extensionsRequired: ["NOT_supported_extension"],
     }).buffer;
 
