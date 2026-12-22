@@ -3,6 +3,10 @@
 *
 
 # Unignore directories (to all depths) and unignore code and style files in these directories
+# As of prettier 3.10, each unignored top-level directory needs its own entry or to be covered by `*/`.
+# Patterns like `dir/**/` only match directories beneath `dir/`, and a file can't be re-included
+# while any parent directory is still excluded.
+!*/
 !.github/**/
 !.vscode/**/
 !Apps/**/
@@ -26,7 +30,9 @@
 
 packages/*/Build/**
 packages/*/index.js
+!packages/gltf/index.js
 packages/*/index.d.ts
+!packages/gltf/index.d.ts
 packages/*/Specs/SpecList.js
 
 packages/engine/Source/Shaders/**/*.js

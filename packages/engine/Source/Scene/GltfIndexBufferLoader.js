@@ -169,36 +169,12 @@ class GltfIndexBufferLoader extends ResourceLoader {
       return true;
     }
 
-    if (
-      this._state !== ResourceLoaderState.LOADED &&
-      this._state !== ResourceLoaderState.PROCESSING
-    ) {
+    if (this._state !== ResourceLoaderState.PROCESSING) {
       return false;
     }
 
-    let typedArray = this._typedArray;
-    let indexDatatype = this._indexDatatype;
-
-    if (defined(this._dracoLoader)) {
-      try {
-        const ready = this._dracoLoader.process(frameState);
-        if (ready) {
-          const dracoLoader = this._dracoLoader;
-          typedArray = dracoLoader.decodedData.indices.typedArray;
-          this._typedArray = typedArray;
-          // The index datatype may be a smaller datatype after draco decode
-          indexDatatype = ComponentDatatype.fromTypedArray(typedArray);
-          this._indexDatatype = indexDatatype;
-        }
-      } catch (error) {
-        handleError(this, error);
-      }
-    }
-
-    if (!defined(typedArray)) {
-      // Buffer view hasn't been loaded yet
-      return false;
-    }
+    const typedArray = this._typedArray;
+    const indexDatatype = this._indexDatatype;
 
     let buffer;
     if (this._loadBuffer && this._asynchronous) {
@@ -311,8 +287,12 @@ async function loadFromDraco(indexBufferLoader) {
       return;
     }
 
-    // Now wait for process() to run to finish loading
-    indexBufferLoader._state = ResourceLoaderState.LOADED;
+    const typedArray = dracoLoader.decodedData.indices.typedArray;
+    indexBufferLoader._typedArray = typedArray;
+    // The index datatype may be a smaller datatype after draco decode
+    indexBufferLoader._indexDatatype =
+      ComponentDatatype.fromTypedArray(typedArray);
+    indexBufferLoader._state = ResourceLoaderState.PROCESSING;
     return indexBufferLoader;
   } catch (error) {
     if (indexBufferLoader.isDestroyed()) {

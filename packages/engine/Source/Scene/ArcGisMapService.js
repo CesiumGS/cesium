@@ -4,7 +4,7 @@ import Resource from "../Core/Resource.js";
 
 let defaultTokenCredit;
 const defaultAccessToken =
-  "AAPTa_p3-D_NNuMnqeOCBv70c3w..nTBjQZfCb9z2EaD9IpfpwHxwTv0Yh5dssEbmBdmyJa-hjU3_XW53ERPLc0zaoajN3ymmVrT0BGV2lcN2QzeKOgEnQ6kU441PyZHwli1rBSeazF_1Ths9-Z_b7-aUYrErr_g2OgwZZlpb353leeEVWqdaRKPvg3_9r_sfUZpn0LlBrmHvnyRyopY_bXUjgB1TnnheLiR3UgvEtq7cAcFrtuVQBw1bCqSUWk0UrOWBk7ewlLY75QSbBtFkAT1_zNL5J8q3";
+  "AAPTaSnyuwdCX998SGYFbOEUjaA..YHbTGnEyzmQFKkBi9Sly1X4zpvnwKfOZmwIZF6q_Ihx0hK4effI_BFzfY3Ul5znkpDgYyAP-WbCX9NXK0_B0-El8dV4_1qFb7VT6ou96uUA4dn-tXr2DJjNtJIxSHHw3fJ_OT7ttmGGrHbhGRQjMl2um7P_dESmssr1RjK3JvBQ5CxLBSiGwFAYNN_lsA7YkRwbbWb-688Yjp0fPv-T_SRdVdqlg-AblmPDsnQ9lqkRw-GL6-NHoPWAkAT1_5PjoRlQZ";
 /**
  * Default options for accessing the ArcGIS image tile service.
  *

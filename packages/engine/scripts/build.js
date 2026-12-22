@@ -1,9 +1,7 @@
 // @ts-check
 
-import { globSync } from "node:fs";
+import { globSync, mkdirSync } from "node:fs";
 import path from "node:path";
-
-import { mkdirp } from "mkdirp";
 
 import {
   glslToJavaScript,
@@ -27,12 +25,6 @@ export const sourceGlobs = {
     "Source/Core/globalTypes.js",
     "Source/Core/Deprecated/_deprecatedCoreExport.js",
   ],
-};
-
-// Excludes Deprecated/ shims from the combined CesiumJS build, since @cesium/core already exports those same names.
-export const combinedSourceGlobs = {
-  patterns: sourceGlobs.patterns,
-  exclude: [...sourceGlobs.exclude, "Source/Core/Deprecated/**"],
 };
 
 export const specGlobs = { patterns: ["Specs/**/*Spec.js"] };
@@ -91,7 +83,7 @@ export const buildEngine = async (options) => {
   const write = options.write ?? true;
 
   // Create Build folder to place build artifacts.
-  mkdirp.sync("packages/engine/Build");
+  mkdirSync("packages/engine/Build", { recursive: true });
 
   // Convert GLSL files to JavaScript modules.
   await glslToJavaScript(

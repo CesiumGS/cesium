@@ -1,12 +1,15 @@
 import {
+  Cartesian2,
   Cartesian3,
   Clock,
   Rectangle,
   WebMercatorProjection,
 } from "@cesium/core";
 import {
+  BufferPoint,
   CartographicGeocoderService,
   CesiumWidget,
+  CircleSymbolizer,
   CreditDisplay,
   EllipsoidTerrainProvider,
   ConstantPositionProperty,
@@ -14,14 +17,18 @@ import {
   DataSourceCollection,
   DataSourceDisplay,
   Entity,
+  GeoJsonFeatureLayerProvider,
   Camera,
   CameraFlightPath,
   ImageryLayer,
   ImageryLayerCollection,
   SceneMode,
+  ScreenSpaceEventType,
   ShadowMode,
   IonGeocodeProviderType,
   IonGeocoderService,
+  VectorStyle,
+  VectorStyleRule,
 } from "@cesium/engine";
 import {
   Animation,
@@ -919,6 +926,29 @@ describe(
       viewer.allowDataSourcesToSuspendAnimation = false;
       viewer.clock.tick();
       expect(viewer.clockViewModel.canAnimate).toBe(true);
+    });
+
+    it("does not throw when a compiled GeoJSON point is clicked", function () {
+      viewer = createViewer(container);
+      const provider = GeoJsonFeatureLayerProvider.fromGeoJson({
+        type: "Feature",
+        properties: { name: "x" },
+        geometry: { type: "Point", coordinates: [0, 0] },
+      });
+      const style = new VectorStyle({
+        rules: [new VectorStyleRule({ symbolizers: [new CircleSymbolizer()] })],
+      });
+      const group = viewer.scene.primitives.add(
+        style.compile(provider.featureLayers.get(0)),
+      );
+      const point = group.flatten()[0].collection.get(0, new BufferPoint());
+      // What scene.pick returns for the point.
+      spyOn(viewer.scene, "pick").and.returnValue(point.pickObject);
+      const click = viewer.screenSpaceEventHandler.getInputAction(
+        ScreenSpaceEventType.LEFT_CLICK,
+      );
+
+      expect(() => click({ position: new Cartesian2() })).not.toThrow();
     });
   },
   "WebGL",

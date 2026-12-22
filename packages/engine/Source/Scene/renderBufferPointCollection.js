@@ -2,11 +2,13 @@
 
 import {
   AttributeCompression,
+  BoundingSphere,
   Cartesian3,
   Color,
   ComponentDatatype,
   EncodedCartesian3,
   PrimitiveType,
+  WebGLConstants,
   defined,
 } from "@cesium/core";
 import BufferPoint from "./BufferPoint.js";
@@ -24,12 +26,49 @@ import BufferPointMaterialFS from "../Shaders/BufferPointMaterialFS.js";
 import BufferPointMaterial from "./BufferPointMaterial.js";
 import BlendOption from "./BlendOption.js";
 import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
+import VectorPrimitive from "./VectorPrimitive.js";
 
 /** @import FrameState from "./FrameState.js"; */
 /** @import BufferPointCollection from "./BufferPointCollection.js"; */
+/** @import { BufferPrimitiveChangeTracker } from "./BufferPrimitiveCollection.js"; */
 /** @import {TypedArray} from "@cesium/core"; */
 
+/**
+ * Style applied to the points of a collection, in place of per-point materials.
+ * Global values are passed as uniforms; when any property is a callback, every
+ * property is evaluated per point and stored as vertex attributes.
+ *
+ * @typedef {object} BufferPointStyle
+ * @property {number|function(BufferPoint): number} radius Radius of the fill, in pixels.
+ * @property {Color|function(BufferPoint): Color} color
+ * @property {Color|function(BufferPoint): Color} outlineColor
+ * @property {number|function(BufferPoint): number} outlineWidth Width of the outline, in pixels.
+ * @property {BlendOption} _blendOption
+ * @property {number} _zIndex
+ * @property {boolean} _hasStyleCallbacks
+ * @property {number} _styleVersion
+ * @property {function(BufferPoint, BufferPointStyleResult): BufferPointStyleResult} _evaluatePoint
+ * @ignore
+ */
+
+/**
+ * @typedef {object} BufferPointStyleResult
+ * @property {boolean} show
+ * @property {number} radius
+ * @property {Color} color
+ * @property {Color} outlineColor
+ * @property {number} outlineWidth
+ * @ignore
+ */
+
 const { DirtyFlags } = BufferPrimitiveCollection;
+
+/**
+ * Distance, in meters, by which the bounding volume of a depth-offset command
+ * extends toward the camera, so the fitted near plane leaves room for the offset.
+ * @ignore
+ */
+const DEPTH_OFFSET_NEAR_HEADROOM = 1.0;
 
 /**
  * TODO(PR#13211): Need 'keyof' syntax to avoid duplicating attribute names.
@@ -67,8 +106,19 @@ const BufferPointAttributeLocations = {
  * @property {VertexArray} [vertexArray]
  * @property {Record<string, TypedArray>} [attributeArrays]
  * @property {RenderState} [renderState]
+ * @property {RenderState} [translucentRenderState]
  * @property {ShaderProgram} [shaderProgram]
+ * @property {ShaderProgram} [translucentShaderProgram]
+ * @property {Record<string, function(): *>} [uniformMap]
+ * @property {boolean} [useStyleUniforms]
+ * @property {boolean} [useDepthOffset]
+ * @property {BlendOption} [blendOption]
+ * @property {number} [styleVersion]
  * @property {DrawCommand} [command]
+ * @property {DrawCommand} [translucentCommand]
+ * @property {BoundingSphere} [depthOffsetBoundingVolume]
+ * @property {BufferPointCollection} [collection]
+ * @property {BufferPrimitiveChangeTracker} [changeTracker]
  * @property {Function} destroy
  * @ignore
  */
@@ -76,6 +126,13 @@ const BufferPointAttributeLocations = {
 // Scratch variables.
 const point = new BufferPoint();
 const material = new BufferPointMaterial();
+const pointStyle = {
+  show: true,
+  radius: 0,
+  color: Color.WHITE,
+  outlineColor: Color.WHITE,
+  outlineWidth: 0,
+};
 const pickColor = new Color();
 const cartesian = new Cartesian3();
 const encodedCartesian = new EncodedCartesian3();
@@ -84,16 +141,47 @@ const encodedCartesian = new EncodedCartesian3();
  * @param {BufferPointCollection} collection
  * @param {FrameState} frameState
  * @param {BufferPointRenderContext} [renderContext]
+ * @param {BufferPointStyle} [style] Must be the same object on every call with a given render context.
  * @returns {BufferPointRenderContext}
  * @ignore
  */
-function renderBufferPointCollection(collection, frameState, renderContext) {
+function renderBufferPointCollection(
+  collection,
+  frameState,
+  renderContext,
+  style,
+) {
   const context = frameState.context;
-  renderContext = renderContext || { destroy: destroyRenderContext };
+  renderContext = renderContext || {
+    destroy: destroyRenderContext,
+    collection,
+    changeTracker: collection._addChangeTracker(),
+  };
+  const tracker = renderContext.changeTracker;
   const useFloat64 = collection._positionDatatype === ComponentDatatype.DOUBLE;
   const attributeLocations = useFloat64
     ? BufferPointAttributeLocationsFloat64
     : BufferPointAttributeLocations;
+  const useStyleUniforms = defined(style) && !style._hasStyleCallbacks;
+  const useStyleAttributes = defined(style) && style._hasStyleCallbacks;
+  if (useStyleAttributes && tracker.flags & DirtyFlags.GEOMETRY) {
+    tracker.flags |= DirtyFlags.PROPERTIES;
+  }
+
+  // Re-evaluates every point for this render context only; other consumers of
+  // the collection keep their own change trackers.
+  const styleModeChanged =
+    defined(renderContext.useStyleUniforms) &&
+    renderContext.useStyleUniforms !== useStyleUniforms;
+  const styleChanged =
+    useStyleAttributes && renderContext.styleVersion !== style._styleVersion;
+  if (styleModeChanged || styleChanged) {
+    tracker.offset = 0;
+    tracker.count = collection.primitiveCount;
+    tracker.flags |= DirtyFlags.PROPERTIES;
+    tracker.full = true;
+  }
+  renderContext.styleVersion = style?._styleVersion;
 
   if (!defined(renderContext.attributeArrays)) {
     const featureCountMax = collection.primitiveCountMax;
@@ -111,26 +199,22 @@ function renderBufferPointCollection(collection, frameState, renderContext) {
     };
   }
 
-  if (
-    collection._dirtyCount > 0 &&
-    collection._dirtyFlags & DirtyFlags.PROPERTIES
-  ) {
+  if (tracker.count > 0 && tracker.flags & DirtyFlags.PROPERTIES) {
     const { attributeArrays } = renderContext;
 
     const pickColorArray = attributeArrays.pickColor;
     const showSizeColorAlphaArray = attributeArrays.showSizeColorAlpha;
     const outlineWidthColorAlphaArray = attributeArrays.outlineWidthColorAlpha;
 
-    const { _dirtyOffset, _dirtyCount } = collection;
+    const { offset, count, full } = tracker;
 
-    for (let i = _dirtyOffset, il = _dirtyOffset + _dirtyCount; i < il; i++) {
+    for (let i = offset, il = offset + count; i < il; i++) {
       collection.get(i, point);
 
-      if (!point._dirty) {
+      if (!full && !point._dirty) {
         continue;
       }
 
-      point.getMaterial(material);
       Color.fromRgba(point._pickId, pickColor);
 
       pickColorArray[i * 4] = Color.floatToByte(pickColor.red);
@@ -138,39 +222,56 @@ function renderBufferPointCollection(collection, frameState, renderContext) {
       pickColorArray[i * 4 + 2] = Color.floatToByte(pickColor.blue);
       pickColorArray[i * 4 + 3] = Color.floatToByte(pickColor.alpha);
 
-      showSizeColorAlphaArray[i * 4] = point.show ? 1 : 0;
-      showSizeColorAlphaArray[i * 4 + 1] = material.size;
-      showSizeColorAlphaArray[i * 4 + 2] = AttributeCompression.encodeRGB8(
-        material.color,
-      );
-      showSizeColorAlphaArray[i * 4 + 3] = material.color.alpha;
+      // Global style values are uniforms, so only visibility is stored per point.
+      if (useStyleUniforms) {
+        showSizeColorAlphaArray[i * 4] = point.show ? 1 : 0;
+        continue;
+      }
 
-      outlineWidthColorAlphaArray[i * 3] = material.outlineWidth;
-      outlineWidthColorAlphaArray[i * 3 + 1] = AttributeCompression.encodeRGB8(
-        // When outlineWidth=0, overwrite outlineColor to prevent subpixel bleeding.
-        material.outlineWidth > 0 ? material.outlineColor : material.color,
-      );
-      outlineWidthColorAlphaArray[i * 3 + 2] =
-        // When outlineWidth=0, overwrite outlineAlpha to prevent subpixel bleeding.
-        material.outlineWidth > 0
-          ? material.outlineColor.alpha
-          : material.color.alpha;
+      let show, size, color, outlineColor, outlineWidth;
+      if (useStyleAttributes) {
+        style._evaluatePoint(point, pointStyle);
+        show = pointStyle.show;
+        size = 2.0 * pointStyle.radius;
+        color = pointStyle.color;
+        outlineColor = pointStyle.outlineColor;
+        outlineWidth = pointStyle.outlineWidth;
+      } else {
+        point.getMaterial(material);
+        show = point.show;
+        size = material.size;
+        color = material.color;
+        outlineColor = material.outlineColor;
+        outlineWidth = material.outlineWidth;
+      }
+
+      // When outlineWidth=0, use the fill color to prevent subpixel bleeding.
+      if (outlineWidth <= 0) {
+        outlineColor = color;
+      }
+
+      showSizeColorAlphaArray[i * 4] = show ? 1 : 0;
+      showSizeColorAlphaArray[i * 4 + 1] = size;
+      showSizeColorAlphaArray[i * 4 + 2] =
+        AttributeCompression.encodeRGB8(color);
+      showSizeColorAlphaArray[i * 4 + 3] = color.alpha;
+
+      outlineWidthColorAlphaArray[i * 3] = outlineWidth;
+      outlineWidthColorAlphaArray[i * 3 + 1] =
+        AttributeCompression.encodeRGB8(outlineColor);
+      outlineWidthColorAlphaArray[i * 3 + 2] = outlineColor.alpha;
     }
   }
 
   // Fast path for position-only updates.
-  if (
-    collection._dirtyCount > 0 &&
-    collection._dirtyFlags & DirtyFlags.GEOMETRY &&
-    useFloat64
-  ) {
+  if (tracker.count > 0 && tracker.flags & DirtyFlags.GEOMETRY && useFloat64) {
     const { attributeArrays } = renderContext;
-    const { _dirtyOffset, _dirtyCount } = collection;
+    const { offset, count, full } = tracker;
 
-    for (let i = _dirtyOffset, il = _dirtyOffset + _dirtyCount; i < il; i++) {
+    for (let i = offset, il = offset + count; i < il; i++) {
       collection.get(i, point);
 
-      if (!point._dirty) {
+      if (!full && !point._dirty) {
         continue;
       }
 
@@ -262,10 +363,7 @@ function renderBufferPointCollection(collection, frameState, renderContext) {
         },
       ],
     });
-  } else if (
-    collection._dirtyCount > 0 &&
-    collection._dirtyFlags & DirtyFlags.PROPERTIES
-  ) {
+  } else if (tracker.count > 0 && tracker.flags & DirtyFlags.PROPERTIES) {
     // Update all vertex attributes.
     for (const key in attributeLocations) {
       if (Object.hasOwn(attributeLocations, key)) {
@@ -273,15 +371,12 @@ function renderBufferPointCollection(collection, frameState, renderContext) {
         renderContext.vertexArray.copyAttributeFromRange(
           attributeLocations[attribute],
           renderContext.attributeArrays[attribute],
-          collection._dirtyOffset,
-          collection._dirtyCount,
+          tracker.offset,
+          tracker.count,
         );
       }
     }
-  } else if (
-    collection._dirtyCount > 0 &&
-    collection._dirtyFlags & DirtyFlags.GEOMETRY
-  ) {
+  } else if (tracker.count > 0 && tracker.flags & DirtyFlags.GEOMETRY) {
     // Fast path for geometry-only updates.
 
     /** @type {BufferPointAttribute[]} */
@@ -293,76 +388,168 @@ function renderBufferPointCollection(collection, frameState, renderContext) {
       renderContext.vertexArray.copyAttributeFromRange(
         attributeLocations[attribute],
         renderContext.attributeArrays[attribute],
-        collection._dirtyOffset,
-        collection._dirtyCount,
+        tracker.offset,
+        tracker.count,
       );
     }
   }
 
-  const pass =
-    collection._blendOption === BlendOption.OPAQUE
-      ? Pass.OPAQUE
-      : Pass.TRANSLUCENT;
+  const blendOption = defined(style)
+    ? style._blendOption
+    : collection._blendOption;
+  // Drawn once per pass; each pass discards the fragments of the other.
+  const opaqueAndTranslucent =
+    blendOption === BlendOption.OPAQUE_AND_TRANSLUCENT;
 
-  if (defined(renderContext.command) && renderContext.command.pass !== pass) {
-    RenderState.removeFromCache(renderContext.renderState);
-    renderContext.renderState = undefined;
-    renderContext.command = undefined;
+  if (
+    defined(renderContext.renderState) &&
+    renderContext.blendOption !== blendOption
+  ) {
+    releaseRenderStates(renderContext);
   }
 
   if (!defined(renderContext.renderState)) {
+    const depthTest = {
+      enabled: true,
+      // Vector primitives sharing a collection draw at equal depths; later ones draw on top.
+      func: defined(style) ? WebGLConstants.LEQUAL : WebGLConstants.LESS,
+    };
     renderContext.renderState = RenderState.fromCache({
       blending:
-        pass === Pass.OPAQUE
-          ? BlendingState.DISABLED
-          : BlendingState.ALPHA_BLEND,
-      depthTest: { enabled: true },
+        blendOption === BlendOption.TRANSLUCENT
+          ? BlendingState.ALPHA_BLEND
+          : BlendingState.DISABLED,
+      depthTest,
     });
+    if (opaqueAndTranslucent) {
+      renderContext.translucentRenderState = RenderState.fromCache({
+        blending: BlendingState.ALPHA_BLEND,
+        depthTest,
+        depthMask: false,
+      });
+    }
   }
 
+  const useDepthOffset = defined(style) && style._zIndex !== 0;
+  if (
+    defined(renderContext.shaderProgram) &&
+    (renderContext.useStyleUniforms !== useStyleUniforms ||
+      renderContext.useDepthOffset !== useDepthOffset ||
+      renderContext.blendOption !== blendOption)
+  ) {
+    releaseShaderPrograms(renderContext);
+    renderContext.uniformMap = undefined;
+  }
+  renderContext.blendOption = blendOption;
+
   if (!defined(renderContext.shaderProgram)) {
+    const vertexDefines = [];
+    if (useFloat64) {
+      vertexDefines.push("USE_FLOAT64");
+    }
+    if (useStyleUniforms) {
+      vertexDefines.push("USE_STYLE");
+      renderContext.uniformMap = {
+        u_color: () => style.color,
+        u_outlineColor: () => style.outlineColor,
+        u_pixelSize: () => 2.0 * /** @type {number} */ (style.radius),
+        u_outlineWidth: () => style.outlineWidth,
+      };
+    }
+    // Points are offset only through the logarithmic depth the fragment shader writes.
+    /** @type {string[]} */
+    const fragmentDefines = [];
+    if (useDepthOffset) {
+      renderContext.uniformMap ??= {};
+      VectorPrimitive._addDepthOffset(
+        style,
+        fragmentDefines,
+        renderContext.uniformMap,
+      );
+    }
+    renderContext.useStyleUniforms = useStyleUniforms;
+    renderContext.useDepthOffset = useDepthOffset;
+
+    const vertexShaderSource = new ShaderSource({
+      sources: [BufferPointMaterialVS],
+      defines: vertexDefines,
+    });
     renderContext.shaderProgram = ShaderProgram.fromCache({
       context,
-      vertexShaderSource: new ShaderSource({
-        sources: [BufferPointMaterialVS],
-        defines: useFloat64 ? ["USE_FLOAT64"] : [],
-      }),
+      vertexShaderSource,
       fragmentShaderSource: new ShaderSource({
         sources: [BufferPointMaterialFS],
+        defines: opaqueAndTranslucent
+          ? [...fragmentDefines, "OPAQUE_PASS"]
+          : fragmentDefines,
       }),
       attributeLocations,
     });
+    if (opaqueAndTranslucent) {
+      renderContext.translucentShaderProgram = ShaderProgram.fromCache({
+        context,
+        vertexShaderSource,
+        fragmentShaderSource: new ShaderSource({
+          sources: [BufferPointMaterialFS],
+          defines: [...fragmentDefines, "TRANSLUCENT_PASS"],
+        }),
+        attributeLocations,
+      });
+    }
+  }
+
+  if (useDepthOffset) {
+    renderContext.depthOffsetBoundingVolume = BoundingSphere.clone(
+      collection.boundingVolume,
+      renderContext.depthOffsetBoundingVolume,
+    );
+    renderContext.depthOffsetBoundingVolume.radius +=
+      DEPTH_OFFSET_NEAR_HEADROOM;
   }
 
   if (!defined(renderContext.command)) {
-    renderContext.command = new DrawCommand({
+    const commandOptions = {
       vertexArray: renderContext.vertexArray,
-      renderState: renderContext.renderState,
-      shaderProgram: renderContext.shaderProgram,
+      uniformMap: renderContext.uniformMap,
       primitiveType: PrimitiveType.POINTS,
-      pass,
       pickId: collection._allowPicking ? "v_pickColor" : undefined,
       owner: collection,
       count: collection.primitiveCount,
       modelMatrix: collection.modelMatrix, // shared reference
-      boundingVolume: collection.boundingVolume, // shared reference
+      boundingVolume: useDepthOffset
+        ? renderContext.depthOffsetBoundingVolume
+        : collection.boundingVolume, // shared reference
       debugShowBoundingVolume: collection.debugShowBoundingVolume,
+    };
+    renderContext.command = new DrawCommand({
+      ...commandOptions,
+      renderState: renderContext.renderState,
+      shaderProgram: renderContext.shaderProgram,
+      pass:
+        blendOption === BlendOption.TRANSLUCENT
+          ? Pass.TRANSLUCENT
+          : Pass.OPAQUE,
     });
+    if (opaqueAndTranslucent) {
+      renderContext.translucentCommand = new DrawCommand({
+        ...commandOptions,
+        renderState: renderContext.translucentRenderState,
+        shaderProgram: renderContext.translucentShaderProgram,
+        pass: Pass.TRANSLUCENT,
+      });
+    }
   }
 
-  const command = renderContext.command;
-
-  if (command.count !== collection.primitiveCount) {
+  const commands = opaqueAndTranslucent
+    ? [renderContext.command, renderContext.translucentCommand]
+    : [renderContext.command];
+  for (const command of commands) {
     command.count = collection.primitiveCount;
-  }
-
-  if (command.debugShowBoundingVolume !== collection.debugShowBoundingVolume) {
     command.debugShowBoundingVolume = collection.debugShowBoundingVolume;
+    frameState.commandList.push(command);
   }
 
-  frameState.commandList.push(command);
-
-  collection._makeClean();
+  collection._makeClean(tracker);
 
   return renderContext;
 }
@@ -375,17 +562,44 @@ function renderBufferPointCollection(collection, frameState, renderContext) {
 function destroyRenderContext() {
   const context = /** @type {BufferPointRenderContext} */ (this);
 
+  context.collection._removeChangeTracker(context.changeTracker);
+
   if (defined(context.vertexArray)) {
     context.vertexArray.destroy();
   }
 
-  if (defined(context.shaderProgram)) {
-    context.shaderProgram.destroy();
-  }
+  releaseShaderPrograms(context);
+  releaseRenderStates(context);
+}
 
-  if (defined(context.renderState)) {
-    RenderState.removeFromCache(context.renderState);
+/**
+ * @param {BufferPointRenderContext} renderContext
+ * @ignore
+ */
+function releaseShaderPrograms(renderContext) {
+  renderContext.shaderProgram?.destroy();
+  renderContext.translucentShaderProgram?.destroy();
+  renderContext.shaderProgram = undefined;
+  renderContext.translucentShaderProgram = undefined;
+  renderContext.command = undefined;
+  renderContext.translucentCommand = undefined;
+}
+
+/**
+ * @param {BufferPointRenderContext} renderContext
+ * @ignore
+ */
+function releaseRenderStates(renderContext) {
+  if (defined(renderContext.renderState)) {
+    RenderState.removeFromCache(renderContext.renderState);
   }
+  if (defined(renderContext.translucentRenderState)) {
+    RenderState.removeFromCache(renderContext.translucentRenderState);
+  }
+  renderContext.renderState = undefined;
+  renderContext.translucentRenderState = undefined;
+  renderContext.command = undefined;
+  renderContext.translucentCommand = undefined;
 }
 
 export default renderBufferPointCollection;

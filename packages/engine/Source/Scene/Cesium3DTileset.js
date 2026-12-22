@@ -39,6 +39,7 @@ import BlendOption from "./BlendOption.js";
 import Cesium3DTile from "./Cesium3DTile.js";
 import Cesium3DTileColorBlendMode from "./Cesium3DTileColorBlendMode.js";
 import Cesium3DTileContentState from "./Cesium3DTileContentState.js";
+import FeatureLayerCollection from "./FeatureLayerCollection.js";
 import Cesium3DTilesetMetadata from "./Cesium3DTilesetMetadata.js";
 import Cesium3DTileOptimizations from "./Cesium3DTileOptimizations.js";
 import Cesium3DTilePass from "./Cesium3DTilePass.js";
@@ -124,6 +125,7 @@ import ImageryLayerCollection from "./ImageryLayerCollection.js";
  * @property {boolean} [vectorClassificationOnly=false] Indicates that only the tileset's vector tiles should be used for classification.
  * @property {boolean} [vectorKeepDecodedPositions=false] Whether vector tiles should keep decoded positions in memory. This is used with {@link Cesium3DTileFeature.getPolylinePositions}.
  * @property {BlendOption} [vectorBlendOption=BlendOption.TRANSLUCENT] Determines how vector primitives in the tileset are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}; {@link BlendOption.OPAQUE_AND_TRANSLUCENT} is not supported.
+ * @property {boolean} [vectorGeoJson=false] Whether GeoJSON content is loaded as vector primitives instead of as a model. Vector primitives fill polygons, where the model draws only their outlines.
  * @property {string|number} [featureIdLabel="featureId_0"] Label of the feature ID set to use for picking and styling. For EXT_mesh_features, this is the feature ID's label property, or "featureId_N" (where N is the index in the featureIds array) when not specified. EXT_feature_metadata did not have a label field, so such feature ID sets are always labeled "featureId_N" where N is the index in the list of all feature Ids, where feature ID attributes are listed before feature ID textures. If featureIdLabel is an integer N, it is converted to the string "featureId_N" automatically. If both per-primitive and per-instance feature IDs are present, the instance feature IDs take priority.
  * @property {string|number} [instanceFeatureIdLabel="instanceFeatureId_0"] Label of the instance feature ID set used for picking and styling. If instanceFeatureIdLabel is set to an integer N, it is converted to the string "instanceFeatureId_N" automatically. If both per-primitive and per-instance feature IDs are present, the instance feature IDs take priority.
  * @property {boolean} [showCreditsOnScreen=false] Whether to display the credits of this tileset on screen.
@@ -229,10 +231,89 @@ function Cesium3DTileset(options) {
   this._tilesetUpAxis = undefined; // Up axis of a glTF tileset, applied to the root tile transform
   this._cache = new Cesium3DTilesetCache();
   this._releaseCandidateTiles = new Set();
-  this._processingQueue = [];
-  this._selectedTiles = [];
   this._emptyTiles = [];
+
+  /**
+   * The tiles that are 'selected' by the traversal.
+   *
+   * During the 'Cesium3DTileset.update' call, the tile traversal is
+   * executed. This includes the execution of the 'selectTiles'
+   * function of the traversal (which exists in different forms,
+   * depending on the traversal - but it's not really an interface,
+   * just different functions).
+   *
+   * The 'selectTiles' function will first clear this list of
+   * selected tiles, and then fill it with the tiles that are
+   * 'selected'.
+   *
+   * (This usually/roughly  means that they are in the view frustum
+   * and have the right level of detail, but the details may vary)
+   *
+   * Some of these tiles may also be moved into the '_requestedTiles'
+   * as part of the traversal.
+   *
+   * @type {Cesium3DTile[]}
+   */
+  this._selectedTiles = [];
+
+  /**
+   * Tiles that are 'requested' according to the traversal.
+   *
+   * This is usually a subset of the '_selectedTiles': The list
+   * of requested tiles is cleared at the beginning of the traversal,
+   * and then some tiles that are 'selected' will also be added to
+   * these 'requested' tiles.
+   *
+   * There is no clear definition of what a 'requested' tile is.
+   * It roughly means that ~"their content has to be loaded".
+   * The tiles are added to this list, usually in a function
+   * called 'loadTile', which is literally saying that the tile
+   * is added to this list "if appropriate".
+   *
+   * The important point is that AFTER the traversal, the
+   * contents of these tiles will be loaded, meaning that
+   * 'Cesium3DTile.requestContent' will be called for them,
+   * and they will be added to the '_requestedTilesInFlight'.
+   *
+   * (Once the content is loaded, the tiles will be added to
+   * the '_processingQueue');
+   *
+   * @type {Cesium3DTile[]}
+   */
   this._requestedTiles = [];
+
+  /**
+   * The tiles for which a content request is currently "in flight".
+   *
+   * This list is filled with tiles from the '_requestedTiles'
+   * in each frame. Tiles are removed from this list after each
+   * frame (when 'cancelOutOfViewRequests' is called), if their
+   * '_contentState' is no longer 'LOADING'.
+   *
+   * So a tile being in this list roughly means that its content
+   * is currently being loaded.
+   *
+   * @type {Cesium3DTile[]}
+   */
+  this._requestedTilesInFlight = [];
+
+  /**
+   * The tiles that are currently being processed.
+   *
+   * These are the tiles that have been 'selected' and 'requested'
+   * and whose content was eventually obtained. Before the next
+   * rendering pass, these tiles will be "processed", meaning that
+   * their 'Cesium3DTile.process' method will be called.
+   *
+   * This mainly means that the 'Cesium3DTileContent.update' function
+   * of their content is called, loading data and creating WebGL
+   * resources and doing other random stuff, which eventually leads
+   * to the tile moving from the 'PROCESSING' state into the 'READY' state.
+   *
+   * @type {Cesium3DTile[]}
+   */
+  this._processingQueue = [];
+
   this._selectedTilesToStyle = [];
   this._loadTimestamp = undefined;
   this._timeSinceLoad = 0.0;
@@ -255,6 +336,10 @@ function Cesium3DTileset(options) {
 
   this._maximumScreenSpaceError = options.maximumScreenSpaceError ?? 16;
   this._memoryAdjustedScreenSpaceError = this._maximumScreenSpaceError;
+  // Set when memoryAdjustedScreenSpaceError is raised to fit the memory limit, along with the
+  // view matrix at that time. See processTiles.
+  this._memoryAdjustedScreenSpaceErrorHeld = false;
+  this._memoryAdjustedScreenSpaceErrorViewMatrix = new Matrix4();
 
   this._cacheBytes = options.cacheBytes ?? 512 * 1024 * 1024;
   //>>includeStart('debug', pragmas.debug);
@@ -288,8 +373,6 @@ function Cesium3DTileset(options) {
   for (let i = 0; i < Cesium3DTilePass.NUMBER_OF_PASSES; ++i) {
     this._statisticsPerPass[i] = new Cesium3DTilesetStatistics();
   }
-
-  this._requestedTilesInFlight = [];
 
   this._maximumPriority = {
     foveatedFactor: -Number.MAX_VALUE,
@@ -375,6 +458,8 @@ function Cesium3DTileset(options) {
 
   this._vectorBlendOption =
     options.vectorBlendOption ?? BlendOption.TRANSLUCENT;
+
+  this._vectorGeoJson = options.vectorGeoJson ?? false;
 
   /**
    * The collection of <code>ImageryLayer</code> objects providing 2D georeferenced
@@ -1127,6 +1212,8 @@ function Cesium3DTileset(options) {
   // like tileset.metadata and tileset.schema will delegate to this object.
   this._metadataExtension = undefined;
 
+  this._featureLayers = new FeatureLayerCollection();
+
   this._customShader = options.customShader;
 
   let featureIdLabel = options.featureIdLabel ?? "featureId_0";
@@ -1141,6 +1228,34 @@ function Cesium3DTileset(options) {
     instanceFeatureIdLabel = `instanceFeatureId_${instanceFeatureIdLabel}`;
   }
   this._instanceFeatureIdLabel = instanceFeatureIdLabel;
+
+  /**
+   * The function that determines which inner contents of a conditional
+   * contents object are currently active.
+   *
+   * See the setter of this property for details.
+   *
+   * @type {Function|undefined}
+   * @private
+   */
+  this._conditionalContentUriCondition = undefined;
+
+  /**
+   * The array that was fetched from the 3DTILES_content_conditional.dimensions
+   * extension, if the extension was present.
+   *
+   * Each object in the array has a `name:string` property for the name of
+   * the dimension, and a `keySet:string[]` property containing all values
+   * that appear in that dimension.
+   *
+   * For now, this only serves as an indicator of whether the extension was
+   * present. Functions for querying these dimensions (e.g. to display UI
+   * components for the available dimensions and their key set) may be
+   * added later.
+   *
+   * @type {object[]|undefined}
+   */
+  this._conditionalContentsDimensions = undefined;
 }
 
 Object.defineProperties(Cesium3DTileset.prototype, {
@@ -1483,6 +1598,25 @@ Object.defineProperties(Cesium3DTileset.prototype, {
   },
 
   /**
+   * The tileset's feature layers: named sets of features defined by its data. Hide a
+   * layer to skip loading and rendering its tiles. Currently created from the root
+   * tileset JSON's 3D Tiles 1.1 groups, one layer per group. A tile inherits its parent
+   * tile's layer, including across external tilesets. If the parent has no layer, the
+   * tile uses the layer created from its content's group.
+   *
+   * @memberof Cesium3DTileset.prototype
+   * @type {FeatureLayerCollection}
+   * @readonly
+   *
+   * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+   */
+  featureLayers: {
+    get: function () {
+      return this._featureLayers;
+    },
+  },
+
+  /**
    * The tileset's schema, groups, tileset metadata and other details from the
    * 3DTILES_metadata extension or a 3D Tiles 1.1 tileset JSON. This getter is
    * for internal use by other classes.
@@ -1578,6 +1712,7 @@ Object.defineProperties(Cesium3DTileset.prototype, {
 
       this._maximumScreenSpaceError = value;
       this._memoryAdjustedScreenSpaceError = value;
+      this._memoryAdjustedScreenSpaceErrorHeld = false;
     },
   },
 
@@ -1620,6 +1755,7 @@ Object.defineProperties(Cesium3DTileset.prototype, {
       //>>includeEnd('debug');
 
       this._cacheBytes = value;
+      this._memoryAdjustedScreenSpaceErrorHeld = false;
     },
   },
 
@@ -1652,6 +1788,7 @@ Object.defineProperties(Cesium3DTileset.prototype, {
       //>>includeEnd('debug');
 
       this._maximumCacheOverflowBytes = value;
+      this._memoryAdjustedScreenSpaceErrorHeld = false;
     },
   },
 
@@ -2102,6 +2239,23 @@ Object.defineProperties(Cesium3DTileset.prototype, {
   },
 
   /**
+   * Whether GeoJSON content is loaded as vector primitives instead of as a model.
+   *
+   * @memberof Cesium3DTileset.prototype
+   *
+   * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+   *
+   * @type {boolean}
+   * @default false
+   * @readonly
+   */
+  vectorGeoJson: {
+    get: function () {
+      return this._vectorGeoJson;
+    },
+  },
+
+  /**
    * Determines whether the credits of the tileset will be displayed on the screen
    *
    * @memberof Cesium3DTileset.prototype
@@ -2190,6 +2344,65 @@ Object.defineProperties(Cesium3DTileset.prototype, {
       this._instanceFeatureIdLabel = value;
     },
   },
+
+  /**
+   * The function that determines which inner contents of a conditional content
+   * should be active.
+   *
+   * This is a function that receives one of the "keys" from the top-level
+   * extension object, and returns whether the corresponding URI should
+   * be currently active.
+   *
+   * The function may be called many times from the "update" function of
+   * the conditional content, meaning that it should not perform any complex
+   * computations or queries.
+   *
+   * @example
+   * // A structure that holds information about the conditional
+   * // contents that should currently be "active". If contains
+   * // the properties that correspond to the 'dimensions' that
+   * // are found in the top-level 3DTILES_content_conditional
+   * // extension object, with the value that they must have for
+   * // one content to be "active"
+   * const requiredKeys = {
+   *   exampleTimeStamp: "2026-11-21",
+   *   exampleRevision = "2"
+   * }
+   * // A simple function that serves as the URI condition for
+   * // the conditional content: It checks if all properties
+   * // from the given keys match the required keys, exactly.
+   * // More complex conditions (e.g. combining properties
+   * // with boolean operators, or checking the ranges of
+   * // values in the given keys) may be implemented similarly.
+   * const conditionalContentUriCondition = (keys) => {
+   *   for (const key of Object.keys(keys)) {
+   *     const requiredValue = requiredKeys[key];
+   *     const value = keys[key];
+   *     if (value !== requiredValue) {
+   *       return false;
+   *     }
+   *   }
+   *   return true;
+   * };
+   * tileset.conditionalContentUriCondition = conditionalContentUriCondition;
+   *
+   * @memberof Cesium3DTileset.prototype
+   * @type {Function|undefined}
+   * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+   */
+  conditionalContentUriCondition: {
+    get: function () {
+      return this._conditionalContentUriCondition;
+    },
+    set: function (value) {
+      if (defined(value) && !defined(this._conditionalContentsDimensions)) {
+        console.log(
+          "This tileset does not contain the 3DTILES_content_conditional extension. The given function will not have an effect.",
+        );
+      }
+      this._conditionalContentUriCondition = value;
+    },
+  },
 });
 
 /**
@@ -2227,12 +2440,14 @@ Cesium3DTileset.fromIonAssetId = async function (assetId, options) {
  * Creates a {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification|3D Tiles tileset},
  * used for streaming massive heterogeneous 3D geospatial datasets.
  *
- * @param {Resource|string} url The url to a tileset JSON file.
+ * @param {Resource|string} url The url to a tileset JSON file, or to a glTF JSON file with the <code>3DTILES_tileset</code> extension.
  * @param {Cesium3DTileset.ConstructorOptions} [options] An object describing initialization options
  * @returns {Promise<Cesium3DTileset>}
  *
  * @exception {RuntimeError} When the tileset asset version is not 0.0, 1.0, or 1.1,
  * or when the tileset contains a required extension that is not supported.
+ * @exception {RuntimeError} When a glTF tileset's asset version is not 2.1,
+ * or when it contains a required extension that is not supported.
  *
  * @see Cesium3DTileset#fromIonAssetId
  *
@@ -2245,6 +2460,13 @@ Cesium3DTileset.fromIonAssetId = async function (assetId, options) {
  * } catch (error) {
  *   console.error(`Error creating tileset: ${error}`);
  * }
+ *
+ * @example
+ * // Load a 3D Tiles 2.0 tileset
+ * const tileset = await Cesium.Cesium3DTileset.fromUrl(
+ *   "http://localhost:8002/tilesets/Seattle/root.tileset.gltf"
+ * );
+ * scene.primitives.add(tileset);
  *
  * @example
  * // Common setting for the skipLevelOfDetail optimization
@@ -2279,6 +2501,24 @@ Cesium3DTileset.fromUrl = async function (url, options) {
   options = options ?? Frozen.EMPTY_OBJECT;
 
   const resource = Resource.createIfNeeded(url);
+  const tilesetJson = await Cesium3DTileset.loadJson(resource);
+  if (hasExtension(tilesetJson, "3DTILES_tileset")) {
+    return createTilesetFromGltf(resource, tilesetJson, options);
+  }
+  return createTilesetFromJson(resource, tilesetJson, options);
+};
+
+/**
+ * Creates a tileset from a parsed 3D Tiles tileset JSON.
+ *
+ * @param {Resource} resource The resource for the tileset JSON file.
+ * @param {object} tilesetJson The parsed tileset JSON.
+ * @param {Cesium3DTileset.ConstructorOptions} options An object describing initialization options
+ * @returns {Promise<Cesium3DTileset>}
+ *
+ * @private
+ */
+async function createTilesetFromJson(resource, tilesetJson, options) {
   let basePath;
   if (resource.extension === "json") {
     basePath = resource.getBaseUri(true);
@@ -2286,7 +2526,6 @@ Cesium3DTileset.fromUrl = async function (url, options) {
     basePath = "";
   }
 
-  const tilesetJson = await Cesium3DTileset.loadJson(resource);
   const metadataExtension = await processMetadataExtension(
     resource,
     tilesetJson,
@@ -2297,6 +2536,9 @@ Cesium3DTileset.fromUrl = async function (url, options) {
   tileset._url = resource.url;
   tileset._basePath = basePath;
   tileset._metadataExtension = metadataExtension;
+  // Layers must exist before tiles are created so tiles can resolve them.
+  tileset._featureLayers._addGroups(metadataExtension);
+  // TODO(#13900): add layers for each external tileset JSON's own groups.
   // Set these before loading the tileset since _geometricError
   // and _scaledGeometricError get accessed during tile creation
   tileset._geometricError = tilesetJson.geometricError;
@@ -2348,8 +2590,23 @@ Cesium3DTileset.fromUrl = async function (url, options) {
     tileset._initialClippingPlanesOriginMatrix,
   );
 
+  // Extract the information about the "dimensions" of the conditional contents,
+  // if present.
+  const hasConditionalContents = hasExtension(
+    tilesetJson,
+    "3DTILES_content_conditional",
+  );
+  if (hasConditionalContents) {
+    const conditionalContentsExtension =
+      tilesetJson.extensions["3DTILES_content_conditional"];
+    tileset._conditionalContentsDimensions =
+      conditionalContentsExtension.dimensions;
+  } else {
+    tileset._conditionalContentsDimensions = undefined;
+  }
+
   return tileset;
-};
+}
 
 /**
  * Creates a {@link https://github.com/CesiumGS/3d-tiles/tree/main/specification|3D Tiles tileset},
@@ -2364,26 +2621,32 @@ Cesium3DTileset.fromUrl = async function (url, options) {
  *
  * @see Cesium3DTileset#fromIonAssetId
  *
+ * @deprecated Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.148.1 and will be removed in 1.152. Use {@link Cesium3DTileset.fromUrl} instead.
  */
 Cesium3DTileset.fromGltf = async function (url, options) {
-  //>>includeStart('debug', pragmas.debug);
-  Check.defined("url", url);
-  //>>includeEnd('debug');
+  deprecationWarning(
+    "Cesium3DTileset.fromGltf",
+    "Cesium3DTileset.fromGltf was deprecated in CesiumJS 1.148.1 and will be removed in 1.152. Use Cesium3DTileset.fromUrl instead.",
+  );
+  return Cesium3DTileset.fromUrl(url, options);
+};
 
-  options = options ?? Frozen.EMPTY_OBJECT;
-
-  const resource = Resource.createIfNeeded(url);
+/**
+ * Creates a tileset from a parsed glTF JSON with the <code>3DTILES_tileset</code> extension.
+ *
+ * @param {Resource} resource The resource for the glTF JSON file.
+ * @param {object} gltfJson The parsed glTF JSON.
+ * @param {Cesium3DTileset.ConstructorOptions} options An object describing initialization options
+ * @returns {Cesium3DTileset}
+ *
+ * @private
+ */
+function createTilesetFromGltf(resource, gltfJson, options) {
   let basePath;
   if (resource.extension === "json") {
     basePath = resource.getBaseUri(true);
   } else if (resource.isDataUri) {
     basePath = "";
-  }
-
-  const gltfJson = await Cesium3DTileset.loadJson(resource);
-
-  if (!hasExtension(gltfJson, "3DTILES_tileset")) {
-    throw new DeveloperError("3DTILES_tileset extension is required.");
   }
 
   const tileset = new Cesium3DTileset(options);
@@ -2455,7 +2718,7 @@ Cesium3DTileset.fromGltf = async function (url, options) {
   );
 
   return tileset;
-};
+}
 
 /**
  * Provides a hook to override the method used to request the tileset json
@@ -2763,16 +3026,10 @@ function makeTileFromGltfNode(
   const implicitTilingExtension =
     nodeJson.extensions["3DTILES_implicit_tiling"];
   const { contentUri, subtreeUri } = implicitTilingExtension;
-  tileHeader.content.uri = contentUri
-    .replace("{right}", "{x}")
-    .replace("{forward}", "{y}")
-    .replace("{up}", "{z}");
+  tileHeader.content.uri = convertImplicitUriTemplate(contentUri);
   tileHeader.implicitTiling = implicitTilingExtension;
   tileHeader.implicitTiling.subtrees = {
-    uri: subtreeUri
-      .replace("{right}", "{x}")
-      .replace("{forward}", "{y}")
-      .replace("{up}", "{z}"),
+    uri: convertImplicitUriTemplate(subtreeUri),
   };
 
   const implicitTileset = new ImplicitTileset(
@@ -2817,6 +3074,25 @@ function makeTileFromGltfNode(
   tile.implicitTileset = implicitTileset;
   tile.implicitCoordinates = rootCoordinates;
   return tile;
+}
+
+/**
+ * Convert the axis variables of a <code>3DTILES_implicit_tiling</code> URI template,
+ * for both box and ellipsoid region subdivision, to <code>{x}</code>, <code>{y}</code>, and <code>{z}</code>.
+ *
+ * @param {string} uriTemplate The URI template
+ * @returns {string} The URI template using <code>{x}</code>, <code>{y}</code>, and <code>{z}</code>
+ *
+ * @private
+ */
+function convertImplicitUriTemplate(uriTemplate) {
+  return uriTemplate
+    .replace("{right}", "{x}")
+    .replace("{forward}", "{y}")
+    .replace("{up}", "{z}")
+    .replace("{longitude}", "{x}")
+    .replace("{latitude}", "{y}")
+    .replace("{height}", "{z}");
 }
 
 /**
@@ -3115,7 +3391,8 @@ Cesium3DTileset.prototype.prePassesUpdate = function (frameState) {
     return;
   }
 
-  processTiles(this, frameState);
+  const memoryExceeded = processTiles(this, frameState);
+  updateMemoryAdjustedScreenSpaceError(this, frameState, memoryExceeded);
 
   // Update clipping planes
   const clippingPlanes = this._clippingPlanes;
@@ -3313,8 +3590,9 @@ function processUpdateHeight(tileset, tile, frameState) {
 /**
  * Process tiles in the PROCESSING state so they will eventually move to the READY state.
  * @private
- * @param {Cesium3DTileset} tileset
- * @param {Cesium3DTile} tile
+ * @param {Cesium3DTileset} tileset The tileset whose tiles are processed.
+ * @param {FrameState} frameState The current frame state.
+ * @returns {boolean} <code>true</code> if processing stopped because the tileset ran out of memory.
  */
 function processTiles(tileset, frameState) {
   filterProcessingQueue(tileset);
@@ -3323,11 +3601,9 @@ function processTiles(tileset, frameState) {
   const { cacheBytes, maximumCacheOverflowBytes, statistics } = tileset;
   const cacheByteLimit = cacheBytes + maximumCacheOverflowBytes;
 
-  let memoryExceeded = false;
   for (let i = 0; i < tiles.length; ++i) {
     if (tileset.totalMemoryUsageInBytes > cacheByteLimit) {
-      memoryExceeded = true;
-      break;
+      return true;
     }
 
     const tile = tiles[i];
@@ -3344,14 +3620,46 @@ function processTiles(tileset, frameState) {
     }
   }
 
-  if (tileset.totalMemoryUsageInBytes < cacheBytes) {
+  return false;
+}
+
+/**
+ * Adjusts the screen space error so the number of tiles needed fits in memory.
+ *
+ * @private
+ * @param {Cesium3DTileset} tileset The tileset whose screen space error is adjusted.
+ * @param {FrameState} frameState The current frame state.
+ * @param {boolean} memoryExceeded Whether tile processing stopped because the tileset ran out of memory.
+ */
+function updateMemoryAdjustedScreenSpaceError(
+  tileset,
+  frameState,
+  memoryExceeded,
+) {
+  if (tileset._memoryAdjustedScreenSpaceErrorHeld) {
+    const viewChanged = !Matrix4.equals(
+      frameState.camera.viewMatrix,
+      tileset._memoryAdjustedScreenSpaceErrorViewMatrix,
+    );
+    if (viewChanged || tileset._modelMatrixChanged) {
+      tileset._memoryAdjustedScreenSpaceErrorHeld = false;
+    }
+  }
+
+  const memoryAvailable = tileset.totalMemoryUsageInBytes < tileset.cacheBytes;
+  if (memoryAvailable && !tileset._memoryAdjustedScreenSpaceErrorHeld) {
     decreaseScreenSpaceError(tileset);
-  } else if (memoryExceeded && tiles.length > 0) {
-    increaseScreenSpaceError(tileset);
+  } else if (memoryExceeded) {
+    increaseScreenSpaceError(tileset, frameState);
   }
 }
 
-function increaseScreenSpaceError(tileset) {
+/**
+ * @private
+ * @param {Cesium3DTileset} tileset
+ * @param {FrameState} frameState
+ */
+function increaseScreenSpaceError(tileset, frameState) {
   //>>includeStart('debug', pragmas.debug);
   oneTimeWarning(
     "increase-screenSpaceError",
@@ -3362,6 +3670,11 @@ function increaseScreenSpaceError(tileset) {
   //>>includeEnd('debug');
 
   tileset._memoryAdjustedScreenSpaceError *= 1.02;
+  tileset._memoryAdjustedScreenSpaceErrorHeld = true;
+  Matrix4.clone(
+    frameState.camera.viewMatrix,
+    tileset._memoryAdjustedScreenSpaceErrorViewMatrix,
+  );
   const tiles = tileset._processingQueue;
   for (let i = 0; i < tiles.length; ++i) {
     tiles[i].updatePriority();
@@ -4125,6 +4438,21 @@ Cesium3DTileset.prototype.hasExtension = function (extensionName) {
 };
 
 /**
+ * <code>true</code> if the tileset declares its content as vector data with
+ * <code>3DTILES_content_gltf_vector</code> (3D Tiles 1.1) or <code>3DTILES_tileset_vectors</code> (3D Tiles 2.0).
+ *
+ * @returns {boolean} <code>true</code> if the tileset is a vector tileset; otherwise, <code>false</code>.
+ *
+ * @private
+ */
+Cesium3DTileset.prototype.isVectorTileset = function () {
+  return (
+    this.hasExtension("3DTILES_content_gltf_vector") ||
+    this.hasExtension("3DTILES_tileset_vectors")
+  );
+};
+
+/**
  * Returns true if this object was destroyed; otherwise, false.
  * <br /><br />
  * If this object was destroyed, it should not be used; calling any function other than
@@ -4224,6 +4552,8 @@ Cesium3DTileset.supportedExtensions = {
   "3DTILES_bounding_volume_S2": true,
   "3DTILES_batch_table_hierarchy": true,
   "3DTILES_draco_point_compression": true,
+  "3DTILES_content_conditional": true,
+  CESIUM_mesh_vector: true,
   MAXAR_content_geojson: true,
 };
 
@@ -4245,16 +4575,19 @@ Cesium3DTileset.checkSupportedExtensions = function (extensionsRequired) {
   }
 };
 
+// Add each extension to the glTF types in @cesium/gltf; see the "Generated glTF types"
+// section of packages/gltf/README.md.
 Cesium3DTileset.supportedGltfExtensions = {
   "3DTILES_tileset": true,
   "3DTILES_implicit_tiling": true,
+  "3DTILES_shape_ellipsoid_region": true,
   EXT_geospatial_crs: true,
   EXT_geospatial_crs_wkid: true,
 };
 
 /**
- * Checks to see if a given extension is supported by Cesium3DTileset.fromGltf.
- * If the extension is not supported by Cesium3DTileset.fromGltf, it throws a RuntimeError.
+ * Checks to see if a given extension is supported for 3D Tiles 2.0 tilesets.
+ * If the extension is not supported, it throws a RuntimeError.
  *
  * @param {object} extensionsRequired The extensions we wish to check
  *

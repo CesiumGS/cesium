@@ -6,13 +6,9 @@ import BufferPolygon from "./BufferPolygon.js";
 import renderPolygons from "./renderBufferPolygonCollection.js";
 import BufferPolygonMaterial from "./BufferPolygonMaterial.js";
 
-/** @import BlendOption from "./BlendOption.js"; */
-/** @import { BoundingSphere } from "@cesium/core"; */
-/** @import { TypedArray } from "@cesium/core"; */
-/** @import { Matrix4 } from "@cesium/core"; */
+/** @import { Intersection, TypedArray } from "@cesium/core"; */
 /** @import FrameState from "./FrameState.js" */
-/** @import HeightReference from "./HeightReference.js"; */
-/** @import { ComponentDatatype } from "@cesium/core"; */
+/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
 
 const { DirtyFlags, Error } = BufferPrimitiveCollection;
 const { ERR_CAPACITY } = Error;
@@ -21,11 +17,7 @@ const polygonScratch = new BufferPolygon();
 
 /**
  * @typedef {object} BufferPolygonOptions
- * @property {Matrix4} [modelMatrix=Matrix4.IDENTITY] Transforms geometry from model to world coordinates.
- * @property {boolean} [show=true]
  * @property {BufferPolygonMaterial} [material=BufferPolygonMaterial.DEFAULT_MATERIAL]
- * @property {number} [featureId]
- * @property {object} [pickObject]
  * @property {TypedArray} [positions]
  * @property {TypedArray} [holes]
  * @property {TypedArray} [triangles]
@@ -34,24 +26,8 @@ const polygonScratch = new BufferPolygon();
 
 /**
  * @typedef {object} BufferPolygonCollectionOptions
- * @property {number} [primitiveCountMax=BufferPrimitiveCollection.DEFAULT_CAPACITY] Maximum number of polygons.
- * @property {number} [vertexCountMax=BufferPrimitiveCollection.DEFAULT_CAPACITY] Maximum number of vertices.
  * @property {number} [holeCountMax=BufferPrimitiveCollection.DEFAULT_CAPACITY] Maximum number of holes.
  * @property {number} [triangleCountMax=BufferPrimitiveCollection.DEFAULT_CAPACITY] Maximum number of triangles.
- * @property {ComponentDatatype} [positionDatatype=ComponentDatatype.DOUBLE] The component datatype used to store position values.
- * @property {boolean} [positionNormalized=false] When <code>true</code>, integer position values are treated as normalized,
- *   where the full integer range maps to [-1, 1] (signed) or [0, 1] (unsigned). Only relevant for integer position datatypes
- *   (BYTE, UNSIGNED_BYTE, SHORT, UNSIGNED_SHORT).
- * @property {boolean} [show=true]
- * @property {boolean} [allowPicking=true] When <code>true</code>, primitives are pickable with {@link Scene#pick}. When <code>false</code>, memory and initialization cost are lower.
- * @property {BoundingSphere} [boundingVolume] Bounding volume, in world space, for the collection. When
- *    unspecified, a bounding volume is computed automatically and updated when primitive positions change. When
- *    specified, users are responsible for updating bounding volume as needed. Pre-computing the bounding volume
- *    manually, and updating it only as needed, will improve performance for larger dynamic collections.
- * @property {boolean} [debugShowBoundingVolume=false]
- * @property {BlendOption} [blendOption=BlendOption.TRANSLUCENT] Determines how primitives in the collection are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}; {@link BlendOption.OPAQUE_AND_TRANSLUCENT} is not supported.
- * @property {HeightReference} [heightReference=HeightReference.NONE] When set to a clamping value, the
- *   collection is draped onto terrain and/or 3D Tiles, rather than drawn as geometry of its own.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
 
@@ -100,7 +76,7 @@ const polygonScratch = new BufferPolygon();
  */
 class BufferPolygonCollection extends BufferPrimitiveCollection {
   /**
-   * @param {BufferPolygonCollectionOptions} [options]
+   * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolygonCollectionOptions>} [options]
    */
   constructor(options = Frozen.EMPTY_OBJECT) {
     super(options);
@@ -243,7 +219,7 @@ class BufferPolygonCollection extends BufferPrimitiveCollection {
    * resized buffers must be large enough to hold every polygon.
    *
    * @param {BufferPolygonCollection} collection Source collection to copy.
-   * @param {BufferPolygonCollectionOptions} [options] Constructor options to override. Omitted options are inherited from the source collection.
+   * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolygonCollectionOptions>} [options] Constructor options to override. Omitted options are inherited from the source collection.
    * @param {function(BufferPolygon, number): boolean} [predicate] When provided, only polygons for which this returns <code>true</code> are copied. Surviving polygons are compacted into contiguous indices.
    * @returns {BufferPolygonCollection}
    * @override
@@ -255,7 +231,7 @@ class BufferPolygonCollection extends BufferPrimitiveCollection {
   }
 
   /**
-   * @param {BufferPolygonCollectionOptions} [options]
+   * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolygonCollectionOptions>} [options]
    * @returns {BufferPolygonCollection}
    * @override
    * @ignore
@@ -290,7 +266,7 @@ class BufferPolygonCollection extends BufferPrimitiveCollection {
    * calls, prefer to reuse a single BufferPolygon instance rather than
    * allocating a new instance on each call.
    *
-   * @param {BufferPolygonOptions} options
+   * @param {Intersection<BufferPrimitiveOptions, BufferPolygonOptions>} options
    * @param {BufferPolygon} result
    * @returns {BufferPolygon}
    * @override

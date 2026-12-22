@@ -1,9 +1,11 @@
 import { Cartesian3, Matrix4, Quaternion, defined } from "@cesium/core";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+
 /**
  * Gets the local transform of a glTF node as a column-major array of 16 numbers.
  *
- * @param {object} nodeJson The glTF node.
+ * @param {Gltf2.Node} nodeJson The glTF node.
  * @returns {number[]|undefined} The transform, or <code>undefined</code> if the node has no <code>matrix</code>, <code>translation</code>, <code>rotation</code>, or <code>scale</code>.
  *
  * @internal

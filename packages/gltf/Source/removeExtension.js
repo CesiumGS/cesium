@@ -1,11 +1,12 @@
 import { defined } from "@cesium/core";
-import ForEach from "./ForEach.js";
 import removeExtensionsUsed from "./removeExtensionsUsed.js";
+
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
 
 /**
  * Removes an extension from gltf.extensions, gltf.extensionsUsed, gltf.extensionsRequired, and any other objects in the glTF if it is present.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {string} extension The extension to remove.
  *
  * @returns {*} The extension data removed from gltf.extensions.
@@ -15,23 +16,16 @@ import removeExtensionsUsed from "./removeExtensionsUsed.js";
 function removeExtension(gltf, extension) {
   removeExtensionsUsed(gltf, extension); // Also removes from extensionsRequired
 
-  if (extension === "CESIUM_RTC") {
-    removeCesiumRTC(gltf);
-  }
-
   return removeExtensionAndTraverse(gltf, extension);
 }
 
-function removeCesiumRTC(gltf) {
-  ForEach.technique(gltf, function (technique) {
-    ForEach.techniqueUniform(technique, function (uniform) {
-      if (uniform.semantic === "CESIUM_RTC_MODELVIEW") {
-        uniform.semantic = "MODELVIEW";
-      }
-    });
-  });
-}
-
+/**
+ * @param {*} object
+ * @param {string} extension
+ * @returns {*}
+ *
+ * @private
+ */
 function removeExtensionAndTraverse(object, extension) {
   if (Array.isArray(object)) {
     const length = object.length;
