@@ -7,7 +7,7 @@ describe("Scene/SymbologyLayer", () => {
     expect(layer.symbolizers).toEqual([]);
     expect(layer.name).toBeUndefined();
     expect(layer.zIndex).toBe(0);
-    expect(layer.blendOption).toBe(BlendOption.TRANSLUCENT);
+    expect(layer.blendOption).toBe(BlendOption.OPAQUE_AND_TRANSLUCENT);
   });
 
   it("keeps values", function () {

@@ -8,7 +8,6 @@ import {
 } from "@cesium/core";
 import Expression from "./Expression.js";
 
-/** @import BlendOption from "./BlendOption.js"; */
 /** @import BufferPrimitive from "./BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js"; */
 /** @import VectorPrimitive from "./VectorPrimitive.js"; */
@@ -47,18 +46,11 @@ class Symbolizer {
    * @param {Map<number, Symbolizer>} symbolizersByRule The symbolizer of each rule index.
    * @param {function(*): number} matchRule Returns the index of the rule a feature matches, or -1.
    * @param {boolean} drawsAll Whether every feature matches one of the rules.
-   * @param {BlendOption} blendOption
    * @returns {VectorPrimitive|undefined}
    * @abstract
    * @ignore
    */
-  _createPrimitive(
-    collection,
-    symbolizersByRule,
-    matchRule,
-    drawsAll,
-    blendOption,
-  ) {
+  _createPrimitive(collection, symbolizersByRule, matchRule, drawsAll) {
     DeveloperError.throwInstantiationError();
   }
 

@@ -2,6 +2,7 @@ import {
   BoundingSphere,
   Cartesian3,
   Check,
+  Matrix4,
   clone,
   defined,
 } from "@cesium/core";
@@ -247,11 +248,23 @@ function PrimitiveRenderResources(nodeRenderResources, runtimePrimitive) {
    */
   this.primitiveType = primitive.primitiveType;
 
+  // World-space instance transforms apply after the axis correction and node transform.
+  const instances = this.runtimeNode.node.instances;
+  let instancingNodeTransform;
+  if (defined(instances) && instances.transformInWorldSpace) {
+    instancingNodeTransform = Matrix4.multiplyTransformation(
+      this.model.sceneGraph.axisCorrectionMatrix,
+      this.runtimeNode.computedTransform,
+      new Matrix4(),
+    );
+  }
+
   const positionMinMax = ModelUtility.getPositionMinMax(
     primitive,
     this.runtimeNode.instancingTranslationMin,
     this.runtimeNode.instancingTranslationMax,
     this.runtimeNode.instancingScaleMax,
+    instancingNodeTransform,
   );
 
   /**

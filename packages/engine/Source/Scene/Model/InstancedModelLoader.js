@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
   AttributeType,
   BoundingSphere,
@@ -16,6 +18,8 @@ import ResourceLoader from "../ResourceLoader.js";
 import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 import ModelUtility from "./ModelUtility.js";
 
+/** @import FrameState from "../FrameState.js"; */
+
 const Attribute = ModelComponents.Attribute;
 const Instances = ModelComponents.Instances;
 
@@ -33,7 +37,7 @@ class InstancedModelLoader extends ResourceLoader {
    * @param {object} options Object with the following properties:
    * @param {Matrix4[]} options.instanceTransforms The world-space transform of each instance.
    * @param {Array<number|undefined>} [options.instanceSizes] The largest dimension of each instance's bounding box, in meters, before its transform applies. Instances without a size keep the model's own units.
-   * @param {object} options.gltfLoaderOptions Options for the {@link GltfLoader}.
+   * @param {ConstructorParameters<typeof GltfLoader>[0]} options.gltfLoaderOptions Options for the {@link GltfLoader}.
    */
   constructor(options) {
     super();
@@ -48,7 +52,10 @@ class InstancedModelLoader extends ResourceLoader {
 
     this._instanceTransforms = options.instanceTransforms;
     this._instanceSizes = options.instanceSizes;
-    this._gltfLoader = new GltfLoader(options.gltfLoaderOptions);
+    // The members of GltfLoader are private.
+    this._gltfLoader = /** @type {*} */ (
+      new GltfLoader(options.gltfLoaderOptions)
+    );
     this._components = undefined;
     this._unloaded = false;
   }
@@ -102,6 +109,7 @@ class InstancedModelLoader extends ResourceLoader {
    * @returns {Promise<InstancedModelLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
    */
+  // @ts-expect-error The 'load' function is private
   async load() {
     await this._gltfLoader.load();
     return this;
@@ -172,10 +180,10 @@ const scratchCorner = new Cartesian3();
  * Scales each instance with a size so that the largest dimension of the
  * model's bounding box is that size.
  *
- * @param {ModelComponents.Components} components
+ * @param {*} components The loaded {@link ModelComponents.Components}.
  * @param {Matrix4[]} transforms
  * @param {Array<number|undefined>} sizes
- * @private
+ * @ignore
  */
 function applyInstanceSizes(components, transforms, sizes) {
   const min = new Cartesian3(
@@ -214,11 +222,11 @@ function applyInstanceSizes(components, transforms, sizes) {
 /**
  * Expands a box by the positions of a node's primitives and its descendants.
  *
- * @param {ModelComponents.Node} node
+ * @param {*} node A {@link ModelComponents.Node}.
  * @param {Matrix4} parentTransform
  * @param {Cartesian3} min
  * @param {Cartesian3} max
- * @private
+ * @ignore
  */
 function expandByNode(node, parentTransform, min, max) {
   const transform = Matrix4.multiplyTransformation(
@@ -232,10 +240,12 @@ function expandByNode(node, parentTransform, min, max) {
       node.primitives[i],
       VertexAttributeSemantic.POSITION,
     );
+    const positionMin = /** @type {Cartesian3} */ (position.min);
+    const positionMax = /** @type {Cartesian3} */ (position.max);
     for (let corner = 0; corner < 8; corner++) {
-      scratchCorner.x = corner & 1 ? position.max.x : position.min.x;
-      scratchCorner.y = corner & 2 ? position.max.y : position.min.y;
-      scratchCorner.z = corner & 4 ? position.max.z : position.min.z;
+      scratchCorner.x = corner & 1 ? positionMax.x : positionMin.x;
+      scratchCorner.y = corner & 2 ? positionMax.y : positionMin.y;
+      scratchCorner.z = corner & 4 ? positionMax.z : positionMin.z;
       Matrix4.multiplyByPoint(transform, scratchCorner, scratchCorner);
       Cartesian3.minimumByComponent(min, scratchCorner, min);
       Cartesian3.maximumByComponent(max, scratchCorner, max);
@@ -247,6 +257,11 @@ function expandByNode(node, parentTransform, min, max) {
   }
 }
 
+/**
+ * @param {*} components The loaded {@link ModelComponents.Components}.
+ * @param {Matrix4[]} transforms
+ * @ignore
+ */
 function addInstances(components, transforms) {
   const count = transforms.length;
   const componentTransform = components.transform;
@@ -277,15 +292,18 @@ function addInstances(components, transforms) {
       center,
       scratchTranslation,
     );
+    // @ts-expect-error The array may be a typed array
     Cartesian3.pack(translation, translationTypedArray, i * 3);
 
     const rotation = Quaternion.fromRotationMatrix(
       Matrix4.getRotation(transform, scratchRotation),
       scratchQuaternion,
     );
+    // @ts-expect-error The array may be a typed array
     Quaternion.pack(rotation, rotationTypedArray, i * 4);
 
     const scale = Matrix4.getScale(transform, scratchScale);
+    // @ts-expect-error The array may be a typed array
     Cartesian3.pack(scale, scaleTypedArray, i * 3);
   }
 
@@ -325,6 +343,14 @@ function addInstances(components, transforms) {
   }
 }
 
+/**
+ * @param {string} semantic
+ * @param {AttributeType} type
+ * @param {Float32Array} typedArray
+ * @param {number} count
+ * @returns {*}
+ * @ignore
+ */
 function createAttribute(semantic, type, typedArray, count) {
   const attribute = new Attribute();
   attribute.semantic = semantic;
