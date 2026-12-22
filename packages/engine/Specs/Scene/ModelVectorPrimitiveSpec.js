@@ -1,4 +1,12 @@
-import { Cartesian3, HeadingPitchRange, JulianDate } from "@cesium/core";
+import {
+  Cartesian3,
+  Cartesian4,
+  FixedFrameTransforms,
+  HeadingPitchRange,
+  JulianDate,
+  Math as CesiumMath,
+  Matrix4,
+} from "@cesium/core";
 import {
   Axis,
   BufferPoint,
@@ -347,6 +355,32 @@ describe(
       expect(fromGltfAsync.calls.argsFor(0)[0].url).toBe(`${boxUrl}?id=2`);
     });
 
+    it("keeps drawing the models when a point without a model changes", async function () {
+      collection.add(
+        { position: positionA, pickObject: { url: boxUrl } },
+        new BufferPoint(),
+      );
+      const other = collection.add(
+        { position: positionB, pickObject: {} },
+        new BufferPoint(),
+      );
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({
+          collection,
+          url: (point) => point.pickObject.url,
+        }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      other.show = false;
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
+    });
+
     it("applies the scale of each point", async function () {
       collection.add({ position: positionA }, new BufferPoint());
       const primitive = scene.primitives.add(
@@ -378,6 +412,149 @@ describe(
       scene.primitives.remove(primitive);
 
       expect(model.isDestroyed()).toBe(true);
+    });
+
+    it("scales each model to the size of its point", async function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = scene.primitives.add(
+        new ModelVectorPrimitive({ collection, url: boxUrl, size: 10.0 }),
+      );
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        const models = primitive._renderContext?.models ?? [];
+        return models.length === 1 && models[0].ready;
+      });
+
+      // The unit box has a bounding radius of about 0.87 before sizing.
+      const radius = primitive._renderContext.models[0].boundingSphere.radius;
+      expect(radius).toBeGreaterThan(8.0);
+    });
+
+    it("does not draw points with a size that is not positive", function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = new ModelVectorPrimitive({
+        collection,
+        url: boxUrl,
+        size: 0.0,
+      });
+
+      expect(primitive._createInstances().size).toBe(0);
+
+      primitive.destroy();
+    });
+
+    it("faces east at zero heading", function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = new ModelVectorPrimitive({ collection, url: boxUrl });
+
+      const [{ instances }] = primitive._createInstances().values();
+      const front = Matrix4.getColumn(
+        instances[0].modelMatrix,
+        0,
+        new Cartesian4(),
+      );
+      const east = Matrix4.getColumn(
+        FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+        0,
+        new Cartesian4(),
+      );
+      expect(front).toEqualEpsilon(east, CesiumMath.EPSILON9);
+
+      primitive.destroy();
+    });
+
+    it("applies the pitch and roll of each point", function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = new ModelVectorPrimitive({
+        collection,
+        url: boxUrl,
+        pitch: CesiumMath.PI_OVER_TWO,
+        roll: 0.5,
+      });
+
+      const [{ instances }] = primitive._createInstances().values();
+      const front = Matrix4.getColumn(
+        instances[0].modelMatrix,
+        0,
+        new Cartesian4(),
+      );
+      const up = Matrix4.getColumn(
+        FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+        2,
+        new Cartesian4(),
+      );
+      expect(front).toEqualEpsilon(up, CesiumMath.EPSILON9);
+
+      primitive.destroy();
+    });
+
+    it("orients each model along its forward direction", function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = new ModelVectorPrimitive({
+        collection,
+        url: boxUrl,
+        heading: 1.0,
+        pitch: 1.0,
+        forward: new Cartesian3(0.0, 2.0, 2.0),
+      });
+
+      const [{ instances }] = primitive._createInstances().values();
+      const front = Cartesian3.normalize(
+        Matrix4.multiplyByPointAsVector(
+          instances[0].modelMatrix,
+          Cartesian3.UNIT_X,
+          new Cartesian3(),
+        ),
+        new Cartesian3(),
+      );
+      const expected = Cartesian3.normalize(
+        Matrix4.multiplyByPointAsVector(
+          FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+          new Cartesian3(0.0, 1.0, 1.0),
+          new Cartesian3(),
+        ),
+        new Cartesian3(),
+      );
+      expect(front).toEqualEpsilon(expected, CesiumMath.EPSILON9);
+
+      primitive.destroy();
+    });
+
+    it("does not draw points whose forward direction is zero", function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = new ModelVectorPrimitive({
+        collection,
+        url: boxUrl,
+        forward: Cartesian3.ZERO,
+      });
+
+      expect(primitive._createInstances().size).toBe(0);
+
+      primitive.destroy();
+    });
+
+    it("applies the offset of each point in its local east-north-up frame", function () {
+      collection.add({ position: positionA }, new BufferPoint());
+      const primitive = new ModelVectorPrimitive({
+        collection,
+        url: boxUrl,
+        heading: 1.0,
+        offset: new Cartesian3(0.0, 0.0, 10.0),
+      });
+
+      const [{ instances }] = primitive._createInstances().values();
+      const translation = Matrix4.getTranslation(
+        instances[0].modelMatrix,
+        new Cartesian3(),
+      );
+      const expected = Matrix4.multiplyByPoint(
+        FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+        new Cartesian3(0.0, 0.0, 10.0),
+        new Cartesian3(),
+      );
+      expect(translation).toEqualEpsilon(expected, CesiumMath.EPSILON6);
+
+      primitive.destroy();
     });
   },
   "WebGL",

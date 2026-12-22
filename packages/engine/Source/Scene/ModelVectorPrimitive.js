@@ -2,8 +2,10 @@
 
 import {
   Cartesian3,
+  ComponentDatatype,
   FixedFrameTransforms,
   HeadingPitchRoll,
+  Math as CesiumMath,
   Matrix4,
   defined,
   oneTimeWarning,
@@ -26,7 +28,12 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {BufferPointCollection} collection The points drawn by the vector primitive.
  * @property {string|Resource|function(BufferPoint): (string|Resource|undefined)} url The url of the glTF model drawn at each point. Points without a url are not drawn. A relative url is resolved against the tile content the point's feature was loaded from, if any. Models of features loaded from tile content use the glTF up and forward axes of the tileset.
  * @property {number|function(BufferPoint): number} [scale=1.0] Uniform scale of each model. Points with a scale that is not positive are not drawn.
+ * @property {number|function(BufferPoint): (number|undefined)} [size] Largest dimension of each model's bounding box, in meters, before <code>scale</code> applies. Points without a size draw the model in its own units, and points with a size that is not positive are not drawn.
  * @property {number|function(BufferPoint): number} [heading=0.0] Heading of each model, in radians, as in {@link HeadingPitchRoll#heading}.
+ * @property {number|function(BufferPoint): number} [pitch=0.0] Pitch of each model, in radians, as in {@link HeadingPitchRoll#pitch}.
+ * @property {number|function(BufferPoint): number} [roll=0.0] Roll of each model, in radians, as in {@link HeadingPitchRoll#roll}.
+ * @property {Cartesian3|function(BufferPoint): (Cartesian3|undefined)} [forward] Direction the front of each model points along, in the local east-north-up frame at its point. When defined, <code>heading</code> and <code>pitch</code> are ignored. Points whose direction is zero are not drawn.
+ * @property {Cartesian3|function(BufferPoint): Cartesian3} [offset=Cartesian3.ZERO] Translation of each model from its point, in meters in the local east-north-up frame.
  * @property {function(BufferPoint): boolean} [filter] Whether each point is drawn. Points hidden with {@link BufferPrimitive#show} are never drawn.
  * @property {boolean} [show=true] Whether the vector primitive is drawn.
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
@@ -37,11 +44,21 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {BufferPointCollection} collection
  * @property {BufferPrimitiveChangeTracker} changeTracker
  * @property {number} styleVersion
- * @property {number} generation Incremented when the models are replaced, so stale loads are discarded.
- * @property {ModelInstanceCollection[]} models
- * @property {ModelBatch[]} queue Models waiting to be loaded, nearest to the camera last.
+ * @property {Matrix4} modelMatrix The collection's model matrix the instances were built with.
+ * @property {Map<string, ModelSlot>} slots The models by url key.
+ * @property {ModelInstanceCollection[]} models The models drawn in the last frame.
+ * @property {ModelSlot[]} queue Slots waiting for their model to be loaded, nearest to the camera last.
  * @property {Cartesian3|undefined} queueCameraPosition The camera position the queue is sorted for.
  * @property {function(): void} destroy
+ * @ignore
+ */
+
+/**
+ * @typedef {object} ModelSlot
+ * @property {ModelBatch} batch The batch most recently requested for this url.
+ * @property {ModelInstanceCollection|undefined} model The drawn model.
+ * @property {number} loadId Incremented per load, so stale loads are discarded.
+ * @property {boolean} queued Whether the slot is in the load queue.
  * @ignore
  */
 
@@ -50,7 +67,7 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {string|Resource} url
  * @property {Axis|undefined} upAxis
  * @property {Axis|undefined} forwardAxis
- * @property {Array<{modelMatrix: Matrix4}>} instances
+ * @property {Array<{modelMatrix: Matrix4, size: number|undefined}>} instances
  * @property {string} key
  * @property {string|undefined} serverKey Undefined for data and blob uris, which are not throttled.
  * @property {Cartesian3} position World position of the first instance.
@@ -62,6 +79,8 @@ import VectorPrimitive from "./VectorPrimitive.js";
 const point = new BufferPoint();
 const position = new Cartesian3();
 const headingPitchRoll = new HeadingPitchRoll();
+const eastNorthUp = new Matrix4();
+const offset = new Cartesian3();
 
 /**
  * Draws a glTF model at each point of a {@link BufferPointCollection}. Points
@@ -73,7 +92,8 @@ const headingPitchRoll = new HeadingPitchRoll();
  * reused between calls and must not be retained. Callbacks are evaluated when
  * a point is added or changed, or when a property is assigned; call
  * {@link VectorPrimitive#makeStyleDirty} after changing data that a callback
- * reads. The models are loaded again whenever the callbacks are evaluated.</p>
+ * reads. Each model whose instances changed is loaded again whenever the
+ * callbacks are evaluated.</p>
  *
  * <p>Models are loaded nearest to the camera first, and a model waits while
  * its server has as many active requests as {@link RequestScheduler} allows.</p>
@@ -99,7 +119,12 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
     this.url = options.url;
     this.scale = options.scale ?? 1.0;
+    this.size = options.size;
     this.heading = options.heading ?? 0.0;
+    this.pitch = options.pitch ?? 0.0;
+    this.roll = options.roll ?? 0.0;
+    this.forward = options.forward;
+    this.offset = options.offset ?? Cartesian3.ZERO;
     this.filter = options.filter;
   }
 
@@ -143,6 +168,21 @@ class ModelVectorPrimitive extends VectorPrimitive {
   }
 
   /**
+   * Largest dimension of each model's bounding box, in meters, before
+   * {@link ModelVectorPrimitive#scale} applies. When undefined, each model is
+   * drawn in its own units. Points with a size that is not positive are not
+   * drawn.
+   * @type {undefined|number|function(BufferPoint): (number|undefined)}
+   */
+  get size() {
+    return this._getStyle("size");
+  }
+
+  set size(value) {
+    this._setStyle("size", value);
+  }
+
+  /**
    * Heading of each model, in radians, as in {@link HeadingPitchRoll#heading}.
    * @type {number|function(BufferPoint): number}
    * @default 0.0
@@ -153,6 +193,61 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
   set heading(value) {
     this._setStyle("heading", value);
+  }
+
+  /**
+   * Pitch of each model, in radians, as in {@link HeadingPitchRoll#pitch}.
+   * @type {number|function(BufferPoint): number}
+   * @default 0.0
+   */
+  get pitch() {
+    return this._getStyle("pitch");
+  }
+
+  set pitch(value) {
+    this._setStyle("pitch", value);
+  }
+
+  /**
+   * Roll of each model, in radians, as in {@link HeadingPitchRoll#roll}.
+   * @type {number|function(BufferPoint): number}
+   * @default 0.0
+   */
+  get roll() {
+    return this._getStyle("roll");
+  }
+
+  set roll(value) {
+    this._setStyle("roll", value);
+  }
+
+  /**
+   * Direction the front of each model points along, in the local
+   * east-north-up frame at its point. When defined,
+   * {@link ModelVectorPrimitive#heading} and {@link ModelVectorPrimitive#pitch}
+   * are ignored. Points whose direction is zero are not drawn.
+   * @type {undefined|Cartesian3|function(BufferPoint): (Cartesian3|undefined)}
+   */
+  get forward() {
+    return this._getStyle("forward");
+  }
+
+  set forward(value) {
+    this._setStyle("forward", value);
+  }
+
+  /**
+   * Translation of each model from its point, in meters in the local
+   * east-north-up frame.
+   * @type {Cartesian3|function(BufferPoint): Cartesian3}
+   * @default Cartesian3.ZERO
+   */
+  get offset() {
+    return this._getStyle("offset");
+  }
+
+  set offset(value) {
+    this._setStyle("offset", value);
   }
 
   /**
@@ -182,18 +277,26 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
     const tracker = renderContext.changeTracker;
     if (
+      tracker.full ||
       tracker.count > 0 ||
-      renderContext.styleVersion !== this._styleVersion
+      renderContext.styleVersion !== this._styleVersion ||
+      !Matrix4.equals(renderContext.modelMatrix, collection.modelMatrix)
     ) {
       renderContext.styleVersion = this._styleVersion;
+      Matrix4.clone(collection.modelMatrix, renderContext.modelMatrix);
       loadModels(this, renderContext);
       collection._makeClean(tracker);
     }
 
     startLoads(renderContext, frameState);
 
-    for (const model of renderContext.models) {
-      model.update(frameState);
+    const models = renderContext.models;
+    models.length = 0;
+    for (const slot of renderContext.slots.values()) {
+      if (defined(slot.model)) {
+        slot.model.update(frameState);
+        models.push(slot.model);
+      }
     }
     return renderContext;
   }
@@ -209,6 +312,10 @@ class ModelVectorPrimitive extends VectorPrimitive {
     const batches = new Map();
     const collection = this.collection;
     const filter = this.filter;
+    const normalized = collection.positionNormalized;
+    const datatype = collection.positionDatatype;
+    // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+    const dequantize = ComponentDatatype.dequantize;
     for (let i = 0; i < collection.primitiveCount; i++) {
       collection.get(i, point);
       if (!point.show || (defined(filter) && !filter(point))) {
@@ -217,9 +324,28 @@ class ModelVectorPrimitive extends VectorPrimitive {
 
       const url = VectorPrimitive._evaluate(this.url, point);
       const scale = VectorPrimitive._evaluate(this.scale, point);
-      if (!defined(url) || url === "" || !(scale > 0.0)) {
+      const size = VectorPrimitive._evaluate(this.size, point);
+      if (
+        !defined(url) ||
+        url === "" ||
+        !(scale > 0.0) ||
+        (defined(size) && !(size > 0.0))
+      ) {
         continue;
       }
+      const forward = VectorPrimitive._evaluate(this.forward, point);
+      if (defined(forward)) {
+        if (!headingPitchFromDirection(forward, headingPitchRoll)) {
+          continue;
+        }
+      } else {
+        headingPitchRoll.heading = VectorPrimitive._evaluate(
+          this.heading,
+          point,
+        );
+        headingPitchRoll.pitch = VectorPrimitive._evaluate(this.pitch, point);
+      }
+      headingPitchRoll.roll = VectorPrimitive._evaluate(this.roll, point);
 
       const key =
         url instanceof Resource ? url.getUrlComponent(true, true) : url;
@@ -248,15 +374,26 @@ class ModelVectorPrimitive extends VectorPrimitive {
         batches.set(key, batch);
       }
 
-      Matrix4.multiplyByPoint(
-        collection.modelMatrix,
-        point.getPosition(position),
-        position,
-      );
+      point.getPosition(position);
+      if (normalized) {
+        position.x = dequantize(position.x, datatype);
+        position.y = dequantize(position.y, datatype);
+        position.z = dequantize(position.z, datatype);
+      }
+      Matrix4.multiplyByPoint(collection.modelMatrix, position, position);
+      Cartesian3.clone(VectorPrimitive._evaluate(this.offset, point), offset);
+      if (!Cartesian3.equals(offset, Cartesian3.ZERO)) {
+        FixedFrameTransforms.eastNorthUpToFixedFrame(
+          position,
+          undefined,
+          eastNorthUp,
+        );
+        Matrix4.multiplyByPointAsVector(eastNorthUp, offset, offset);
+        Cartesian3.add(position, offset, position);
+      }
       if (batch.instances.length === 0) {
         Cartesian3.clone(position, batch.position);
       }
-      headingPitchRoll.heading = VectorPrimitive._evaluate(this.heading, point);
       const modelMatrix = FixedFrameTransforms.headingPitchRollToFixedFrame(
         position,
         headingPitchRoll,
@@ -265,7 +402,7 @@ class ModelVectorPrimitive extends VectorPrimitive {
         new Matrix4(),
       );
       Matrix4.multiplyByUniformScale(modelMatrix, scale, modelMatrix);
-      batch.instances.push({ modelMatrix });
+      batch.instances.push({ modelMatrix, size });
     }
     return batches;
   }
@@ -281,12 +418,36 @@ function createRenderContext(collection) {
     collection,
     changeTracker: collection._addChangeTracker(),
     styleVersion: -1,
-    generation: 0,
+    modelMatrix: Matrix4.clone(collection.modelMatrix),
+    slots: new Map(),
     models: [],
     queue: [],
     queueCameraPosition: undefined,
     destroy: destroyRenderContext,
   };
+}
+
+/**
+ * Sets the heading and pitch that point a model's front along a direction in
+ * the local east-north-up frame.
+ *
+ * @param {Cartesian3} direction
+ * @param {HeadingPitchRoll} result
+ * @returns {boolean} False if the direction is zero.
+ * @ignore
+ */
+function headingPitchFromDirection(direction, result) {
+  const horizontal = Math.hypot(direction.x, direction.y);
+  if (horizontal === 0.0 && direction.z === 0.0) {
+    return false;
+  }
+  // A model at zero heading faces east, and positive heading turns it clockwise.
+  result.heading =
+    horizontal === 0.0
+      ? 0.0
+      : CesiumMath.zeroToTwoPi(Math.atan2(-direction.y, direction.x));
+  result.pitch = Math.atan2(direction.z, horizontal);
+  return true;
 }
 
 /**
@@ -304,16 +465,51 @@ function resolveUrl(url, base) {
 }
 
 /**
- * Replaces the models with one {@link ModelInstanceCollection} per model url.
- * The models are queued, and loaded by <code>startLoads</code>.
+ * Queues one {@link ModelInstanceCollection} per model url whose instances
+ * changed. The models are loaded by <code>startLoads</code>.
  *
  * @param {ModelVectorPrimitive} primitive
  * @param {ModelRenderContext} renderContext
  * @ignore
  */
 function loadModels(primitive, renderContext) {
-  destroyModels(renderContext);
-  renderContext.queue = Array.from(primitive._createInstances().values());
+  const slots = renderContext.slots;
+  const batches = primitive._createInstances();
+  for (const [key, slot] of slots) {
+    if (!batches.has(key)) {
+      destroySlot(slot);
+      slots.delete(key);
+    }
+  }
+  renderContext.queue = renderContext.queue.filter(
+    (slot) => slots.get(slot.batch.key) === slot,
+  );
+
+  for (const [key, batch] of batches) {
+    let slot = slots.get(key);
+    if (
+      defined(slot) &&
+      instancesEqual(slot.batch.instances, batch.instances)
+    ) {
+      continue;
+    }
+    if (!defined(slot)) {
+      slot = {
+        batch,
+        model: undefined,
+        loadId: 0,
+        queued: false,
+      };
+      slots.set(key, slot);
+    }
+    destroySlot(slot);
+    slot.batch = batch;
+    slot.loadId++;
+    if (!slot.queued) {
+      slot.queued = true;
+      renderContext.queue.push(slot);
+    }
+  }
   renderContext.queueCameraPosition = undefined;
 }
 
@@ -337,18 +533,19 @@ function startLoads(renderContext, frameState) {
       cameraPosition,
       renderContext.queueCameraPosition,
     );
-    for (const batch of queue) {
+    for (const { batch } of queue) {
       batch.distance = Cartesian3.distanceSquared(
         batch.position,
         cameraPosition,
       );
     }
-    queue.sort((a, b) => b.distance - a.distance);
+    queue.sort((a, b) => b.batch.distance - a.batch.distance);
   }
 
-  const generation = renderContext.generation;
+  const slots = renderContext.slots;
   while (queue.length > 0) {
-    const batch = queue[queue.length - 1];
+    const slot = queue[queue.length - 1];
+    const batch = slot.batch;
     // Starting a load issues its request, which takes one of the server's slots.
     if (
       RequestScheduler.throttleRequests &&
@@ -358,6 +555,8 @@ function startLoads(renderContext, frameState) {
       break;
     }
     queue.pop();
+    slot.queued = false;
+    const loadId = slot.loadId;
 
     ModelInstanceCollection.fromGltfAsync({
       url: batch.url,
@@ -366,11 +565,11 @@ function startLoads(renderContext, frameState) {
       forwardAxis: batch.forwardAxis,
     })
       .then((model) => {
-        if (renderContext.generation !== generation) {
+        if (slots.get(batch.key) !== slot || slot.loadId !== loadId) {
           model.destroy();
           return;
         }
-        renderContext.models.push(model);
+        slot.model = model;
       })
       .catch((error) => {
         oneTimeWarning(
@@ -382,18 +581,33 @@ function startLoads(renderContext, frameState) {
 }
 
 /**
- * Destroys the models and discards models that are queued or still loading.
- *
- * @param {ModelRenderContext} renderContext
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined}>} left
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined}>} right
+ * @returns {boolean}
  * @ignore
  */
-function destroyModels(renderContext) {
-  renderContext.generation++;
-  for (const model of renderContext.models) {
-    model.destroy();
+function instancesEqual(left, right) {
+  if (left.length !== right.length) {
+    return false;
   }
-  renderContext.models.length = 0;
-  renderContext.queue.length = 0;
+  for (let i = 0; i < left.length; i++) {
+    if (
+      left[i].size !== right[i].size ||
+      !Matrix4.equals(left[i].modelMatrix, right[i].modelMatrix)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * @param {ModelSlot} slot
+ * @ignore
+ */
+function destroySlot(slot) {
+  slot.model?.destroy();
+  slot.model = undefined;
 }
 
 /**
@@ -402,7 +616,12 @@ function destroyModels(renderContext) {
  */
 function destroyRenderContext() {
   this.collection._removeChangeTracker(this.changeTracker);
-  destroyModels(this);
+  for (const slot of this.slots.values()) {
+    destroySlot(slot);
+  }
+  this.slots.clear();
+  this.models.length = 0;
+  this.queue.length = 0;
 }
 
 export default ModelVectorPrimitive;

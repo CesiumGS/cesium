@@ -1,5 +1,3 @@
-// @ts-check
-
 import { ComponentDatatype, RuntimeError } from "@cesium/core";
 
 /** @import { ComponentReader } from "./ComponentReader.js"; */
