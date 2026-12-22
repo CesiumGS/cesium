@@ -5,6 +5,7 @@ import {
   PixelFormat,
   defined,
 } from "@cesium/core";
+import KTX2Transcoder from "../Core/KTX2Transcoder.js";
 import Sampler from "../Renderer/Sampler.js";
 import Texture from "../Renderer/Texture.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
@@ -16,7 +17,8 @@ import JobType from "./JobType.js";
 import resizeImageToNextPowerOfTwo from "../Core/resizeImageToNextPowerOfTwo.js";
 
 /**
- * Creates a texture from the image that a {@link GltfImageLoader} holds.
+ * Creates a texture from the image that a {@link GltfImageLoader} holds,
+ * transcoding KTX2 files to a compressed format the context supports.
  * <p>
  * Implements the {@link GpuResourceLoader} interface.
  * </p>
@@ -56,6 +58,7 @@ class GltfTextureLoader extends GpuResourceLoader {
     this._image = undefined;
     this._mipLevels = undefined;
     this._texture = undefined;
+    this._transcodePromise = undefined;
     this._state = GpuResourceLoaderState.WAITING_FOR_DATA;
     this._error = undefined;
 
@@ -87,7 +90,7 @@ class GltfTextureLoader extends GpuResourceLoader {
   }
 
   /**
-   * Creates the texture once the image is loaded.
+   * Creates the texture once the image is loaded, transcoding it first if it's a KTX2 file.
    *
    * @param {FrameState} frameState The frame state.
    * @returns {boolean} <code>true</code> once the texture is ready.
@@ -106,6 +109,13 @@ class GltfTextureLoader extends GpuResourceLoader {
 
     if (this._state === GpuResourceLoaderState.FAILED) {
       throw this.getError("Failed to load texture", this._error);
+    }
+
+    if (
+      this._state === GpuResourceLoaderState.TRANSCODING &&
+      !defined(this._transcodePromise)
+    ) {
+      this._transcodePromise = transcodeImage(this, frameState.context);
     }
 
     if (this._state !== GpuResourceLoaderState.UPLOADING) {
@@ -363,8 +373,14 @@ async function loadImage(textureLoader) {
       return;
     }
 
-    textureLoader._image = imageLoader.image;
-    textureLoader._mipLevels = imageLoader.mipLevels;
+    const image = imageLoader.image;
+    if (image instanceof Uint8Array) {
+      // The bytes of a KTX2 file, which process() transcodes
+      textureLoader._state = GpuResourceLoaderState.TRANSCODING;
+      return;
+    }
+
+    textureLoader._image = image;
     textureLoader._state = GpuResourceLoaderState.UPLOADING;
   } catch (error) {
     if (textureLoader.isDestroyed()) {
@@ -373,6 +389,61 @@ async function loadImage(textureLoader) {
 
     textureLoader._error = error;
     textureLoader._state = GpuResourceLoaderState.FAILED;
+  }
+}
+
+async function transcodeImage(textureLoader, context) {
+  const imageLoader = textureLoader._imageLoader;
+  const supportedTargetFormats = {
+    s3tc: context.s3tc,
+    pvrtc: context.pvrtc,
+    astc: context.astc,
+    etc: context.etc,
+    etc1: context.etc1,
+    bc7: context.bc7,
+  };
+
+  try {
+    // The transcoder takes ownership of the bytes it's given, and other
+    // texture loaders may use the same image loader, so transcode a copy
+    const ktx2Buffer = new Uint8Array(imageLoader.image);
+    let image = await KTX2Transcoder.transcode(
+      ktx2Buffer,
+      supportedTargetFormats,
+    );
+
+    if (textureLoader.isDestroyed()) {
+      return;
+    }
+
+    // Images transcoded from KTX2 can contain multiple mip levels:
+    // https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_texture_basisu
+    let mipLevels;
+    if (Array.isArray(image)) {
+      // highest detail mip should be level 0
+      mipLevels = image.slice(1, image.length).map(function (mipLevel) {
+        return mipLevel.bufferView;
+      });
+      image = image[0];
+    }
+
+    textureLoader._image = image;
+    textureLoader._mipLevels = mipLevels;
+    textureLoader._state = GpuResourceLoaderState.UPLOADING;
+  } catch (error) {
+    if (textureLoader.isDestroyed()) {
+      return;
+    }
+
+    textureLoader._error = imageLoader.getError(
+      imageLoader.errorMessage,
+      error,
+    );
+    textureLoader._state = GpuResourceLoaderState.FAILED;
+
+    // The KTX2 bytes can't be used, so release them
+    textureLoader._resourceCache.unload(imageLoader);
+    textureLoader._imageLoader = undefined;
   }
 }
 
