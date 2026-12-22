@@ -18,6 +18,9 @@ exports.handlers = {
         code?.node?.type === "ExportNamedDeclaration" &&
         code.type === "FunctionDeclaration"
       ) {
+        // An explicit empty params array means "this function has zero
+        // parameters". Leaving params undefined can make tsd-jsdoc treat the
+        // signature as unknown/malformed and drop the exported declaration.
         doclet.params = [];
       }
     }
