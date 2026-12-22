@@ -1,3 +1,5 @@
+// @ts-check
+
 import {
   Check,
   DeveloperError,
@@ -15,6 +17,10 @@ import Model from "./Model.js";
 import ModelType from "./ModelType.js";
 import ModelUtility from "./ModelUtility.js";
 
+/** @import { BoundingSphere } from "@cesium/core"; */
+/** @import Axis from "../Axis.js"; */
+/** @import FrameState from "../FrameState.js"; */
+
 const scratchRotationScale = new Matrix3();
 
 /**
@@ -23,6 +29,9 @@ const scratchRotationScale = new Matrix3();
  * </div>
  * Draws many copies of one glTF model with GPU instancing. The model's
  * geometry and textures are loaded once and shared by every instance.
+ * <p>
+ * Only {@link SceneMode.SCENE3D} is supported. In 2D and Columbus view, instances are not positioned accurately.
+ * </p>
  *
  * @internalConstructor
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
@@ -34,12 +43,13 @@ class ModelInstanceCollection {
    * @privateParam {Model} model The instanced model.
    * @privateParam {number} length The number of instances.
    */
-  constructor(model, length) {
-    this._model = model;
+  constructor(/** @type {Model} */ model, /** @type {number} */ length) {
+    // Requires Model conversion to ES6 class.
+    this._model = /** @type {*} */ (model);
     this._length = length;
     this._readyEvent = new Event();
 
-    model.readyEvent.addEventListener(() => {
+    this._model.readyEvent.addEventListener(() => {
       this._readyEvent.raiseEvent(this);
     });
   }
@@ -124,6 +134,8 @@ class ModelInstanceCollection {
    * list the exceptions that may be propagated when the scene is rendered:
    * </p>
    *
+   * @param {FrameState} frameState
+   *
    * @exception {RuntimeError} Failed to load external reference.
    */
   update(frameState) {
@@ -174,7 +186,7 @@ class ModelInstanceCollection {
    *
    * @param {object} options Object with the following properties:
    * @param {string|Resource} options.url The url to the .gltf or .glb file.
-   * @param {ModelInstanceCollection.Instance[]} options.instances The instances to draw. Must contain at least one instance.
+   * @param {ModelInstanceOptions[]} options.instances The instances to draw. Must contain at least one instance.
    * @param {boolean} [options.show=true] Whether or not to render the instances.
    * @param {boolean} [options.allowPicking=true] When <code>true</code>, each instance is pickable with {@link Scene#pick}.
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the model is loaded.
@@ -218,17 +230,26 @@ class ModelInstanceCollection {
           `options.instances[${i}].modelMatrix must have a positive scale on every axis.`,
         );
       }
+      const size = instances[i].size;
+      if (defined(size) && !(size > 0.0)) {
+        throw new DeveloperError(
+          `options.instances[${i}].size must be greater than 0.0.`,
+        );
+      }
     }
     //>>includeEnd('debug');
 
     const instanceTransforms = new Array(instances.length);
+    const instanceSizes = new Array(instances.length);
     for (let i = 0; i < instances.length; i++) {
       instanceTransforms[i] = Matrix4.clone(instances[i].modelMatrix);
+      instanceSizes[i] = instances[i].size;
     }
 
     const gltfResource = Resource.createIfNeeded(options.url);
     const loader = new InstancedModelLoader({
       instanceTransforms,
+      instanceSizes,
       gltfLoaderOptions: {
         gltfResource,
         asynchronous: options.asynchronous,
@@ -239,10 +260,12 @@ class ModelInstanceCollection {
     });
 
     try {
+      // @ts-expect-error The 'load' function is private
       await loader.load();
     } catch (error) {
+      // @ts-expect-error The 'destroy' function is private
       loader.destroy();
-      throw ModelUtility.getError("model", gltfResource, error);
+      throw ModelUtility.getError("model", gltfResource.toString(), error);
     }
 
     const instancePickObjects = instances.map(
@@ -257,6 +280,7 @@ class ModelInstanceCollection {
       instancePickObjects,
     });
 
+    // @ts-expect-error The 'credits' property is private
     const resourceCredits = gltfResource.credits;
     if (defined(resourceCredits)) {
       for (let i = 0; i < resourceCredits.length; i++) {
@@ -276,9 +300,10 @@ class ModelInstanceCollection {
 }
 
 /**
- * @typedef {object} ModelInstanceCollection.Instance
+ * @typedef {object} ModelInstanceOptions
  * @property {Matrix4} modelMatrix The 4x4 transformation matrix that transforms the instance from model to world coordinates. Must have a positive scale on every axis.
  * @property {object} [pickObject] The object {@link Scene#pick} returns for the instance. Defaults to an object whose <code>primitive</code> is the collection and whose <code>instanceId</code> is the index of the instance.
+ * @property {number} [size] The largest dimension of the model's bounding box, in meters, before <code>modelMatrix</code> applies. When undefined, the model is drawn in its own units.
  */
 
 export default ModelInstanceCollection;

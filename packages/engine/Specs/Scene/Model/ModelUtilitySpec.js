@@ -255,6 +255,69 @@ describe("Scene/Model/ModelUtility", function () {
     );
   });
 
+  it("getPositionMinMax pads world-space instances after the node transform", function () {
+    const attributes = [
+      {
+        semantic: "POSITION",
+        max: new Cartesian3(0.5, 0.5, 0.5),
+        min: new Cartesian3(-0.5, -0.5, -0.5),
+      },
+    ];
+    const mockPrimitive = {
+      attributes: attributes,
+    };
+
+    const minMax = ModelUtility.getPositionMinMax(
+      mockPrimitive,
+      new Cartesian3(0, 0, 0),
+      new Cartesian3(0, 0, 0),
+      1.0,
+      Matrix4.fromTranslation(new Cartesian3(5, 0, 0)),
+    );
+
+    const padding = Math.sqrt(5.5 * 5.5 + 0.5);
+    const halfSize = (5.0 + padding * Math.sqrt(3.0)) / Math.sqrt(3.0);
+    expect(minMax.min).toEqualEpsilon(
+      new Cartesian3(-halfSize, -halfSize, -halfSize),
+      CesiumMath.EPSILON14,
+    );
+    expect(minMax.max).toEqualEpsilon(
+      new Cartesian3(halfSize, halfSize, halfSize),
+      CesiumMath.EPSILON14,
+    );
+  });
+
+  it("getPositionMinMax bounds world-space instances with a zero-scale node", function () {
+    const attributes = [
+      {
+        semantic: "POSITION",
+        max: new Cartesian3(0.5, 0.5, 0.5),
+        min: new Cartesian3(-0.5, -0.5, -0.5),
+      },
+    ];
+    const mockPrimitive = {
+      attributes: attributes,
+    };
+
+    const minMax = ModelUtility.getPositionMinMax(
+      mockPrimitive,
+      new Cartesian3(0, 0, 0),
+      new Cartesian3(0, 0, 0),
+      1.0,
+      Matrix4.fromScale(new Cartesian3(1.0, 0.0, 1.0)),
+    );
+
+    const halfSize = Math.sqrt(0.5);
+    expect(minMax.min).toEqualEpsilon(
+      new Cartesian3(-halfSize, -halfSize, -halfSize),
+      CesiumMath.EPSILON14,
+    );
+    expect(minMax.max).toEqualEpsilon(
+      new Cartesian3(halfSize, halfSize, halfSize),
+      CesiumMath.EPSILON14,
+    );
+  });
+
   it("getAxisCorrectionMatrix works", function () {
     const expectedYToZMatrix = Axis.Y_UP_TO_Z_UP;
     const expectedXToZMatrix = Axis.X_UP_TO_Z_UP;
