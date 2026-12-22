@@ -34,7 +34,7 @@ class InstancedModelLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {Matrix4[]} options.instanceTransforms The world-space transform of each instance.
-   * @param {ConstructorParameters<typeof GltfLoader>[0]} options.gltfLoaderOptions Options for the {@link GltfLoader}.
+   * @param {object} options.gltfLoaderOptions Options for the {@link GltfLoader}.
    */
   constructor(options) {
     super();
@@ -50,7 +50,7 @@ class InstancedModelLoader extends ResourceLoader {
     this._instanceTransforms = options.instanceTransforms;
     // The members of GltfLoader are private.
     this._gltfLoader = /** @type {*} */ (
-      new GltfLoader(options.gltfLoaderOptions)
+      new GltfLoader(/** @type {*} */ (options.gltfLoaderOptions))
     );
     this._components = undefined;
     this._unloaded = false;

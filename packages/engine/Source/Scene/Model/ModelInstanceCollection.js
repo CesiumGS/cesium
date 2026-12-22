@@ -19,7 +19,6 @@ import ModelUtility from "./ModelUtility.js";
 
 /** @import { BoundingSphere } from "@cesium/core"; */
 /** @import Axis from "../Axis.js"; */
-/** @import FrameState from "../FrameState.js"; */
 
 const scratchRotationScale = new Matrix3();
 
@@ -134,7 +133,7 @@ class ModelInstanceCollection {
    * list the exceptions that may be propagated when the scene is rendered:
    * </p>
    *
-   * @param {FrameState} frameState
+   * @param {object} frameState
    *
    * @exception {RuntimeError} Failed to load external reference.
    */
