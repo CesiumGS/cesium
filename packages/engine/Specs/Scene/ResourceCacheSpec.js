@@ -1458,6 +1458,10 @@ describe("ResourceCache", function () {
   }
 
   it("gets texture loader", function () {
+    spyOn(Resource.prototype, "fetchImage").and.returnValue(
+      Promise.resolve(image),
+    );
+
     const imageLoader = getImageLoader();
     const expectedCacheKey = ResourceCacheKey.getTextureCacheKey({
       imageLoader: imageLoader,
@@ -1492,6 +1496,10 @@ describe("ResourceCache", function () {
   });
 
   it("get texture loaders in different contexts", function () {
+    spyOn(Resource.prototype, "fetchImage").and.returnValue(
+      Promise.resolve(image),
+    );
+
     const imageLoader = getImageLoader();
     const textureLoader1 = ResourceCache.getTextureLoader({
       imageLoader: imageLoader,

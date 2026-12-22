@@ -128,28 +128,23 @@ Object.defineProperties(GltfMeshPrimitiveGpmLoader.prototype, {
 
 GltfMeshPrimitiveGpmLoader.prototype._loadResources = async function () {
   try {
-    const texturesPromise = this._loadTextures();
-    await texturesPromise;
-
-    if (this.isDestroyed()) {
-      return;
-    }
+    this._loadTextures();
 
     this._gltf = undefined; // No longer need to hold onto the glTF
 
     this._state = ResourceLoaderState.LOADED;
     return this;
   } catch (error) {
-    if (this.isDestroyed()) {
-      return;
-    }
-
-    this.unload();
-    this._state = ResourceLoaderState.FAILED;
-    const errorMessage = "Failed to load GPM data";
-    throw this.getError(errorMessage, error);
+    handleError(this, error);
   }
 };
+
+function handleError(meshPrimitiveGpmLoader, error) {
+  meshPrimitiveGpmLoader.unload();
+  meshPrimitiveGpmLoader._state = ResourceLoaderState.FAILED;
+  const errorMessage = "Failed to load GPM data";
+  throw meshPrimitiveGpmLoader.getError(errorMessage, error);
+}
 
 /**
  * Loads the resource.
@@ -193,7 +188,6 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
   const asynchronous = this._asynchronous;
 
   // Load the textures
-  const texturePromises = [];
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
       const textureInfo = textureIds[textureId];
@@ -223,11 +217,8 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
 
       this._textureLoaders.push(textureLoader);
       this._textureIds.push(textureId);
-      texturePromises.push(textureLoader.load());
     }
   }
-
-  return Promise.all(texturePromises);
 };
 
 /**
@@ -472,7 +463,12 @@ GltfMeshPrimitiveGpmLoader.prototype.process = function (frameState) {
   let ready = true;
   for (let i = 0; i < textureLoadersLength; ++i) {
     const textureLoader = textureLoaders[i];
-    const textureReady = textureLoader.process(frameState);
+    let textureReady;
+    try {
+      textureReady = textureLoader.process(frameState);
+    } catch (error) {
+      handleError(this, error);
+    }
     ready = ready && textureReady;
   }
 

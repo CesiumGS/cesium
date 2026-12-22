@@ -1,4 +1,4 @@
-import { defined } from "@cesium/core";
+import { RuntimeError, defined } from "@cesium/core";
 import {
   GltfTextureLoader,
   Resource,
@@ -336,6 +336,31 @@ describe(
 
       expect(sigzProperty.textureReader.texture.width).toBe(16);
       expect(sigzProperty.textureReader.texture.height).toBe(16);
+    });
+
+    it("process throws if texture fails to load", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(() =>
+        Promise.reject(new Error("404 Not Found")),
+      );
+
+      const extension = ngaGpmLocalExtension;
+      const gltf = createEmbeddedGltf(extension);
+
+      const loader = new GltfMeshPrimitiveGpmLoader({
+        gltf: gltf,
+        extension: extension,
+        gltfResource: gltfResource,
+        baseResource: gltfResource,
+        frameState: mockFrameState,
+      });
+
+      await loader.load();
+      await expectAsync(
+        waitForLoaderProcess(loader, scene),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        /^Failed to load GPM data\nFailed to load texture\n/,
+      );
     });
 
     it("destroys structural metadata", async function () {

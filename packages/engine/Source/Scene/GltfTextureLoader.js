@@ -10,20 +10,20 @@ import Texture from "../Renderer/Texture.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import TextureWrap from "../Renderer/TextureWrap.js";
+import GpuResourceLoader from "./GpuResourceLoader.js";
+import GpuResourceLoaderState from "./GpuResourceLoaderState.js";
 import JobType from "./JobType.js";
-import ResourceLoader from "./ResourceLoader.js";
-import ResourceLoaderState from "./ResourceLoaderState.js";
 import resizeImageToNextPowerOfTwo from "../Core/resizeImageToNextPowerOfTwo.js";
 
 /**
- * Loads a glTF texture.
+ * Creates a texture from the image that a {@link GltfImageLoader} holds.
  * <p>
- * Implements the {@link ResourceLoader} interface.
+ * Implements the {@link GpuResourceLoader} interface.
  * </p>
  *
  * @private
  */
-class GltfTextureLoader extends ResourceLoader {
+class GltfTextureLoader extends GpuResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
@@ -56,8 +56,10 @@ class GltfTextureLoader extends ResourceLoader {
     this._image = undefined;
     this._mipLevels = undefined;
     this._texture = undefined;
-    this._state = ResourceLoaderState.UNLOADED;
-    this._promise = undefined;
+    this._state = GpuResourceLoaderState.WAITING_FOR_DATA;
+    this._error = undefined;
+
+    loadImage(this);
   }
 
   /**
@@ -85,25 +87,12 @@ class GltfTextureLoader extends ResourceLoader {
   }
 
   /**
-   * Loads the resource.
-   * @returns {Promise<GltfDracoLoader>} A promise which resolves to the loader when the resource loading is completed.
-   * @private
-   */
-  async load() {
-    if (defined(this._promise)) {
-      return this._promise;
-    }
-
-    this._state = ResourceLoaderState.LOADING;
-    this._promise = loadResources(this);
-    return this._promise;
-  }
-
-  /**
-   * Processes the resource until it becomes ready.
+   * Creates the texture once the image is loaded.
    *
    * @param {FrameState} frameState The frame state.
-   * @returns {boolean} true once all resourced are ready.
+   * @returns {boolean} <code>true</code> once the texture is ready.
+   *
+   * @exception {RuntimeError} Failed to load texture.
    * @private
    */
   process(frameState) {
@@ -111,28 +100,17 @@ class GltfTextureLoader extends ResourceLoader {
     Check.typeOf.object("frameState", frameState);
     //>>includeEnd('debug');
 
-    if (this._state === ResourceLoaderState.READY) {
+    if (this._state === GpuResourceLoaderState.READY) {
       return true;
     }
 
-    if (
-      this._state !== ResourceLoaderState.LOADED &&
-      this._state !== ResourceLoaderState.PROCESSING
-    ) {
-      return false;
+    if (this._state === GpuResourceLoaderState.FAILED) {
+      throw this.getError("Failed to load texture", this._error);
     }
 
-    if (defined(this._texture)) {
-      // Already created texture
+    if (this._state !== GpuResourceLoaderState.UPLOADING) {
       return false;
     }
-
-    if (!defined(this._image)) {
-      // Not ready to create texture
-      return false;
-    }
-
-    this._state = ResourceLoaderState.PROCESSING;
 
     let texture;
     if (this._asynchronous) {
@@ -164,7 +142,7 @@ class GltfTextureLoader extends ResourceLoader {
     this.unload();
 
     this._texture = texture;
-    this._state = ResourceLoaderState.READY;
+    this._state = GpuResourceLoaderState.READY;
     this._resourceCache.statistics.addTextureLoader(this);
     return true;
   }
@@ -376,30 +354,25 @@ function createTexture(textureReader, textureId, image, mipLevels, context) {
 
 const scratchTextureJob = new CreateTextureJob();
 
-async function loadResources(loader) {
+async function loadImage(textureLoader) {
   try {
-    const imageLoader = loader._imageLoader;
+    const imageLoader = textureLoader._imageLoader;
     await imageLoader.load();
 
-    if (loader.isDestroyed()) {
+    if (textureLoader.isDestroyed()) {
       return;
     }
 
-    // Now wait for process() to run to finish loading
-    loader._image = imageLoader.image;
-    loader._mipLevels = imageLoader.mipLevels;
-    loader._state = ResourceLoaderState.LOADED;
-
-    return loader;
+    textureLoader._image = imageLoader.image;
+    textureLoader._mipLevels = imageLoader.mipLevels;
+    textureLoader._state = GpuResourceLoaderState.UPLOADING;
   } catch (error) {
-    if (loader.isDestroyed()) {
+    if (textureLoader.isDestroyed()) {
       return;
     }
 
-    loader.unload();
-    loader._state = ResourceLoaderState.FAILED;
-    const errorMessage = "Failed to load texture";
-    throw loader.getError(errorMessage, error);
+    textureLoader._error = error;
+    textureLoader._state = GpuResourceLoaderState.FAILED;
   }
 }
 

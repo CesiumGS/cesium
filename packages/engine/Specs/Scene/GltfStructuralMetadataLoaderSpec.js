@@ -255,7 +255,7 @@ describe(
       );
     });
 
-    it("load throws if texture fails to load", async function () {
+    it("process throws if texture fails to load", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(buffer),
       );
@@ -273,7 +273,10 @@ describe(
         frameState: mockFrameState,
       });
 
-      await expectAsync(structuralMetadataLoader.load()).toBeRejectedWithError(
+      await structuralMetadataLoader.load();
+      await expectAsync(
+        waitForLoaderProcess(structuralMetadataLoader, scene),
+      ).toBeRejectedWithError(
         RuntimeError,
         "Failed to load structural metadata\nFailed to load texture\nFailed to load image: map.png\n404 Not Found",
       );

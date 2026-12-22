@@ -136,7 +136,12 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     let ready = true;
     for (let i = 0; i < textureLoadersLength; ++i) {
       const textureLoader = textureLoaders[i];
-      const textureReady = textureLoader.process(frameState);
+      let textureReady;
+      try {
+        textureReady = textureLoader.process(frameState);
+      } catch (error) {
+        handleError(this, error);
+      }
       ready = ready && textureReady;
     }
 
@@ -213,11 +218,11 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
 
 async function loadResources(loader) {
   try {
+    loadTextures(loader);
     const bufferViewsPromise = loadBufferViews(loader);
-    const texturesPromise = loadTextures(loader);
     const schemaPromise = loadSchema(loader);
 
-    await Promise.all([bufferViewsPromise, texturesPromise, schemaPromise]);
+    await Promise.all([bufferViewsPromise, schemaPromise]);
 
     if (loader.isDestroyed()) {
       return;
@@ -232,11 +237,15 @@ async function loadResources(loader) {
       return;
     }
 
-    loader.unload();
-    loader._state = ResourceLoaderState.FAILED;
-    const errorMessage = "Failed to load structural metadata";
-    throw loader.getError(errorMessage, error);
+    handleError(loader, error);
   }
+}
+
+function handleError(structuralMetadataLoader, error) {
+  structuralMetadataLoader.unload();
+  structuralMetadataLoader._state = ResourceLoaderState.FAILED;
+  const errorMessage = "Failed to load structural metadata";
+  throw structuralMetadataLoader.getError(errorMessage, error);
 }
 
 function gatherBufferViewIdsFromProperties(properties, bufferViewIdSet) {
@@ -421,7 +430,6 @@ function loadTextures(structuralMetadataLoader) {
   const asynchronous = structuralMetadataLoader._asynchronous;
 
   // Load the textures
-  const texturePromises = [];
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
       const textureInfo = textureIds[textureId];
@@ -451,11 +459,8 @@ function loadTextures(structuralMetadataLoader) {
 
       structuralMetadataLoader._textureLoaders.push(textureLoader);
       structuralMetadataLoader._textureIds.push(textureId);
-      texturePromises.push(textureLoader.load());
     }
   }
-
-  return Promise.all(texturePromises);
 }
 
 async function loadSchema(structuralMetadataLoader) {

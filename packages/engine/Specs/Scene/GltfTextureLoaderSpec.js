@@ -223,7 +223,7 @@ describe(
       }).toThrowDeveloperError();
     });
 
-    it("load throws if image fails to load", async function () {
+    it("process throws if image fails to load", async function () {
       spyOn(Resource.prototype, "fetchImage").and.callFake(() =>
         Promise.reject(new Error("404 Not Found")),
       );
@@ -233,7 +233,9 @@ describe(
         textureInfo: gltf.materials[0].emissiveTexture,
       });
 
-      await expectAsync(textureLoader.load()).toBeRejectedWithError(
+      await expectAsync(
+        waitForLoaderProcess(textureLoader, scene),
+      ).toBeRejectedWithError(
         RuntimeError,
         "Failed to load texture\nFailed to load image: image.png\n404 Not Found",
       );
@@ -265,7 +267,6 @@ describe(
 
       expect(() => loaderProcess(textureLoader, scene)).not.toThrowError();
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(() => loaderProcess(textureLoader, scene)).not.toThrowError();
@@ -287,12 +288,35 @@ describe(
         asynchronous: false,
       });
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(() => loaderProcess(textureLoader, scene)).not.toThrowError();
       expect(textureLoader.texture.width).toBe(1);
       expect(textureLoader.texture.height).toBe(1);
+    });
+
+    it("releases the image loader once the texture is created", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.returnValue(
+        Promise.resolve(image),
+      );
+
+      const textureInfo = gltf.materials[0].emissiveTexture;
+      const imageLoader = getImageLoader(gltf, textureInfo);
+      const textureLoader = new GltfTextureLoader({
+        resourceCache: ResourceCache,
+        imageLoader: imageLoader,
+        textureReader: createTextureReader(gltf, textureInfo),
+      });
+      const cacheEntry = ResourceCache.cacheEntries[imageLoader.cacheKey];
+      expect(cacheEntry.referenceCount).toBe(2);
+
+      await waitForLoaderProcess(textureLoader, scene);
+      expect(cacheEntry.referenceCount).toBe(1);
+
+      ResourceCache.unload(imageLoader);
+      expect(imageLoader.isDestroyed()).toBe(true);
+      expect(textureLoader.texture.isDestroyed()).toBe(false);
+      textureLoader.destroy();
     });
 
     it("loads KTX2/Basis texture", async function () {
@@ -309,7 +333,6 @@ describe(
         baseResource: gltfKtx2BaseResource,
       });
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(textureLoader.texture.width).toBe(4);
@@ -331,7 +354,6 @@ describe(
         baseResource: gltfKtx2BaseResource,
       });
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(textureLoader.texture.width).toBe(4);
@@ -357,7 +379,6 @@ describe(
         asynchronous: false,
       });
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(GltfTextureLoader.createSampler).toHaveBeenCalledWith({
@@ -384,7 +405,6 @@ describe(
         textureInfo: gltf.materials[0].occlusionTexture, // This texture has a sampler that require a mipmap
       });
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(textureLoader.texture.width).toBe(1);
@@ -402,7 +422,6 @@ describe(
         textureInfo: gltf.materials[0].occlusionTexture, // This texture has a sampler that require power-of-two texture
       });
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(textureLoader.texture.width).toBe(4);
@@ -419,7 +438,6 @@ describe(
         textureInfo: gltf.materials[0].normalTexture, // This texture has a sampler that does not require power-of-two texture
       });
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
       expect(textureLoader.texture.width).toBe(3);
@@ -624,7 +642,6 @@ describe(
 
       expect(textureLoader.texture).not.toBeDefined();
 
-      await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
       expect(textureLoader.texture).toBeDefined();
       expect(textureLoader.isDestroyed()).toBe(false);
@@ -649,17 +666,19 @@ describe(
           }),
       );
 
-      const textureLoader = createTextureLoader({
-        gltf: gltf,
-        textureInfo: gltf.materials[0].emissiveTexture,
+      const textureInfo = gltf.materials[0].emissiveTexture;
+      const imageLoader = getImageLoader(gltf, textureInfo);
+      const textureLoader = new GltfTextureLoader({
+        resourceCache: ResourceCache,
+        imageLoader: imageLoader,
+        textureReader: createTextureReader(gltf, textureInfo),
       });
 
       expect(textureLoader.texture).not.toBeDefined();
 
-      const promise = textureLoader.load();
       textureLoader.destroy();
+      await imageLoader.load().catch(function () {});
 
-      await expectAsync(promise).toBeResolved();
       expect(textureLoader.texture).not.toBeDefined();
       expect(textureLoader.isDestroyed()).toBe(true);
     }

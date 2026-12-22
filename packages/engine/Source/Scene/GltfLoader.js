@@ -11,7 +11,6 @@ import {
   PrimitiveType,
   Quaternion,
   RuntimeError,
-  addAllToArray,
   defined,
   oneTimeWarning,
 } from "@cesium/core";
@@ -268,8 +267,8 @@ class GltfLoader extends ResourceLoader {
     // Loaders that need to be processed before the glTF becomes ready
     this._loaderPromises = [];
     this._textureLoaders = [];
-    this._texturesPromises = [];
     this._textureCallbacks = [];
+    this._failedTextureLoaders = new Set();
     this._bufferViewLoaders = [];
     this._dataLoaders = [];
     this._geometryLoaders = [];
@@ -418,8 +417,28 @@ class GltfLoader extends ResourceLoader {
 
     let ready = true;
     const textureLoaders = this._textureLoaders;
+    const failedTextureLoaders = this._failedTextureLoaders;
     for (let i = 0; i < textureLoaders.length; ++i) {
-      const textureReady = textureLoaders[i].process(frameState);
+      const textureLoader = textureLoaders[i];
+      if (failedTextureLoaders.has(textureLoader)) {
+        continue;
+      }
+
+      let textureReady;
+      try {
+        textureReady = textureLoader.process(frameState);
+      } catch (error) {
+        if (!this._incrementallyLoadTextures) {
+          throw error;
+        }
+
+        // Save the error so it can be thrown on the next process call, which
+        // continues loading the rest of the model
+        failedTextureLoaders.add(textureLoader);
+        this._textureErrors.push(error);
+        continue;
+      }
+
       if (textureReady && defined(this._textureCallbacks[i])) {
         this._textureCallbacks[i]();
         this._textureCallbacks[i] = undefined;
@@ -429,6 +448,11 @@ class GltfLoader extends ResourceLoader {
     }
 
     if (!ready) {
+      return false;
+    }
+
+    if (failedTextureLoaders.size > 0) {
+      this._textureState = GltfLoaderState.FAILED;
       return false;
     }
 
@@ -489,7 +513,7 @@ class GltfLoader extends ResourceLoader {
       handleError(this, error);
     }
 
-    // Since textures can be loaded independently and are handled through a separate promise, they are processed in their own function
+    // Since textures can be loaded independently, they are processed in their own function
     let texturesReady = false;
     try {
       texturesReady = this._processTextures(frameState);
@@ -1605,22 +1629,6 @@ function loadTexture(
 
   const index = loader._textureLoaders.length;
   loader._textureLoaders.push(textureLoader);
-  const promise = textureLoader.load().catch((error) => {
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    if (!loader._incrementallyLoadTextures) {
-      // If incrementallyLoadTextures is false, throw the error to ensure the loader state
-      // immediately is set to have failed
-      throw error;
-    }
-
-    // Otherwise, save the error so it can be thrown next
-    loader._textureState = GltfLoaderState.FAILED;
-    loader._textureErrors.push(error);
-  });
-  loader._texturesPromises.push(promise);
   // This can only execute once textureLoader.process() has run and returns true
   // Save this finish callback by the loader index so it can be called
   // in process().
@@ -3262,17 +3270,7 @@ function parse(loader, frameState) {
     }
   }
 
-  // Gather promises and handle any errors
-  const readyPromises = [];
-  addAllToArray(readyPromises, loader._loaderPromises);
-
-  // When incrementallyLoadTextures is true, the errors are caught and thrown individually
-  // since it doesn't affect the overall loader state
-  if (!loader._incrementallyLoadTextures) {
-    addAllToArray(readyPromises, loader._texturesPromises);
-  }
-
-  return Promise.all(readyPromises);
+  return Promise.all(loader._loaderPromises);
 }
 
 function unloadTextures(loader) {
@@ -3283,6 +3281,7 @@ function unloadTextures(loader) {
       ResourceCache.unload(textureLoaders[i]);
   }
   loader._textureLoaders.length = 0;
+  loader._failedTextureLoaders.clear();
 }
 
 function unloadBufferViewLoaders(loader) {
