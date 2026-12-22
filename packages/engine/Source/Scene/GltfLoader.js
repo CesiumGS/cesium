@@ -492,12 +492,10 @@ class GltfLoader extends ResourceLoader {
       handleError(this, error);
     }
 
-    // Pop the next error of the list in case there are multiple
-    const textureError = this._textureErrors.pop();
-    if (defined(textureError)) {
+    if (this._textureErrors.length > 0) {
       // There shouldn't be the need to completely unload in this case. Just throw the error.
-      const error = this.getError("Failed to load glTF texture", textureError);
-      error.name = "TextureError";
+      const error = getTextureError(this, this._textureErrors);
+      this._textureErrors.length = 0;
       throw error;
     }
 
@@ -627,6 +625,33 @@ function handleError(gltfLoader, error) {
   gltfLoader.unload();
   const errorMessage = "Failed to load glTF";
   throw gltfLoader.getError(errorMessage, error);
+}
+
+/**
+ * Gets one error that reports every texture that failed to load.
+ *
+ * @param {GltfLoader} gltfLoader The loader.
+ * @param {RuntimeError[]} textureErrors The error of each texture.
+ * @returns {RuntimeError} An error named <code>TextureError</code>.
+ * @private
+ */
+function getTextureError(gltfLoader, textureErrors) {
+  let error;
+  if (textureErrors.length === 1) {
+    error = gltfLoader.getError(
+      "Failed to load glTF texture",
+      textureErrors[0],
+    );
+  } else {
+    const messages = [`Failed to load ${textureErrors.length} glTF textures`];
+    for (const textureError of textureErrors) {
+      messages.push(textureError.message);
+    }
+    error = new RuntimeError(messages.join("\n"));
+  }
+
+  error.name = "TextureError";
+  return error;
 }
 
 function processLoaders(loader, frameState) {
