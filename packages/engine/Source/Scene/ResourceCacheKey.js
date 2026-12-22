@@ -7,6 +7,7 @@ import {
 } from "@cesium/core";
 import findMeshoptExtension from "./findMeshoptExtension.js";
 import GltfLoaderUtil from "./GltfLoaderUtil.js";
+import GltfTextureLoader from "./GltfTextureLoader.js";
 
 /**
  * Compute cache keys for resources in {@link ResourceCache}.
@@ -119,10 +120,9 @@ function getImageCacheKey(gltf, imageId, gltfResource, baseResource) {
   return `${bufferCacheKey}-range-${bufferViewCacheKey}`;
 }
 
-function getSamplerCacheKey(gltf, textureInfo) {
-  const sampler = GltfLoaderUtil.createSampler({
-    gltf: gltf,
-    textureInfo: textureInfo,
+function getSamplerCacheKey(textureReader) {
+  const sampler = GltfTextureLoader.createSampler({
+    textureReader: textureReader,
   });
 
   return `${sampler.wrapS}-${sampler.wrapT}-${sampler.minificationFilter}-${sampler.magnificationFilter}`;
@@ -537,7 +537,7 @@ ResourceCacheKey.getImageCacheKey = function (options) {
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
- * @param {object} options.textureInfo The texture info object.
+ * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the index and sampler values of the texture.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
  * @param {FrameState} options.frameState The frame state.
@@ -547,21 +547,20 @@ ResourceCacheKey.getImageCacheKey = function (options) {
  */
 ResourceCacheKey.getTextureCacheKey = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
-  const { gltf, textureInfo, gltfResource, baseResource, frameState } = options;
+  const { gltf, textureReader, gltfResource, baseResource, frameState } =
+    options;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
-  Check.typeOf.object("options.textureInfo", textureInfo);
+  Check.typeOf.object("options.textureReader", textureReader);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
   Check.typeOf.object("options.frameState", frameState);
   //>>includeEnd('debug');
 
-  const textureId = textureInfo.index;
-
   const imageId = GltfLoaderUtil.getImageIdFromTexture({
     gltf: gltf,
-    textureId: textureId,
+    textureId: textureReader.index,
   });
 
   const imageCacheKey = getImageCacheKey(
@@ -574,7 +573,7 @@ ResourceCacheKey.getTextureCacheKey = function (options) {
   // Include the sampler cache key in the texture cache key since textures and
   // samplers are coupled in WebGL 1. When upgrading to WebGL 2 consider
   // removing the sampleCacheKey here.
-  const samplerCacheKey = getSamplerCacheKey(gltf, textureInfo);
+  const samplerCacheKey = getSamplerCacheKey(textureReader);
 
   return `texture:${imageCacheKey}-sampler-${samplerCacheKey}-context-${frameState.context.id}`;
 };

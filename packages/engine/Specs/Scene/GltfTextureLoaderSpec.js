@@ -7,7 +7,9 @@ import {
   Resource,
   ResourceCache,
   Texture,
+  TextureMagnificationFilter,
   TextureMinificationFilter,
+  TextureWrap,
 } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
 import loaderProcess from "../../../../Specs/loaderProcess.js";
@@ -153,12 +155,34 @@ describe(
       ResourceCache.clearForSpecs();
     });
 
+    function createTextureReader(gltf, textureInfo) {
+      return GltfLoaderUtil.createModelTextureReader({
+        gltf: gltf,
+        textureInfo: textureInfo,
+      });
+    }
+
+    function createTextureLoader(options) {
+      const { gltf, textureInfo, baseResource, asynchronous } = options;
+      return new GltfTextureLoader({
+        resourceCache: ResourceCache,
+        gltf: gltf,
+        textureReader: createTextureReader(gltf, textureInfo),
+        gltfResource: gltfResource,
+        baseResource: baseResource ?? gltfResource,
+        asynchronous: asynchronous,
+      });
+    }
+
     it("throws if resourceCache is undefined", function () {
       expect(function () {
         return new GltfTextureLoader({
           resourceCache: undefined,
           gltf: gltf,
-          imageId: 0,
+          textureReader: createTextureReader(
+            gltf,
+            gltf.materials[0].emissiveTexture,
+          ),
           gltfResource: gltfResource,
           baseResource: gltfResource,
         });
@@ -170,19 +194,22 @@ describe(
         return new GltfTextureLoader({
           resourceCache: ResourceCache,
           gltf: undefined,
-          textureInfo: gltf.materials[0].emissiveTexture,
+          textureReader: createTextureReader(
+            gltf,
+            gltf.materials[0].emissiveTexture,
+          ),
           gltfResource: gltfResource,
           baseResource: gltfResource,
         });
       }).toThrowDeveloperError();
     });
 
-    it("throws if textureInfo is undefined", function () {
+    it("throws if textureReader is undefined", function () {
       expect(function () {
         return new GltfTextureLoader({
           resourceCache: ResourceCache,
           gltf: gltf,
-          textureInfo: undefined,
+          textureReader: undefined,
           gltfResource: gltfResource,
           baseResource: gltfResource,
         });
@@ -194,7 +221,10 @@ describe(
         return new GltfTextureLoader({
           resourceCache: ResourceCache,
           gltf: gltf,
-          textureInfo: gltf.materials[0].emissiveTexture,
+          textureReader: createTextureReader(
+            gltf,
+            gltf.materials[0].emissiveTexture,
+          ),
           gltfResource: undefined,
           baseResource: gltfResource,
         });
@@ -206,7 +236,10 @@ describe(
         return new GltfTextureLoader({
           resourceCache: ResourceCache,
           gltf: gltf,
-          textureInfo: gltf.materials[0].emissiveTexture,
+          textureReader: createTextureReader(
+            gltf,
+            gltf.materials[0].emissiveTexture,
+          ),
           gltfResource: gltfResource,
           baseResource: undefined,
         });
@@ -218,12 +251,9 @@ describe(
         Promise.reject(new Error("404 Not Found")),
       );
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
       });
 
       await expectAsync(textureLoader.load()).toBeRejectedWithError(
@@ -251,12 +281,9 @@ describe(
         },
       );
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
       });
 
       expect(() => loaderProcess(textureLoader, scene)).not.toThrowError();
@@ -277,12 +304,9 @@ describe(
         Promise.resolve(image),
       );
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
         asynchronous: false,
       });
 
@@ -302,11 +326,9 @@ describe(
       const gl = scene.context._gl;
       spyOn(gl, "compressedTexImage2D").and.callThrough();
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltfKtx2,
         textureInfo: gltf.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
         baseResource: gltfKtx2BaseResource,
       });
 
@@ -326,11 +348,9 @@ describe(
       const gl = scene.context._gl;
       spyOn(gl, "compressedTexImage2D").and.callThrough();
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltfKtx2,
         textureInfo: gltf.materials[0].occlusionTexture,
-        gltfResource: gltfResource,
         baseResource: gltfKtx2BaseResource,
       });
 
@@ -347,17 +367,15 @@ describe(
         return;
       }
 
-      spyOn(GltfLoaderUtil, "createSampler").and.callThrough();
+      spyOn(GltfTextureLoader, "createSampler").and.callThrough();
 
       const gltfKtx2MissingMipmap = clone(gltfKtx2, true);
       gltfKtx2MissingMipmap.samplers[0].minFilter =
         TextureMinificationFilter.NEAREST_MIPMAP_NEAREST;
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltfKtx2MissingMipmap,
         textureInfo: gltfKtx2MissingMipmap.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
         baseResource: gltfKtx2BaseResource,
         asynchronous: false,
       });
@@ -365,9 +383,8 @@ describe(
       await textureLoader.load();
       await waitForLoaderProcess(textureLoader, scene);
 
-      expect(GltfLoaderUtil.createSampler).toHaveBeenCalledWith({
-        gltf: gltfKtx2MissingMipmap,
-        textureInfo: gltf.materials[0].emissiveTexture,
+      expect(GltfTextureLoader.createSampler).toHaveBeenCalledWith({
+        textureReader: jasmine.any(Object),
         compressedTextureNoMipmap: true,
       });
       expect(textureLoader.texture.sampler.minificationFilter).toBe(
@@ -385,12 +402,9 @@ describe(
         "generateMipmap",
       ).and.callThrough();
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].occlusionTexture, // This texture has a sampler that require a mipmap
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
       });
 
       await textureLoader.load();
@@ -406,12 +420,9 @@ describe(
         Promise.resolve(imageNpot),
       );
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].occlusionTexture, // This texture has a sampler that require power-of-two texture
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
       });
 
       await textureLoader.load();
@@ -426,12 +437,9 @@ describe(
         Promise.resolve(imageNpot),
       );
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].normalTexture, // This texture has a sampler that does not require power-of-two texture
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
       });
 
       await textureLoader.load();
@@ -439,6 +447,182 @@ describe(
 
       expect(textureLoader.texture.width).toBe(3);
       expect(textureLoader.texture.height).toBe(2);
+    });
+
+    it("createSampler throws if textureReader is undefined", function () {
+      expect(function () {
+        GltfTextureLoader.createSampler({
+          textureReader: undefined,
+        });
+      }).toThrowDeveloperError();
+    });
+
+    it("createSampler gets default sampler when texture does not have a sampler", function () {
+      const sampler = GltfTextureLoader.createSampler({
+        textureReader: GltfLoaderUtil.createModelTextureReader({
+          gltf: {
+            textures: [
+              {
+                source: 0,
+              },
+            ],
+          },
+          textureInfo: {
+            index: 0,
+          },
+        }),
+      });
+      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
+      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
+      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
+      expect(sampler.magnificationFilter).toBe(
+        TextureMagnificationFilter.LINEAR,
+      );
+    });
+
+    it("createSampler uses NEAREST when compressedTextureNoMipmap is true and the minFilter uses nearest mipmap filtering", function () {
+      const sampler = GltfTextureLoader.createSampler({
+        textureReader: GltfLoaderUtil.createModelTextureReader({
+          gltf: {
+            textures: [
+              {
+                source: 0,
+                sampler: 0,
+              },
+            ],
+            samplers: [
+              {
+                magFilter: 9729,
+                minFilter: 9986,
+                wrapS: 10497,
+                wrapT: 10497,
+              },
+            ],
+          },
+          textureInfo: {
+            index: 0,
+          },
+        }),
+        compressedTextureNoMipmap: true,
+      });
+      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
+      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
+      expect(sampler.minificationFilter).toBe(
+        TextureMinificationFilter.NEAREST,
+      );
+      expect(sampler.magnificationFilter).toBe(
+        TextureMagnificationFilter.LINEAR,
+      );
+    });
+
+    it("createSampler uses LINEAR when compressedTextureNoMipmap is true and the minFilter uses linear mipmap filtering", function () {
+      const sampler = GltfTextureLoader.createSampler({
+        textureReader: GltfLoaderUtil.createModelTextureReader({
+          gltf: {
+            textures: [
+              {
+                source: 0,
+                sampler: 0,
+              },
+            ],
+            samplers: [
+              {
+                magFilter: 9729,
+                minFilter: 9987,
+                wrapS: 10497,
+                wrapT: 10497,
+              },
+            ],
+          },
+          textureInfo: {
+            index: 0,
+          },
+        }),
+        compressedTextureNoMipmap: true,
+      });
+      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
+      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
+      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
+      expect(sampler.magnificationFilter).toBe(
+        TextureMagnificationFilter.LINEAR,
+      );
+    });
+
+    function createSampler(options) {
+      const gltf = {
+        textures: [
+          {
+            source: 0,
+            sampler: 0,
+          },
+        ],
+        samplers: [
+          {
+            minFilter: options.minFilter,
+            magFilter: options.magFilter,
+            wrapS: options.wrapS,
+            wrapT: options.wrapT,
+          },
+        ],
+      };
+
+      const textureInfo = {
+        index: 0,
+      };
+
+      if (options.useTextureTransform) {
+        textureInfo.extensions = {
+          KHR_texture_transform: {},
+        };
+      }
+
+      return GltfTextureLoader.createSampler({
+        textureReader: GltfLoaderUtil.createModelTextureReader({
+          gltf: gltf,
+          textureInfo: textureInfo,
+        }),
+      });
+    }
+
+    it("createSampler fills in undefined sampler properties", function () {
+      const sampler = createSampler({
+        wrapS: TextureWrap.CLAMP_TO_EDGE,
+      });
+
+      expect(sampler.wrapS).toBe(TextureWrap.CLAMP_TO_EDGE);
+      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
+      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
+      expect(sampler.magnificationFilter).toBe(
+        TextureMagnificationFilter.LINEAR,
+      );
+    });
+
+    it("createSampler falls back to REPEAT for invalid wrap modes", function () {
+      const sampler = createSampler({
+        wrapS: -1,
+        wrapT: -1,
+      });
+
+      expect(sampler.wrapS).toBe(TextureWrap.REPEAT);
+      expect(sampler.wrapT).toBe(TextureWrap.REPEAT);
+    });
+
+    it("createSampler falls back to LINEAR for invalid minFilter", function () {
+      const sampler = createSampler({
+        minFilter: -1,
+      });
+
+      expect(sampler.minificationFilter).toBe(TextureMinificationFilter.LINEAR);
+    });
+
+    it("createSampler falls back to LINEAR for invalid magFilter", function () {
+      const sampler = createSampler({
+        magFilter: -1,
+      });
+
+      expect(sampler.magnificationFilter).toBe(
+        TextureMagnificationFilter.LINEAR,
+      );
     });
 
     it("destroys texture loader", async function () {
@@ -456,12 +640,9 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
       });
 
       expect(textureLoader.texture).not.toBeDefined();
@@ -491,12 +672,9 @@ describe(
           }),
       );
 
-      const textureLoader = new GltfTextureLoader({
-        resourceCache: ResourceCache,
+      const textureLoader = createTextureLoader({
         gltf: gltf,
         textureInfo: gltf.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
       });
 
       expect(textureLoader.texture).not.toBeDefined();

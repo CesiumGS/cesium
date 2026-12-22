@@ -6,6 +6,7 @@ import {
   GltfIndexBufferLoader,
   GltfIndexDataLoader,
   GltfJsonLoader,
+  GltfLoaderUtil,
   GltfSpzLoader,
   GltfTextureLoader,
   GltfVertexBufferLoader,
@@ -1440,17 +1441,24 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
+  function createTextureReader() {
+    return GltfLoaderUtil.createModelTextureReader({
+      gltf: gltfWithTextures,
+      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+    });
+  }
+
   it("gets texture loader", function () {
     const expectedCacheKey = ResourceCacheKey.getTextureCacheKey({
       gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+      textureReader: createTextureReader(),
       gltfResource: gltfResource,
       baseResource: gltfResource,
       frameState: mockFrameState,
     });
     const textureLoader = ResourceCache.getTextureLoader({
       gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+      textureReader: createTextureReader(),
       gltfResource: gltfResource,
       baseResource: gltfResource,
       frameState: mockFrameState,
@@ -1464,7 +1472,7 @@ describe("ResourceCache", function () {
     expect(
       ResourceCache.getTextureLoader({
         gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+        textureReader: createTextureReader(),
         gltfResource: gltfResource,
         baseResource: gltfResource,
         frameState: mockFrameState,
@@ -1477,7 +1485,7 @@ describe("ResourceCache", function () {
   it("get texture loaders in different contexts", function () {
     const textureLoader1 = ResourceCache.getTextureLoader({
       gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+      textureReader: createTextureReader(),
       gltfResource: gltfResource,
       baseResource: gltfResource,
       frameState: mockFrameState,
@@ -1485,7 +1493,7 @@ describe("ResourceCache", function () {
 
     const textureLoader2 = ResourceCache.getTextureLoader({
       gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+      textureReader: createTextureReader(),
       gltfResource: gltfResource,
       baseResource: gltfResource,
       frameState: mockFrameState2,
@@ -1501,7 +1509,7 @@ describe("ResourceCache", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
         gltf: undefined,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+        textureReader: createTextureReader(),
         gltfResource: gltfResource,
         baseResource: gltfResource,
         frameState: mockFrameState,
@@ -1509,11 +1517,11 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("getTextureLoader throws if textureInfo is undefined", function () {
+  it("getTextureLoader throws if textureReader is undefined", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
         gltf: gltfWithTextures,
-        textureInfo: undefined,
+        textureReader: undefined,
         gltfResource: gltfResource,
         baseResource: gltfResource,
         frameState: mockFrameState,
@@ -1525,7 +1533,7 @@ describe("ResourceCache", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
         gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+        textureReader: createTextureReader(),
         gltfResource: undefined,
         baseResource: gltfResource,
         frameState: mockFrameState,
@@ -1537,7 +1545,7 @@ describe("ResourceCache", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
         gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+        textureReader: createTextureReader(),
         gltfResource: gltfResource,
         baseResource: undefined,
         frameState: mockFrameState,
@@ -1549,7 +1557,7 @@ describe("ResourceCache", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
         gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+        textureReader: createTextureReader(),
         gltfResource: gltfResource,
         baseResource: gltfResource,
         frameState: undefined,

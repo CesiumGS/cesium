@@ -22,7 +22,6 @@ import {
 } from "@cesium/gltf";
 import ArticulationStageType from "../Core/ArticulationStageType.js";
 import Credit from "../Core/Credit.js";
-import Sampler from "../Renderer/Sampler.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import GltfStructuralMetadataLoader from "./GltfStructuralMetadataLoader.js";
@@ -1561,34 +1560,6 @@ function loadIndices(
   return indicesPlan;
 }
 
-/**
- * Returns a copy of <code>sampler</code> with its minification and magnification
- * filters replaced. Undefined filters keep the value already on the sampler, and
- * every other property, in particular the wrap modes declared by the glTF, is
- * carried over unchanged.
- *
- * @param {Sampler} sampler The sampler created from the glTF.
- * @param {TextureMinificationFilter} [minificationFilter] The minification filter to apply instead of the one on <code>sampler</code>.
- * @param {TextureMagnificationFilter} [magnificationFilter] The magnification filter to apply instead of the one on <code>sampler</code>.
- * @returns {Sampler} A sampler using the given filters and the original wrap modes.
- *
- * @private
- */
-function overrideSamplerFilters(
-  sampler,
-  minificationFilter,
-  magnificationFilter,
-) {
-  return new Sampler({
-    wrapR: sampler.wrapR,
-    wrapS: sampler.wrapS,
-    wrapT: sampler.wrapT,
-    minificationFilter: minificationFilter ?? sampler.minificationFilter,
-    magnificationFilter: magnificationFilter ?? sampler.magnificationFilter,
-    maximumAnisotropy: sampler.maximumAnisotropy,
-  });
-}
-
 function loadTexture(
   loader,
   textureInfo,
@@ -1606,17 +1577,22 @@ function loadTexture(
     return undefined;
   }
 
-  const textureLoader = ResourceCache.getTextureLoader({
+  const textureReader = GltfLoaderUtil.createModelTextureReader({
     gltf: gltf,
     textureInfo: textureInfo,
+  });
+  textureReader.minFilter =
+    minificationFilterOverride ?? textureReader.minFilter;
+  textureReader.magFilter =
+    magnificationFilterOverride ?? textureReader.magFilter;
+
+  const textureLoader = ResourceCache.getTextureLoader({
+    gltf: gltf,
+    textureReader: textureReader,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
     frameState: frameState,
     asynchronous: loader._asynchronous,
-  });
-
-  const textureReader = GltfLoaderUtil.createModelTextureReader({
-    textureInfo: textureInfo,
   });
 
   const index = loader._textureLoaders.length;
@@ -1641,18 +1617,7 @@ function loadTexture(
   // Save this finish callback by the loader index so it can be called
   // in process().
   loader._textureCallbacks[index] = () => {
-    const texture = textureLoader.texture;
-    textureReader.texture = texture;
-    if (
-      defined(minificationFilterOverride) ||
-      defined(magnificationFilterOverride)
-    ) {
-      texture.sampler = overrideSamplerFilters(
-        texture.sampler,
-        minificationFilterOverride,
-        magnificationFilterOverride,
-      );
-    }
+    textureReader.texture = textureLoader.texture;
   };
 
   return textureReader;

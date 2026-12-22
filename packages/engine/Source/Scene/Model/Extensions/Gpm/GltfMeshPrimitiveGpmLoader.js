@@ -1,4 +1,5 @@
 import { Check, Frozen, defined } from "@cesium/core";
+import GltfLoaderUtil from "../../../GltfLoaderUtil.js";
 import ResourceCache from "../../../ResourceCache.js";
 import ResourceLoader from "../../../ResourceLoader.js";
 import ResourceLoaderState from "../../../ResourceLoaderState.js";
@@ -195,9 +196,13 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
   const texturePromises = [];
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
-      const textureLoader = ResourceCache.getTextureLoader({
+      const textureReader = GltfLoaderUtil.createModelTextureReader({
         gltf: gltf,
         textureInfo: textureIds[textureId],
+      });
+      const textureLoader = ResourceCache.getTextureLoader({
+        gltf: gltf,
+        textureReader: textureReader,
         gltfResource: gltfResource,
         baseResource: baseResource,
         frameState: frameState,

@@ -1,4 +1,10 @@
-import { Resource, ResourceCacheKey } from "../../index.js";
+import {
+  Resource,
+  ResourceCacheKey,
+  GltfLoaderUtil,
+  TextureMagnificationFilter,
+  TextureMinificationFilter,
+} from "../../index.js";
 
 describe("ResourceCacheKey", function () {
   const schemaUri = "https://example.com/schema.json";
@@ -998,13 +1004,20 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
+  function createTextureReader(textureId) {
+    return GltfLoaderUtil.createModelTextureReader({
+      gltf: gltfWithTextures,
+      textureInfo: {
+        index: textureId,
+        texCoord: 0,
+      },
+    });
+  }
+
   it("getTextureCacheKey works with default sampler", function () {
     const cacheKey = ResourceCacheKey.getTextureCacheKey({
       gltf: gltfWithTextures,
-      textureInfo: {
-        index: 0,
-        texCoord: 0,
-      },
+      textureReader: createTextureReader(0),
       gltfResource: gltfResource,
       baseResource: baseResource,
       frameState: mockFrameState,
@@ -1018,10 +1031,7 @@ describe("ResourceCacheKey", function () {
   it("getTextureCacheKey works with explicit sampler", function () {
     const cacheKey = ResourceCacheKey.getTextureCacheKey({
       gltf: gltfWithTextures,
-      textureInfo: {
-        index: 1,
-        texCoord: 0,
-      },
+      textureReader: createTextureReader(1),
       gltfResource: gltfResource,
       baseResource: baseResource,
       frameState: mockFrameState,
@@ -1032,13 +1042,28 @@ describe("ResourceCacheKey", function () {
     );
   });
 
+  it("getTextureCacheKey uses the texture reader's filters", function () {
+    const textureReader = createTextureReader(1);
+    textureReader.minFilter = TextureMinificationFilter.NEAREST;
+    textureReader.magFilter = TextureMagnificationFilter.LINEAR;
+
+    const cacheKey = ResourceCacheKey.getTextureCacheKey({
+      gltf: gltfWithTextures,
+      textureReader: textureReader,
+      gltfResource: gltfResource,
+      baseResource: baseResource,
+      frameState: mockFrameState,
+    });
+
+    expect(cacheKey).toBe(
+      "texture:https://example.com/resources/external.bin-range-0-100-sampler-33071-33648-9728-9729-context-01234",
+    );
+  });
+
   it("getTextureCacheKey works with EXT_texture_webp extension", function () {
     const cacheKey = ResourceCacheKey.getTextureCacheKey({
       gltf: gltfWithTextures,
-      textureInfo: {
-        index: 2,
-        texCoord: 0,
-      },
+      textureReader: createTextureReader(2),
       gltfResource: gltfResource,
       baseResource: baseResource,
       frameState: mockFrameState,
@@ -1052,10 +1077,7 @@ describe("ResourceCacheKey", function () {
   it("getTextureCacheKey works with KHR_texture_basisu extension", function () {
     const cacheKey = ResourceCacheKey.getTextureCacheKey({
       gltf: gltfWithTextures,
-      textureInfo: {
-        index: 3,
-        texCoord: 0,
-      },
+      textureReader: createTextureReader(3),
       gltfResource: gltfResource,
       baseResource: baseResource,
       frameState: mockFrameState,
@@ -1070,10 +1092,7 @@ describe("ResourceCacheKey", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
         gltf: undefined,
-        textureInfo: {
-          index: 0,
-          texCoord: 0,
-        },
+        textureReader: createTextureReader(0),
         gltfResource: gltfResource,
         baseResource: baseResource,
         frameState: mockFrameState,
@@ -1081,11 +1100,11 @@ describe("ResourceCacheKey", function () {
     }).toThrowDeveloperError();
   });
 
-  it("getTextureCacheKey throws if textureInfo is undefined", function () {
+  it("getTextureCacheKey throws if textureReader is undefined", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
         gltf: gltfWithTextures,
-        textureInfo: undefined,
+        textureReader: undefined,
         gltfResource: gltfResource,
         baseResource: baseResource,
         frameState: mockFrameState,
@@ -1097,10 +1116,7 @@ describe("ResourceCacheKey", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
         gltf: gltfWithTextures,
-        textureInfo: {
-          index: 0,
-          texCoord: 0,
-        },
+        textureReader: createTextureReader(0),
         gltfResource: undefined,
         baseResource: baseResource,
         frameState: mockFrameState,
@@ -1112,10 +1128,7 @@ describe("ResourceCacheKey", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
         gltf: gltfWithTextures,
-        textureInfo: {
-          index: 0,
-          texCoord: 0,
-        },
+        textureReader: createTextureReader(0),
         gltfResource: gltfResource,
         baseResource: undefined,
         frameState: mockFrameState,
@@ -1127,10 +1140,7 @@ describe("ResourceCacheKey", function () {
     expect(function () {
       ResourceCacheKey.getTextureCacheKey({
         gltf: gltfWithTextures,
-        textureInfo: {
-          index: 0,
-          texCoord: 0,
-        },
+        textureReader: createTextureReader(0),
         gltfResource: gltfResource,
         baseResource: baseResource,
         frameState: undefined,

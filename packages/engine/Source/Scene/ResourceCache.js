@@ -750,7 +750,7 @@ ResourceCache.getImageLoader = function (options) {
  *
  * @param {object} options Object with the following properties:
  * @param {object} options.gltf The glTF JSON.
- * @param {object} options.textureInfo The texture info object.
+ * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the index and sampler values of the texture.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
  * @param {FrameState} options.frameState The frame state.
@@ -763,7 +763,7 @@ ResourceCache.getTextureLoader = function (options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const {
     gltf,
-    textureInfo,
+    textureReader,
     gltfResource,
     baseResource,
     frameState,
@@ -772,7 +772,7 @@ ResourceCache.getTextureLoader = function (options) {
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.gltf", gltf);
-  Check.typeOf.object("options.textureInfo", textureInfo);
+  Check.typeOf.object("options.textureReader", textureReader);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
   Check.typeOf.object("options.frameState", frameState);
@@ -780,7 +780,7 @@ ResourceCache.getTextureLoader = function (options) {
 
   const cacheKey = ResourceCacheKey.getTextureCacheKey({
     gltf: gltf,
-    textureInfo: textureInfo,
+    textureReader: textureReader,
     gltfResource: gltfResource,
     baseResource: baseResource,
     frameState: frameState,
@@ -794,7 +794,7 @@ ResourceCache.getTextureLoader = function (options) {
   textureLoader = new GltfTextureLoader({
     resourceCache: ResourceCache,
     gltf: gltf,
-    textureInfo: textureInfo,
+    textureReader: textureReader,
     gltfResource: gltfResource,
     baseResource: baseResource,
     cacheKey: cacheKey,

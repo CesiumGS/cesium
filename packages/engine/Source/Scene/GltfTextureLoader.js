@@ -5,7 +5,9 @@ import {
   PixelFormat,
   defined,
 } from "@cesium/core";
+import Sampler from "../Renderer/Sampler.js";
 import Texture from "../Renderer/Texture.js";
+import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import TextureWrap from "../Renderer/TextureWrap.js";
 import GltfLoaderUtil from "./GltfLoaderUtil.js";
@@ -27,7 +29,7 @@ class GltfTextureLoader extends ResourceLoader {
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
    * @param {object} options.gltf The glTF JSON.
-   * @param {object} options.textureInfo The texture info object.
+   * @param {ModelComponents.TextureReader} options.textureReader The texture reader, with the index and sampler values of the texture.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {string} [options.cacheKey] The cache key of the resource.
@@ -39,7 +41,7 @@ class GltfTextureLoader extends ResourceLoader {
     options = options ?? Frozen.EMPTY_OBJECT;
     const resourceCache = options.resourceCache;
     const gltf = options.gltf;
-    const textureInfo = options.textureInfo;
+    const textureReader = options.textureReader;
     const gltfResource = options.gltfResource;
     const baseResource = options.baseResource;
     const cacheKey = options.cacheKey;
@@ -48,23 +50,21 @@ class GltfTextureLoader extends ResourceLoader {
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
     Check.typeOf.object("options.gltf", gltf);
-    Check.typeOf.object("options.textureInfo", textureInfo);
+    Check.typeOf.object("options.textureReader", textureReader);
     Check.typeOf.object("options.gltfResource", gltfResource);
     Check.typeOf.object("options.baseResource", baseResource);
     //>>includeEnd('debug');
-
-    const textureId = textureInfo.index;
 
     // imageId is guaranteed to be defined otherwise the GltfTextureLoader
     // wouldn't have been created
     const imageId = GltfLoaderUtil.getImageIdFromTexture({
       gltf: gltf,
-      textureId: textureId,
+      textureId: textureReader.index,
     });
 
     this._resourceCache = resourceCache;
     this._gltf = gltf;
-    this._textureInfo = textureInfo;
+    this._textureReader = textureReader;
     this._imageId = imageId;
     this._gltfResource = gltfResource;
     this._baseResource = baseResource;
@@ -156,8 +156,7 @@ class GltfTextureLoader extends ResourceLoader {
     if (this._asynchronous) {
       const textureJob = scratchTextureJob;
       textureJob.set(
-        this._gltf,
-        this._textureInfo,
+        this._textureReader,
         this._cacheKey,
         this._image,
         this._mipLevels,
@@ -171,8 +170,7 @@ class GltfTextureLoader extends ResourceLoader {
       texture = textureJob.texture;
     } else {
       texture = createTexture(
-        this._gltf,
-        this._textureInfo,
+        this._textureReader,
         this._cacheKey,
         this._image,
         this._mipLevels,
@@ -208,21 +206,83 @@ class GltfTextureLoader extends ResourceLoader {
     this._texture = undefined;
     this._gltf = undefined;
   }
+
+  /**
+   * Create a sampler from the sampler values of a texture reader. Undefined or invalid
+   * values default to repeating, linear sampling.
+   *
+   * @param {object} options Object with the following properties:
+   * @param {ModelComponents.TextureReader} options.textureReader The texture reader.
+   * @param {boolean} [options.compressedTextureNoMipmap=false] True when the texture is compressed and does not have an embedded mipmap.
+   *
+   * @returns {Sampler} The sampler.
+   * @private
+   */
+  static createSampler(options) {
+    options = options ?? Frozen.EMPTY_OBJECT;
+    const { textureReader, compressedTextureNoMipmap = false } = options;
+
+    //>>includeStart('debug', pragmas.debug);
+    Check.typeOf.object("options.textureReader", textureReader);
+    //>>includeEnd('debug');
+
+    let wrapS = textureReader.wrapS ?? TextureWrap.REPEAT;
+    let wrapT = textureReader.wrapT ?? TextureWrap.REPEAT;
+    let minFilter = textureReader.minFilter ?? TextureMinificationFilter.LINEAR;
+    let magFilter =
+      textureReader.magFilter ?? TextureMagnificationFilter.LINEAR;
+
+    if (
+      compressedTextureNoMipmap &&
+      minFilter !== TextureMinificationFilter.LINEAR &&
+      minFilter !== TextureMinificationFilter.NEAREST
+    ) {
+      if (
+        minFilter === TextureMinificationFilter.NEAREST_MIPMAP_NEAREST ||
+        minFilter === TextureMinificationFilter.NEAREST_MIPMAP_LINEAR
+      ) {
+        minFilter = TextureMinificationFilter.NEAREST;
+      } else {
+        minFilter = TextureMinificationFilter.LINEAR;
+      }
+    }
+
+    if (!TextureWrap.validate(wrapS)) {
+      wrapS = TextureWrap.REPEAT;
+    }
+
+    if (!TextureWrap.validate(wrapT)) {
+      wrapT = TextureWrap.REPEAT;
+    }
+
+    if (!TextureMinificationFilter.validate(minFilter)) {
+      minFilter = TextureMinificationFilter.LINEAR;
+    }
+
+    if (!TextureMagnificationFilter.validate(magFilter)) {
+      magFilter = TextureMagnificationFilter.LINEAR;
+    }
+
+    return new Sampler({
+      wrapS: wrapS,
+      wrapT: wrapT,
+      minificationFilter: minFilter,
+      magnificationFilter: magFilter,
+    });
+  }
 }
 
 class CreateTextureJob {
   constructor() {
-    this.gltf = undefined;
-    this.textureInfo = undefined;
+    this.textureReader = undefined;
     this.textureId = undefined;
     this.image = undefined;
     this.context = undefined;
     this.texture = undefined;
   }
 
-  set(gltf, textureInfo, textureId, image, mipLevels, context) {
-    this.gltf = gltf;
-    this.textureInfo = textureInfo;
+  set(textureReader, textureId, image, mipLevels, context) {
+    this.textureReader = textureReader;
     this.textureId = textureId;
     this.image = image;
     this.mipLevels = mipLevels;
@@ -231,8 +291,7 @@ class CreateTextureJob {
 
   execute() {
     this.texture = createTexture(
-      this.gltf,
-      this.textureInfo,
+      this.textureReader,
       this.textureId,
       this.image,
       this.mipLevels,
@@ -241,14 +300,7 @@ class CreateTextureJob {
   }
 }
 
-function createTexture(
-  gltf,
-  textureInfo,
-  textureId,
-  image,
-  mipLevels,
-  context,
-) {
+function createTexture(textureReader, textureId, image, mipLevels, context) {
   // internalFormat is only defined for CompressedTextureBuffer
   const internalFormat = image.internalFormat;
 
@@ -257,9 +309,8 @@ function createTexture(
     compressedTextureNoMipmap = true;
   }
 
-  const sampler = GltfLoaderUtil.createSampler({
-    gltf: gltf,
-    textureInfo: textureInfo,
+  const sampler = GltfTextureLoader.createSampler({
+    textureReader: textureReader,
     compressedTextureNoMipmap: compressedTextureNoMipmap,
   });
 
