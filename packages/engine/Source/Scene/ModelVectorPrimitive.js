@@ -587,8 +587,8 @@ function startLoads(renderContext, frameState) {
 }
 
 /**
- * @param {ModelBatch["instances"]} left
- * @param {ModelBatch["instances"]} right
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined, pickObject: object|undefined}>} left
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined, pickObject: object|undefined}>} right
  * @returns {boolean}
  * @ignore
  */
