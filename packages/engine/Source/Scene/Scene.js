@@ -64,6 +64,7 @@ import MapMode2D from "./MapMode2D.js";
 import PerformanceDisplay from "./PerformanceDisplay.js";
 import PerInstanceColorAppearance from "./PerInstanceColorAppearance.js";
 import Picking from "./Picking.js";
+import PickRegion from "./PickRegion.js";
 import PostProcessStageCollection from "./PostProcessStageCollection.js";
 import Primitive from "./Primitive.js";
 import PrimitiveCollection from "./PrimitiveCollection.js";
@@ -4823,6 +4824,50 @@ Scene.prototype.pick = function (windowPosition, width, height) {
  */
 Scene.prototype.snap = function (windowPosition, options) {
   return Snapping.snap(this, windowPosition, options);
+};
+
+/**
+ * A pixel hit by {@link Scene#pickRegion}.
+ *
+ * @typedef {object} ScenePickRegionHit
+ * @property {object} object The picked primitive or feature, as returned by {@link Scene#pick}.
+ * @property {boolean} isEdge <code>true</code> if the pixel lies on an edge (see <code>EXT_mesh_primitive_edge_visibility</code>); <code>false</code> if it lies on a surface.
+ * @property {number} depth The eye-space distance from the camera plane along the view direction, in meters.
+ * @property {Cartesian2} windowPosition The window coordinates of the pixel.
+ * @property {Cartesian3|undefined} position The world-space position of the pixel, un-projected from <code>depth</code>.
+ *
+ * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+ */
+
+/**
+ * Renders a screen-space region around <code>windowPosition</code> once and
+ * returns every pixel that hit pickable geometry, with its depth and edge flag
+ * from the same render. Hits are ordered in rings outward from the center.
+ * <p>
+ * Only primitives rendered through the Model pipeline (e.g. 3D Tiles and glTF
+ * models) are reported. Other primitives, such as the globe, still occlude them.
+ * Requires float color attachments (WebGL2 with
+ * <code>EXT_color_buffer_float</code>); if unsupported, this function returns
+ * <code>undefined</code>.
+ * </p>
+ *
+ * @example
+ * const hits = scene.pickRegion(movement.endPosition, {
+ *   width: 11,
+ *   exclude: [draggedFeature],
+ * });
+ *
+ * @param {Cartesian2} windowPosition Window coordinates at the center of the region.
+ * @param {object} [options] Object with the following properties:
+ * @param {number} [options.width=3] Width of the region in window (CSS) pixels.
+ * @param {number} [options.height=options.width] Height of the region in window (CSS) pixels.
+ * @param {object[]} [options.exclude] Features, primitives, or picked objects to render as if hidden, so geometry behind them is reported. Their visibility is restored afterwards.
+ * @returns {ScenePickRegionHit[] | undefined} The hits in the region, or <code>undefined</code> if unsupported.
+ *
+ * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+ */
+Scene.prototype.pickRegion = function (windowPosition, options) {
+  return PickRegion.pickRegion(this, windowPosition, options);
 };
 
 /**
