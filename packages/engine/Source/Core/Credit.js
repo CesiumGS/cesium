@@ -139,7 +139,7 @@ class Credit {
   }
 
   /**
-   * @private
+   * @ignore
    * @param attribution
    * @return {Credit}
    */
