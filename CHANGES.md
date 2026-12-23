@@ -25,6 +25,7 @@
 
 #### Fixes :wrench:
 
+- Fixed `Scene.drillPick` and `Scene.drillPickFromRay` hiding a whole glTF model after picking one of its features, so other features of that model behind it were not returned.
 - Fixed `MVTDataProvider` polygons with holes being draped with the holes of other polygons, which drew spurious wedges and bands over terrain. [#14201](https://github.com/CesiumGS/cesium/pull/14201)
 - Fixed `Scene.pickPosition` re-executing stale rendering commands with `Scene.pickTranslucentDepth` enabled, which could cause errors when those commands used destroyed resources. [#13979](https://github.com/CesiumGS/cesium/pull/13979)
 - Fixed 3D Tiles replacement refinement so that empty tiles no longer block a parent tile from refining. This was previously limited to vector tilesets. [#12683](https://github.com/CesiumGS/cesium/issues/12683)

@@ -23,6 +23,7 @@ import {
   Globe,
   MetadataComponentType,
   MetadataType,
+  ModelFeature,
   PointPrimitiveCollection,
   Primitive,
   SceneMode,
@@ -801,6 +802,27 @@ describe(
             expect(pickedObjects.length).toEqual(1);
             expect(pickedObjects[0].primitive).toEqual(rectangle);
           });
+        });
+
+        it("drill picks each feature of a model without hiding the model", function () {
+          const model = { show: true };
+          const shows = [true, true];
+          const featureTable = {
+            getShow: (featureId) => shows[featureId],
+            setShow: (featureId, show) => (shows[featureId] = show),
+          };
+          const features = [0, 1].map(
+            (featureId) => new ModelFeature({ model, featureTable, featureId }),
+          );
+          spyOn(scene._picking, "pick").and.callFake(() =>
+            model.show
+              ? features.filter((feature) => feature.show).slice(0, 1)
+              : [],
+          );
+
+          expect(scene.drillPick(new Cartesian2(0, 0))).toEqual(features);
+          expect(model.show).toBe(true);
+          expect(shows).toEqual([true, true]);
         });
       });
 

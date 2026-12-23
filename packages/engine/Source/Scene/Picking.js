@@ -22,6 +22,7 @@ import Cesium3DTileFeature from "./Cesium3DTileFeature.js";
 import Cesium3DTilePass from "./Cesium3DTilePass.js";
 import Cesium3DTilePassState from "./Cesium3DTilePassState.js";
 import MetadataPicking from "./MetadataPicking.js";
+import ModelFeature from "./Model/ModelFeature.js";
 import PickDepth from "./PickDepth.js";
 import PrimitiveCollection from "./PrimitiveCollection.js";
 import SceneMode from "./SceneMode.js";
@@ -893,7 +894,10 @@ function addDrillPickedResults(
       }
     }
 
-    if (object instanceof Cesium3DTileFeature) {
+    if (
+      object instanceof Cesium3DTileFeature ||
+      object instanceof ModelFeature
+    ) {
       hasShowAttribute = true;
       object.show = false;
       pickedFeatures.push(object);
