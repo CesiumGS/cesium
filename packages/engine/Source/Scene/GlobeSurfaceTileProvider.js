@@ -858,9 +858,24 @@ class GlobeSurfaceTileProvider {
       // preemptively determine if a tile is completely clipped or not here.
     }
 
-    let visibility;
-    const intersection = cullingVolume.computeVisibility(boundingVolume);
+    let intersection = cullingVolume.computeVisibility(boundingVolume);
 
+    // A placeholder can be outside the frustum while its descendants are
+    // visible. Only retry when the tile has its own bounds and needs to
+    // refine. Keep the mesh bounds for distance, drawing, and picking.
+    if (
+      intersection === Intersect.OUTSIDE &&
+      frameState.mode === SceneMode.SCENE3D &&
+      surfaceTile.boundingVolumeSourceTile === tile &&
+      defined(surfaceTile.terrainData?._subtreeBounds) &&
+      !this.quadtree.meetsScreenSpaceError(tile, frameState)
+    ) {
+      intersection = cullingVolume.computeVisibility(
+        getSubtreeBoundingVolume(tile, surfaceTile, frameState),
+      );
+    }
+
+    let visibility;
     if (intersection === Intersect.OUTSIDE) {
       visibility = Visibility.NONE;
     } else if (intersection === Intersect.INTERSECTING) {
@@ -1619,6 +1634,42 @@ function isUndergroundVisible(tileProvider, frameState) {
   }
 
   return false;
+}
+
+/**
+ * @param {QuadtreeTile} tile
+ * @param {GlobeSurfaceTile} surfaceTile
+ * @param {FrameState} frameState
+ * @returns {OrientedBoundingBox} The volume used only for subtree traversal.
+ * @private
+ */
+function getSubtreeBoundingVolume(tile, surfaceTile, frameState) {
+  const bounds = surfaceTile.terrainData._subtreeBounds;
+  const scale = frameState.verticalExaggeration;
+  const relativeHeight = frameState.verticalExaggerationRelativeHeight;
+  if (
+    bounds.exaggeration !== scale ||
+    bounds.relativeHeight !== relativeHeight
+  ) {
+    bounds.volume = OrientedBoundingBox.fromRectangle(
+      tile.rectangle,
+      VerticalExaggeration.getHeight(
+        bounds.minimumHeight,
+        scale,
+        relativeHeight,
+      ),
+      VerticalExaggeration.getHeight(
+        bounds.maximumHeight,
+        scale,
+        relativeHeight,
+      ),
+      tile.tilingScheme.ellipsoid,
+      bounds.volume,
+    );
+    bounds.exaggeration = scale;
+    bounds.relativeHeight = relativeHeight;
+  }
+  return bounds.volume;
 }
 
 const readyImageryScratch = [];

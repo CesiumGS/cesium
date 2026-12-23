@@ -6,6 +6,7 @@ import {
   GeographicProjection,
   Intersect,
   Math as CesiumMath,
+  OrientedBoundingBox,
   Rectangle,
   Visibility,
   defined,
@@ -13,8 +14,12 @@ import {
 import {
   GeographicTilingScheme,
   Camera,
+  GlobeSurfaceTile,
   GlobeSurfaceTileProvider,
   GlobeTranslucencyState,
+  GoogleEarthEnterpriseTerrainProvider,
+  GoogleEarthEnterpriseTileInformation,
+  HeightmapTerrainData,
   ImageryLayerCollection,
   QuadtreePrimitive,
   QuadtreeTile,
@@ -152,6 +157,183 @@ describe("Scene/QuadtreePrimitive", function () {
     it("selects nothing when the root tiles are not yet ready", function () {
       quadtree.render(frameState);
       expect(quadtree._tilesToRender.length).toBe(0);
+    });
+
+    describe("Google Earth Enterprise terrain", function () {
+      let parent;
+      let child;
+      let terrainProvider;
+
+      function setTerrain(tile, terrainData) {
+        const surface = new GlobeSurfaceTile();
+        tile.data = surface;
+        surface.terrainData = terrainData;
+        surface.mesh = terrainData._createMeshSync(tile);
+        tile.renderable = true;
+        tile.state = QuadtreeTileLoadState.DONE;
+      }
+
+      async function loadPlaceholder(bits) {
+        const info = new GoogleEarthEnterpriseTileInformation(bits, 1, 1, 1);
+        terrainProvider = GoogleEarthEnterpriseTerrainProvider.fromMetadata({
+          terrainPresent: true,
+          getTileInformationFromQuadKey: () => info,
+        });
+        tileProvider.terrainProvider = terrainProvider;
+        quadtree.maximumScreenSpaceError = 1.5;
+
+        // Start traversal one level above the first terrain, at the equator.
+        parent = new QuadtreeTile({
+          tilingScheme: terrainProvider.tilingScheme,
+          level: 15,
+          x: 32768,
+          y: 32767,
+        });
+        child = parent.southwestChild;
+        quadtree._levelZeroTiles = [parent];
+        const data = await terrainProvider.requestTileGeometry(
+          parent.x,
+          parent.y,
+          parent.level,
+        );
+        setTerrain(parent, data);
+
+        // Look east at a plateau. The entire ellipsoid tile lies below
+        // the bottom plane of the frustum.
+        const center = Rectangle.center(child.rectangle);
+        center.height = 600.0;
+        camera.frustum.fov = CesiumMath.toRadians(30.0);
+        camera.lookAt(
+          Ellipsoid.WGS84.cartographicToCartesian(center),
+          new Cartesian3(-1150.0, 0.0, 0.0),
+        );
+        frameState.cullingVolume = camera.frustum.computeCullingVolume(
+          camera.positionWC,
+          camera.directionWC,
+          camera.upWC,
+        );
+      }
+
+      it("selects visible terrain above a culled ellipsoid placeholder", async function () {
+        await loadPlaceholder(0x01); // Southwest child
+        setTerrain(
+          child,
+          new HeightmapTerrainData({
+            buffer: new Uint16Array(16 * 16).fill(600),
+            width: 16,
+            height: 16,
+          }),
+        );
+        const volume = frameState.cullingVolume;
+        expect(
+          volume.computeVisibility(parent.data.mesh.orientedBoundingBox),
+        ).toBe(Intersect.OUTSIDE);
+        expect(
+          volume.computeVisibility(child.data.mesh.orientedBoundingBox),
+        ).not.toBe(Intersect.OUTSIDE);
+
+        spyOn(tileProvider, "showTileThisFrame");
+        spyOn(terrainProvider, "getTileDataAvailable");
+        quadtree.render(frameState);
+        expect(quadtree._tilesToRender.length).toBe(1);
+        expect(quadtree._tilesToRender[0]).toBe(child);
+        expect(terrainProvider.getTileDataAvailable).not.toHaveBeenCalled();
+        const region = parent.data.tileBoundingRegion;
+        expect(region.minimumHeight).toBe(0.0);
+        expect(region.maximumHeight).toBe(0.0);
+        expect(region.boundingVolume).toEqual(
+          parent.data.mesh.orientedBoundingBox,
+        );
+      });
+
+      it("does not expand a leaf or an ordinary flat heightmap", async function () {
+        await loadPlaceholder(0x00);
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.NONE,
+        );
+        setTerrain(
+          parent,
+          new HeightmapTerrainData({
+            buffer: new Uint8Array(16 * 16),
+            width: 16,
+            height: 16,
+          }),
+        );
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.NONE,
+        );
+      });
+
+      it("does not expand bounds borrowed by a loading child", async function () {
+        await loadPlaceholder(0x01);
+        quadtree.maximumScreenSpaceError = 0.5;
+        child.data = new GlobeSurfaceTile();
+        child.data.terrainData = await terrainProvider.requestTileGeometry(
+          child.x,
+          child.y,
+          child.level,
+        );
+        expect(tileProvider.computeTileVisibility(child, frameState)).toBe(
+          Visibility.NONE,
+        );
+        expect(child.data.boundingVolumeSourceTile).toBe(parent);
+      });
+
+      it("respects the refinement threshold for a pending subtree", async function () {
+        await loadPlaceholder(0x10); // Subtree with child metadata still pending
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.PARTIAL,
+        );
+        frameState.pixelRatio = 2.0;
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.NONE,
+        );
+      });
+
+      it("does not retry a projected frustum test with a 3D box", async function () {
+        await loadPlaceholder(0x01);
+        frameState.mode = SceneMode.COLUMBUS_VIEW;
+        frameState.mapProjection = scene.mapProjection;
+        quadtree.maximumScreenSpaceError = 0.0;
+        const test = spyOn(
+          frameState.cullingVolume,
+          "computeVisibility",
+        ).and.returnValue(Intersect.OUTSIDE);
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.NONE,
+        );
+        expect(test).toHaveBeenCalledTimes(1);
+      });
+
+      it("still culls a subtree behind the horizon", async function () {
+        await loadPlaceholder(0x01);
+        const occluders = quadtree.occluders;
+        spyOn(
+          occluders.ellipsoid,
+          "isScaledSpacePointVisiblePossiblyUnderEllipsoid",
+        ).and.returnValue(false);
+        expect(
+          tileProvider.computeTileVisibility(parent, frameState, occluders),
+        ).toBe(Visibility.NONE);
+      });
+
+      it("reuses the subtree box until vertical exaggeration changes", async function () {
+        await loadPlaceholder(0x01);
+        spyOn(OrientedBoundingBox, "fromRectangle").and.callThrough();
+        tileProvider.computeTileVisibility(parent, frameState);
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.PARTIAL,
+        );
+        expect(OrientedBoundingBox.fromRectangle).toHaveBeenCalledTimes(1);
+        frameState.verticalExaggeration = 0.01;
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.NONE,
+        );
+        frameState.verticalExaggerationRelativeHeight = 100.0;
+        expect(tileProvider.computeTileVisibility(parent, frameState)).toBe(
+          Visibility.PARTIAL,
+        );
+      });
     });
 
     it("selects root tiles once they are ready", function () {
