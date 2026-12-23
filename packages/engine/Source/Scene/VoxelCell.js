@@ -1,5 +1,13 @@
-import { Cartesian3, Check, OrientedBoundingBox, defined } from "@cesium/core";
+import {
+  Cartesian3,
+  Check,
+  Math as CesiumMath,
+  OrientedBoundingBox,
+  defined,
+} from "@cesium/core";
 import MetadataType from "./MetadataType.js";
+import VoxelMetadataOrder from "./VoxelMetadataOrder.js";
+import VoxelShapeType from "./VoxelShapeType.js";
 
 /**
  * A cell from a {@link VoxelPrimitive}.
@@ -105,6 +113,50 @@ function getMetadataForSample(primitive, content, sampleIndex) {
   return metadataMap;
 }
 
+/**
+ * Convert a sample index into a 3D tile coordinate, including padding, in z-up orientation.
+ * This is the inverse of the conversion done by <code>addSampleCoordinates</code> in Octree.glsl.
+ *
+ * @private
+ * @param {VoxelPrimitive} primitive
+ * @param {SpatialNode} spatialNode
+ * @param {number} sampleIndex
+ * @param {Cartesian3} result
+ * @returns {Cartesian3}
+ */
+function getTileCoordinate(primitive, spatialNode, sampleIndex, result) {
+  // Note: inputDimensions include padding, and are in the input orientation
+  const { inputDimensions } = primitive;
+  const sliceSize = inputDimensions.x * inputDimensions.y;
+  const zIndex = Math.floor(sampleIndex / sliceSize);
+  const indexInSlice = sampleIndex - zIndex * sliceSize;
+  const yIndex = Math.floor(indexInSlice / inputDimensions.x);
+  const xIndex = indexInSlice - yIndex * inputDimensions.x;
+
+  if (primitive.provider.metadataOrder === VoxelMetadataOrder.Y_UP) {
+    if (primitive.shape === VoxelShapeType.BOX) {
+      // The input z-axis points along the negative y-axis of the tile
+      const tileY = inputDimensions.z - 1 - zIndex;
+      return Cartesian3.fromElements(xIndex, tileY, yIndex, result);
+    }
+    if (primitive.shape === VoxelShapeType.CYLINDER) {
+      let angleIndex = zIndex;
+      const { shaderDefines } = primitive._shape;
+      if (
+        spatialNode.level === 0 &&
+        !defined(shaderDefines.CYLINDER_HAS_SHAPE_BOUNDS_ANGLE)
+      ) {
+        // Account for the different 0-angle convention in glTF vs 3D Tiles
+        const angleCount = inputDimensions.z;
+        angleIndex = CesiumMath.mod(zIndex - angleCount / 2, angleCount);
+      }
+      return Cartesian3.fromElements(xIndex, angleIndex, yIndex, result);
+    }
+  }
+
+  return Cartesian3.fromElements(xIndex, yIndex, zIndex, result);
+}
+
 const tileCoordinateScratch = new Cartesian3();
 const tileUvScratch = new Cartesian3();
 
@@ -112,22 +164,15 @@ const tileUvScratch = new Cartesian3();
  * @private
  * @param {VoxelPrimitive} primitive
  * @param {SpatialNode} spatialNode
+ * @param {number} sampleIndex
  * @param {OrientedBoundingBox} result
  * @returns {OrientedBoundingBox}
  */
 function getOrientedBoundingBox(primitive, spatialNode, sampleIndex, result) {
-  // Convert the sample index into a 3D tile coordinate
-  // Note: dimensions from the spatialNode include padding
-  const paddedDimensions = spatialNode.dimensions;
-  const sliceSize = paddedDimensions.x * paddedDimensions.y;
-  const zIndex = Math.floor(sampleIndex / sliceSize);
-  const indexInSlice = sampleIndex - zIndex * sliceSize;
-  const yIndex = Math.floor(indexInSlice / paddedDimensions.x);
-  const xIndex = indexInSlice - yIndex * paddedDimensions.x;
-  const tileCoordinate = Cartesian3.fromElements(
-    xIndex,
-    yIndex,
-    zIndex,
+  const tileCoordinate = getTileCoordinate(
+    primitive,
+    spatialNode,
+    sampleIndex,
     tileCoordinateScratch,
   );
 
