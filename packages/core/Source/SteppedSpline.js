@@ -9,7 +9,7 @@ import Spline from "./Spline.js";
 /** @import Quaternion from "./Quaternion.js"; */
 
 /**
- * @typedef {object} SteppedSplineConstructorOptions
+ * @typedef {object} SteppedSpline.ConstructorOptions
  * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point. The values are in no way connected to the clock time. They are the parameterization for the curve.
  * @property {number[]|Cartesian3[]|Quaternion[]} points The array of control points.
  */
@@ -40,9 +40,9 @@ import Spline from "./Spline.js";
  * @see MorphWeightSpline
  * @extends Spline
  */
-class SteppedSpline extends Spline {
+export class SteppedSpline extends Spline {
   /**
-   * @param {SteppedSplineConstructorOptions} [options]
+   * @param {SteppedSpline.ConstructorOptions} [options]
    *
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be equal to points.length.
@@ -52,7 +52,7 @@ class SteppedSpline extends Spline {
 
     options =
       options ??
-      /** @type {SteppedSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {SteppedSpline.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;

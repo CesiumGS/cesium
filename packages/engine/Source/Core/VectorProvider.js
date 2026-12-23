@@ -86,7 +86,7 @@ collectionPackers.set(BufferPolygonCollection, {
 });
 
 /**
- * @typedef {object} VectorProviderConstructorOptions
+ * @typedef {object} VectorProvider.ConstructorOptions
  * @property {TilingScheme} tilingScheme
  * @property {boolean} [antialias=true] Whether to fade draped polyline edges over the pixel
  * straddling them. Disabling this is faster but leaves the edges aliased.
@@ -98,8 +98,8 @@ collectionPackers.set(BufferPolygonCollection, {
 /**
  * @ignore
  */
-class VectorProvider {
-  /** @param {VectorProviderConstructorOptions} options */
+export class VectorProvider {
+  /** @param {VectorProvider.ConstructorOptions} options */
   constructor(options) {
     /** @private */
     this._tilingScheme = options.tilingScheme;

@@ -111,7 +111,7 @@ const firstTangentScratch = new Cartesian3();
 const lastTangentScratch = new Cartesian3();
 
 /**
- * @typedef {object} CatmullRomSplineConstructorOptions
+ * @typedef {object} CatmullRomSpline.ConstructorOptions
  * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
  *                The values are in no way connected to the clock time. They are the parameterization for the curve.
  * @property {Cartesian3[]} points The array of {@link Cartesian3} control points.
@@ -150,9 +150,9 @@ const lastTangentScratch = new Cartesian3();
  * @see MorphWeightSpline
  * @extends Spline
  */
-class CatmullRomSpline extends Spline {
+export class CatmullRomSpline extends Spline {
   /**
-   * @param {CatmullRomSplineConstructorOptions} [options]
+   * @param {CatmullRomSpline.ConstructorOptions} [options]
    *
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be equal to points.length.
@@ -162,7 +162,7 @@ class CatmullRomSpline extends Spline {
 
     options =
       options ??
-      /** @type {CatmullRomSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {CatmullRomSpline.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;

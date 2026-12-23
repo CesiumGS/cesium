@@ -7,7 +7,7 @@ import DeveloperError from "./DeveloperError.js";
 import Spline from "./Spline.js";
 
 /**
- * @typedef {object} LinearSplineConstructorOptions
+ * @typedef {object} LinearSpline.ConstructorOptions
  * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
  *                The values are in no way connected to the clock time. They are the parameterization for the curve.
  * @property {number[]|Cartesian3[]} points The array of control points.
@@ -39,9 +39,9 @@ import Spline from "./Spline.js";
  * @see MorphWeightSpline
  * @extends Spline
  */
-class LinearSpline extends Spline {
+export class LinearSpline extends Spline {
   /**
-   * @param {LinearSplineConstructorOptions} [options]
+   * @param {LinearSpline.ConstructorOptions} [options]
    *
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be equal to points.length.
@@ -51,7 +51,7 @@ class LinearSpline extends Spline {
 
     options =
       options ??
-      /** @type {LinearSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {LinearSpline.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;

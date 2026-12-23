@@ -34,7 +34,7 @@ function createEvaluateFunction(spline) {
 }
 
 /**
- * @typedef {object} QuaternionSplineConstructorOptions
+ * @typedef {object} QuaternionSpline.ConstructorOptions
  * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
  *                The values are in no way connected to the clock time. They are the parameterization for the curve.
  * @property {Quaternion[]} points The array of {@link Quaternion} control points.
@@ -52,9 +52,9 @@ function createEvaluateFunction(spline) {
  * @see MorphWeightSpline
  * @extends Spline
  */
-class QuaternionSpline extends Spline {
+export class QuaternionSpline extends Spline {
   /**
-   * @param {QuaternionSplineConstructorOptions} [options]
+   * @param {QuaternionSpline.ConstructorOptions} [options]
    *
    * @exception {DeveloperError} points and times are required
    * @exception {DeveloperError} points.length must be greater than or equal to 2.
@@ -65,7 +65,7 @@ class QuaternionSpline extends Spline {
 
     options =
       options ??
-      /** @type {QuaternionSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {QuaternionSpline.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const points = options.points;
     const times = options.times;

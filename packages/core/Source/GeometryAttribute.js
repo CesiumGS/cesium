@@ -7,7 +7,7 @@ import DeveloperError from "./DeveloperError.js";
 /** @import ComponentDatatype from "./ComponentDatatype.js"; */
 
 /**
- * @typedef {object} GeometryAttributeConstructorOptions
+ * @typedef {object} GeometryAttribute.ConstructorOptions
  * @property {ComponentDatatype} componentDatatype The datatype of each component in the attribute, e.g., individual elements in values.
  * @property {number} componentsPerAttribute A number between 1 and 4 that defines the number of components in an attributes.
  * @property {boolean} [normalize=false] When <code>true</code> and <code>componentDatatype</code> is an integer format, indicate that the components should be mapped to the range [0, 1] (unsigned) or [-1, 1] (signed) when they are accessed as floating-point for rendering.
@@ -37,16 +37,16 @@ import DeveloperError from "./DeveloperError.js";
  *
  * @see Geometry
  */
-class GeometryAttribute {
+export class GeometryAttribute {
   /**
-   * @param {GeometryAttributeConstructorOptions} [options]
+   * @param {GeometryAttribute.ConstructorOptions} [options]
    *
    * @exception {DeveloperError} options.componentsPerAttribute must be between 1 and 4.
    */
   constructor(options) {
     options =
       options ??
-      /** @type {GeometryAttributeConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {GeometryAttribute.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     //>>includeStart('debug', pragmas.debug);
     if (!defined(options.componentDatatype)) {

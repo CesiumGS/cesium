@@ -10,7 +10,7 @@ import Spline from "./Spline.js";
 /** @import Quaternion from "./Quaternion.js"; */
 
 /**
- * @typedef {object} MorphWeightSplineConstructorOptions
+ * @typedef {object} MorphWeightSpline.ConstructorOptions
  * @property {number[]} times An array of strictly increasing, unit-less, floating-point times at each point.
  *                The values are in no way connected to the clock time. They are the parameterization for the curve.
  * @property {number[]} weights The array of floating-point control weights given. The weights are ordered such
@@ -40,9 +40,9 @@ import Spline from "./Spline.js";
  * @see QuaternionSpline
  * @extends Spline
  */
-class MorphWeightSpline extends Spline {
+export class MorphWeightSpline extends Spline {
   /**
-   * @param {MorphWeightSplineConstructorOptions} [options]
+   * @param {MorphWeightSpline.ConstructorOptions} [options]
    *
    * @exception {DeveloperError} weights.length must be greater than or equal to 2.
    * @exception {DeveloperError} times.length must be a factor of weights.length.
@@ -52,7 +52,7 @@ class MorphWeightSpline extends Spline {
 
     options =
       options ??
-      /** @type {MorphWeightSplineConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {MorphWeightSpline.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const weights = options.weights;
     const times = options.times;

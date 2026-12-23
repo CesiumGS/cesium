@@ -448,6 +448,7 @@ AttributeCompression.dequantize = function (
   // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const componentsPerAttribute = AttributeType.getNumberOfComponents(type);
 
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const divisor = ComponentDatatype.getNormalizationDivisor(componentDatatype);
 
   const dequantizedTypedArray = new Float32Array(

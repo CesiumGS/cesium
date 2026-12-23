@@ -7,7 +7,7 @@ import DeveloperError from "./DeveloperError.js";
 /** @import ComponentDatatype from "./ComponentDatatype.js"; */
 
 /**
- * @typedef {object} GeometryInstanceAttributeConstructorOptions
+ * @typedef {object} GeometryInstanceAttribute.ConstructorOptions
  *
  * @property {ComponentDatatype} componentDatatype The datatype of each component in the attribute, e.g., individual elements in values.
  * @property {number} componentsPerAttribute A number between 1 and 4 that defines the number of components in an attributes.
@@ -40,16 +40,16 @@ import DeveloperError from "./DeveloperError.js";
  * @see ShowGeometryInstanceAttribute
  * @see DistanceDisplayConditionGeometryInstanceAttribute
  */
-class GeometryInstanceAttribute {
+export class GeometryInstanceAttribute {
   /**
-   * @param {GeometryInstanceAttributeConstructorOptions} [options]
+   * @param {GeometryInstanceAttribute.ConstructorOptions} [options]
    *
    * @exception {DeveloperError} options.componentsPerAttribute must be between 1 and 4.
    */
   constructor(options) {
     options =
       options ??
-      /** @type {GeometryInstanceAttributeConstructorOptions} */ (
+      /** @type {GeometryInstanceAttribute.ConstructorOptions} */ (
         Frozen.EMPTY_OBJECT
       );
 
