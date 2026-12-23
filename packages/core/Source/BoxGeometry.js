@@ -17,7 +17,7 @@ import VertexFormat from "./VertexFormat.js";
 /** @import AxisAlignedBoundingBox from "./AxisAlignedBoundingBox.js"; */
 
 /**
- * @typedef {object} BoxGeometryConstructorOptions
+ * @typedef {object} BoxGeometry.ConstructorOptions
  * @property {Cartesian3} minimum The minimum x, y, and z coordinates of the box.
  * @property {Cartesian3} maximum The maximum x, y, and z coordinates of the box.
  * @property {VertexFormat} [vertexFormat=VertexFormat.DEFAULT] The vertex attributes to be computed.
@@ -25,7 +25,7 @@ import VertexFormat from "./VertexFormat.js";
  */
 
 /**
- * @typedef {object} BoxGeometryFromDimensionsOptions
+ * @typedef {object} BoxGeometry.FromDimensionsOptions
  * @property {Cartesian3} dimensions The width, depth, and height of the box stored in the x, y, and z coordinates of the <code>Cartesian3</code>, respectively.
  * @property {VertexFormat} [vertexFormat=VertexFormat.DEFAULT] The vertex attributes to be computed.
  * @property {GeometryOffsetAttribute} [offsetAttribute]
@@ -48,14 +48,14 @@ import VertexFormat from "./VertexFormat.js";
  * });
  * const geometry = Cesium.BoxGeometry.createGeometry(box);
  */
-class BoxGeometry {
+export class BoxGeometry {
   /**
-   * @param {BoxGeometryConstructorOptions} [options]
+   * @param {BoxGeometry.ConstructorOptions} [options]
    */
   constructor(options) {
     options =
       options ??
-      /** @type {BoxGeometryConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {BoxGeometry.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     const min = options.minimum;
     const max = options.maximum;
@@ -85,7 +85,7 @@ class BoxGeometry {
   /**
    * Creates a cube centered at the origin given its dimensions.
    *
-   * @param {BoxGeometryFromDimensionsOptions} [options]
+   * @param {BoxGeometry.FromDimensionsOptions} [options]
    * @returns {BoxGeometry}
    *
    * @exception {DeveloperError} All dimensions components must be greater than or equal to zero.
@@ -103,7 +103,7 @@ class BoxGeometry {
   static fromDimensions(options) {
     options =
       options ??
-      /** @type {BoxGeometryFromDimensionsOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {BoxGeometry.FromDimensionsOptions} */ (Frozen.EMPTY_OBJECT);
 
     const dimensions = options.dimensions;
 
@@ -195,7 +195,7 @@ class BoxGeometry {
   }
 
   static #unpackScratch = {
-    /** @type {BoxGeometryConstructorOptions} */
+    /** @type {BoxGeometry.ConstructorOptions} */
     options: {
       minimum: new Cartesian3(),
       maximum: new Cartesian3(),

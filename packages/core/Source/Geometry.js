@@ -23,7 +23,7 @@ import FixedFrameTransforms from "./FixedFrameTransforms.js";
 /** @import GeometryOffsetAttribute from "./GeometryOffsetAttribute.js"; */
 
 /**
- * @typedef {object} GeometryConstructorOptions
+ * @typedef {object} Geometry.ConstructorOptions
  * @property {GeometryAttributes} attributes Attributes, which make up the geometry's vertices.
  * @property {PrimitiveType} [primitiveType=PrimitiveType.TRIANGLES] The type of primitives in the geometry.
  * @property {Uint16Array|Uint32Array} [indices] Optional index data that determines the primitives in the geometry.
@@ -74,14 +74,14 @@ import FixedFrameTransforms from "./FixedFrameTransforms.js";
  *   boundingSphere : Cesium.BoundingSphere.fromVertices(positions)
  * });
  */
-class Geometry {
+export class Geometry {
   /**
-   * @param {GeometryConstructorOptions} [options]
+   * @param {Geometry.ConstructorOptions} [options]
    */
   constructor(options) {
     options =
       options ??
-      /** @type {GeometryConstructorOptions} */ (Frozen.EMPTY_OBJECT);
+      /** @type {Geometry.ConstructorOptions} */ (Frozen.EMPTY_OBJECT);
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.object("options.attributes", options.attributes);
