@@ -97,16 +97,40 @@ SnapFramebuffer.prototype.begin = function (screenSpaceRectangle, viewport) {
 SnapFramebuffer.prototype.end = function (screenSpaceRectangle) {
   const width = screenSpaceRectangle.width ?? 1.0;
   const height = screenSpaceRectangle.height ?? 1.0;
+  const x = Math.floor(screenSpaceRectangle.x);
+  const y = Math.floor(screenSpaceRectangle.y);
+
+  // Context.readPixels clamps a negative origin to 0 without shrinking the
+  // region, which would shift it. Read only the part inside the drawing buffer
+  // and place it where it belongs in the region.
+  const left = Math.max(-x, 0);
+  const bottom = Math.max(-y, 0);
+  const readWidth = width - left;
+  const readHeight = height - bottom;
 
   const context = this._context;
-  const pixels = context.readPixels({
-    x: screenSpaceRectangle.x,
-    y: screenSpaceRectangle.y,
-    width: width,
-    height: height,
-    pixelDatatype: PixelDatatype.FLOAT,
-    framebuffer: this._fb.framebuffer,
-  });
+  const pixels = new Float32Array(width * height * 4);
+  if (readWidth > 0 && readHeight > 0) {
+    const read = context.readPixels({
+      x: x + left,
+      y: y + bottom,
+      width: readWidth,
+      height: readHeight,
+      pixelDatatype: PixelDatatype.FLOAT,
+      framebuffer: this._fb.framebuffer,
+    });
+    if (left === 0 && bottom === 0) {
+      return getSnapObjectsFromPixels(context, read, width, height);
+    }
+
+    const rowLength = readWidth * 4;
+    for (let row = 0; row < readHeight; ++row) {
+      pixels.set(
+        read.subarray(row * rowLength, (row + 1) * rowLength),
+        ((row + bottom) * width + left) * 4,
+      );
+    }
+  }
 
   return getSnapObjectsFromPixels(context, pixels, width, height);
 };
