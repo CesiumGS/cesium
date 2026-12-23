@@ -8,6 +8,9 @@ struct czm_shadowParameters
 
     float depthBias;
     float depth;
+#ifdef USE_SOFT_SHADOWS
+    vec2 depthGradient;
+#endif
     float nDotL;
     vec2 texelStepSize;
     float normalShadingSmooth;

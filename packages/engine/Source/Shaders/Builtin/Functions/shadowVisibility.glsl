@@ -29,6 +29,15 @@ float czm_shadowVisibility(samplerCube shadowMap, czm_shadowParameters shadowPar
     return czm_private_shadowVisibility(visibility, nDotL, normalShadingSmooth, darkness);
 }
 #else
+#ifdef USE_SOFT_SHADOWS
+// Moves the compared depth along the surface with the sample so that sloped surfaces do not shadow themselves.
+// The depth is only moved towards the light, otherwise steep surfaces are shadowed by the geometry below them.
+float czm_private_softShadowSample(sampler2D shadowMap, vec2 uv, float depth, vec2 depthGradient, vec2 offset)
+{
+    return czm_shadowDepthCompare(shadowMap, uv + offset, depth + min(dot(depthGradient, offset), 0.0));
+}
+#endif
+
 float czm_shadowVisibility(sampler2D shadowMap, czm_shadowParameters shadowParameters)
 {
     float depthBias = shadowParameters.depthBias;
@@ -41,6 +50,7 @@ float czm_shadowVisibility(sampler2D shadowMap, czm_shadowParameters shadowParam
     depth -= depthBias;
 #ifdef USE_SOFT_SHADOWS
     vec2 texelStepSize = shadowParameters.texelStepSize;
+    vec2 depthGradient = shadowParameters.depthGradient;
     float radius = 1.0;
     float dx0 = -texelStepSize.x * radius;
     float dy0 = -texelStepSize.y * radius;
@@ -48,14 +58,14 @@ float czm_shadowVisibility(sampler2D shadowMap, czm_shadowParameters shadowParam
     float dy1 = texelStepSize.y * radius;
     float visibility = (
         czm_shadowDepthCompare(shadowMap, uv, depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(dx0, dy0), depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(0.0, dy0), depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(dx1, dy0), depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(dx0, 0.0), depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(dx1, 0.0), depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(dx0, dy1), depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(0.0, dy1), depth) +
-        czm_shadowDepthCompare(shadowMap, uv + vec2(dx1, dy1), depth)
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(dx0, dy0)) +
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(0.0, dy0)) +
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(dx1, dy0)) +
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(dx0, 0.0)) +
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(dx1, 0.0)) +
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(dx0, dy1)) +
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(0.0, dy1)) +
+        czm_private_softShadowSample(shadowMap, uv, depth, depthGradient, vec2(dx1, dy1))
     ) * (1.0 / 9.0);
 #else
     float visibility = czm_shadowDepthCompare(shadowMap, uv, depth);
