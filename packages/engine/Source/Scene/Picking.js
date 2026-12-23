@@ -896,7 +896,7 @@ function addDrillPickedResults(
 
     if (
       object instanceof Cesium3DTileFeature ||
-      object instanceof ModelFeature
+      (object instanceof ModelFeature && !pickedResult.excludePrimitive)
     ) {
       hasShowAttribute = true;
       object.show = false;
@@ -1223,6 +1223,10 @@ function getRayIntersection(
       exclude:
         (!defined(position) && requirePosition) ||
         isExcluded(object, objectsToExclude),
+      excludePrimitive:
+        defined(object) &&
+        defined(objectsToExclude) &&
+        objectsToExclude.indexOf(object.primitive) > -1,
     };
   }
 }
