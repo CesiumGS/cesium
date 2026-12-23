@@ -78,7 +78,10 @@ function hideObjects(objects) {
       continue;
     }
 
-    if (object instanceof Cesium3DTileFeature) {
+    if (
+      object instanceof Cesium3DTileFeature ||
+      (defined(object.primitive) && typeof object.show === "boolean")
+    ) {
       const show = object.show;
       object.show = false;
       restores.push(() => (object.show = show));
