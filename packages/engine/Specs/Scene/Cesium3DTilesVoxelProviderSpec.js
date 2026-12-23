@@ -3,10 +3,12 @@ import {
   Ellipsoid,
   Math as CesiumMath,
   Matrix4,
+  Quaternion,
   RuntimeError,
   clone,
 } from "@cesium/core";
 import {
+  Axis,
   Cesium3DTilesVoxelProvider,
   MetadataComponentType,
   MetadataType,
@@ -68,6 +70,31 @@ describe("Scene/Cesium3DTilesVoxelProvider", function () {
     expect(provider.names).toEqual(["a"]);
     expect(provider.types).toEqual([MetadataType.VEC4]);
     expect(provider.componentTypes).toEqual([MetadataComponentType.FLOAT32]);
+    expect(provider.globalTransform).toEqual(Axis.Y_UP_TO_Z_UP);
+  });
+
+  it("fromUrl uses the z-up axes of a 3D Tiles 2.0 tileset with EXT_geospatial_crs", async function () {
+    const url =
+      "./Data/Cesium3DTiles/Voxel/VoxelBox3DTiles2Geospatial/voxels.tileset.gltf";
+    const provider = await Cesium3DTilesVoxelProvider.fromUrl(url);
+
+    const expectedTransform = Matrix4.fromTranslationQuaternionRotationScale(
+      new Cartesian3(4398300.053152602, 472578.92829477764, 4579885.795729321),
+      new Quaternion(
+        0.2516236620003573,
+        0.27546080667547945,
+        0.6953505503760434,
+        0.6142430209607249,
+      ),
+      new Cartesian3(1.0, 1.0, 1.0),
+    );
+    expect(provider.globalTransform).toEqualEpsilon(
+      expectedTransform,
+      CesiumMath.EPSILON12,
+    );
+    expect(provider.shapeTransform).toEqual(Matrix4.IDENTITY);
+    expect(provider.minBounds).toEqual(new Cartesian3(-1.0, -2.0, -3.0));
+    expect(provider.maxBounds).toEqual(new Cartesian3(1.0, 2.0, 3.0));
   });
 
   describe("fromUrl validates the metadata schema", function () {

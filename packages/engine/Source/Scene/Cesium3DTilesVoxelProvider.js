@@ -528,14 +528,25 @@ async function createProviderFromGltf(resource, gltfJson) {
     rootNode.boundingVolume,
     gltfJson.shapes,
   );
-  Object.assign(providerOptions, getGltfBoxShape(boundingVolume));
+  const hasGeospatialCrs = hasExtension(gltfJson, "EXT_geospatial_crs");
+  Object.assign(
+    providerOptions,
+    getGltfBoxShape(boundingVolume, hasGeospatialCrs),
+  );
 
   const nodeTransform = getNodeTransform(rootNode);
-  providerOptions.globalTransform = Matrix4.multiplyTransformation(
-    Axis.Y_UP_TO_Z_UP,
-    defined(nodeTransform) ? Matrix4.unpack(nodeTransform) : Matrix4.IDENTITY,
-    new Matrix4(),
-  );
+  const localTransform = defined(nodeTransform)
+    ? Matrix4.unpack(nodeTransform)
+    : Matrix4.clone(Matrix4.IDENTITY);
+  if (hasGeospatialCrs) {
+    providerOptions.globalTransform = localTransform;
+  } else {
+    providerOptions.globalTransform = Matrix4.multiplyTransformation(
+      Axis.Y_UP_TO_Z_UP,
+      localTransform,
+      localTransform,
+    );
+  }
 
   providerOptions.dimensions = Cartesian3.unpack(voxels.dimensions);
   providerOptions.maximumTileCount = getTileCount(tilesetMetadata);
@@ -617,12 +628,17 @@ function getImplicitTileHeader(rootNode, boundingVolume) {
   };
 }
 
-// The EXT_voxels box axes (right, forward, up) are glTF (-x, +z, +y).
+// The EXT_voxels box axes (right, forward, up) are glTF (-x, +z, +y),
+// or (+x, +y, +z) when EXT_geospatial_crs replaces the glTF axes.
 const voxelFrameToGltf = Matrix4.fromRotationTranslation(
   new Matrix3(-1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 0.0),
 );
 
-function getGltfBoxShape(boundingVolume) {
+function getGltfBoxShape(boundingVolume, hasGeospatialCrs) {
+  if (hasGeospatialCrs) {
+    return getShape(boundingVolume);
+  }
+
   const { shape, minBounds, maxBounds, shapeTransform } =
     getShape(boundingVolume);
 
