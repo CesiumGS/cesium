@@ -6,6 +6,7 @@ import {
   Ellipsoid,
   FixedFrameTransforms,
   GeometryInstance,
+  HeadingPitchRange,
   Math as CesiumMath,
   Matrix4,
   OrthographicFrustum,
@@ -23,6 +24,7 @@ import {
   Globe,
   MetadataComponentType,
   MetadataType,
+  ModelFeature,
   PointPrimitiveCollection,
   Primitive,
   SceneMode,
@@ -36,6 +38,7 @@ import createCanvas from "../../../../Specs/createCanvas.js";
 import createScene from "../../../../Specs/createScene.js";
 import pollToPromise from "../../../../Specs/pollToPromise.js";
 import createWebglVersionHelper from "../createWebglVersionHelper.js";
+import loadAndZoomToModelAsync from "./Model/loadAndZoomToModelAsync.js";
 
 describe(
   "Scene/Pick",
@@ -800,6 +803,115 @@ describe(
           expect(scene).toDrillPickAndCall(function (pickedObjects) {
             expect(pickedObjects.length).toEqual(1);
             expect(pickedObjects[0].primitive).toEqual(rectangle);
+          });
+        });
+
+        it("drill picks each feature of a model without hiding the model", function () {
+          const model = { show: true };
+          const shows = [true, true];
+          const featureTable = {
+            getShow: (featureId) => shows[featureId],
+            setShow: (featureId, show) => (shows[featureId] = show),
+          };
+          const features = [0, 1].map(
+            (featureId) => new ModelFeature({ model, featureTable, featureId }),
+          );
+          spyOn(scene._picking, "pick").and.callFake(() =>
+            model.show
+              ? features.filter((feature) => feature.show).slice(0, 1)
+              : [],
+          );
+
+          expect(scene.drillPick(new Cartesian2(0, 0))).toEqual(features);
+          expect(model.show).toBe(true);
+          expect(shows).toEqual([true, true]);
+        });
+
+        describe("glTF model features", function () {
+          const buildingsUrl =
+            "./Data/Models/glTF-2.0/BuildingsMetadata/glTF/buildings-metadata.gltf";
+          let modelScene;
+
+          beforeEach(function () {
+            modelScene = createScene({
+              canvas: createCanvas(64, 64),
+              contextOptions: contextOptions,
+            });
+          });
+
+          afterEach(function () {
+            modelScene.destroyForSpecs();
+          });
+
+          async function loadBuildings() {
+            const model = await loadAndZoomToModelAsync(
+              { url: buildingsUrl },
+              modelScene,
+            );
+            const { center, radius } = model.boundingSphere;
+            modelScene.camera.lookAt(
+              center,
+              new HeadingPitchRange(0.0, -0.2, radius * 2.5),
+            );
+            modelScene.renderForSpecs();
+            return model;
+          }
+
+          function findOverlappingFeatures(model) {
+            for (let y = 4; y < 64; y += 8) {
+              for (let x = 4; x < 64; x += 8) {
+                const windowPosition = new Cartesian2(x, y);
+                const features = modelScene
+                  .drillPick(windowPosition, undefined, 1, 1)
+                  .filter(
+                    (object) =>
+                      object instanceof ModelFeature &&
+                      object.primitive === model,
+                  );
+                if (features.length >= 2) {
+                  return { windowPosition, features };
+                }
+              }
+            }
+            return undefined;
+          }
+
+          it("drill picks overlapping features of a model and restores them", async function () {
+            if (webglStub) {
+              return;
+            }
+            const model = await loadBuildings();
+            const overlap = findOverlappingFeatures(model);
+            expect(overlap).toBeDefined();
+            const [front, back] = overlap.features;
+            expect(front.featureId).not.toEqual(back.featureId);
+
+            const ray = modelScene.camera.getPickRay(overlap.windowPosition);
+            const behind = modelScene.pickFromRay(ray, [front]);
+            expect(behind.object.primitive).toBe(model);
+            expect(behind.object).not.toBe(front);
+
+            expect(model.show).toBe(true);
+            expect(front.show).toBe(true);
+            expect(modelScene.pick(overlap.windowPosition, 1, 1)).toBe(front);
+          });
+
+          it("passes through a model excluded as a whole in one step", async function () {
+            if (webglStub) {
+              return;
+            }
+            const model = await loadBuildings();
+            const overlap = findOverlappingFeatures(model);
+            expect(overlap).toBeDefined();
+
+            const ray = modelScene.camera.getPickRay(overlap.windowPosition);
+            spyOn(modelScene, "updateAndExecuteCommands").and.callThrough();
+            const result = modelScene.pickFromRay(ray, [model]);
+            expect(result?.object?.primitive).not.toBe(model);
+            expect(modelScene.updateAndExecuteCommands.calls.count()).toEqual(
+              2,
+            );
+            expect(model.show).toBe(true);
           });
         });
       });

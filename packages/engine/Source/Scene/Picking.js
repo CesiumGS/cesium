@@ -22,6 +22,7 @@ import Cesium3DTileFeature from "./Cesium3DTileFeature.js";
 import Cesium3DTilePass from "./Cesium3DTilePass.js";
 import Cesium3DTilePassState from "./Cesium3DTilePassState.js";
 import MetadataPicking from "./MetadataPicking.js";
+import ModelFeature from "./Model/ModelFeature.js";
 import PickDepth from "./PickDepth.js";
 import PrimitiveCollection from "./PrimitiveCollection.js";
 import SceneMode from "./SceneMode.js";
@@ -893,7 +894,10 @@ function addDrillPickedResults(
       }
     }
 
-    if (object instanceof Cesium3DTileFeature) {
+    if (
+      object instanceof Cesium3DTileFeature ||
+      (object instanceof ModelFeature && !pickedResult.excludePrimitive)
+    ) {
       hasShowAttribute = true;
       object.show = false;
       pickedFeatures.push(object);
@@ -1219,6 +1223,10 @@ function getRayIntersection(
       exclude:
         (!defined(position) && requirePosition) ||
         isExcluded(object, objectsToExclude),
+      excludePrimitive:
+        defined(object) &&
+        defined(objectsToExclude) &&
+        objectsToExclude.indexOf(object.primitive) > -1,
     };
   }
 }
