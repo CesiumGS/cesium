@@ -19,6 +19,19 @@ import TerrainMesh from "./TerrainMesh.js";
 import TerrainProvider from "./TerrainProvider.js";
 
 /**
+ * A placeholder heightmap may not bound its descendants. The provider
+ * supplies their height range and traversal caches a separate box.
+ *
+ * @typedef {object} HeightmapTerrainData.SubtreeBounds
+ * @property {number} minimumHeight Lower bound on descendant heights.
+ * @property {number} maximumHeight Upper bound on descendant heights.
+ * @property {OrientedBoundingBox} [volume] Cached box for frustum culling.
+ * @property {number} [exaggeration] Vertical exaggeration used to compute the box.
+ * @property {number} [relativeHeight] Relative height used to compute the box.
+ * @private
+ */
+
+/**
  * Terrain data for a single tile where the terrain data is represented as a heightmap.  A heightmap
  * is a rectangular array of heights in row-major order from north to south and west to east.
  *
@@ -138,6 +151,12 @@ function HeightmapTerrainData(options) {
       ? Float32Array
       : this._buffer.constructor;
   this._mesh = undefined;
+
+  /**
+   * @type {HeightmapTerrainData.SubtreeBounds|undefined}
+   * @private
+   */
+  this._subtreeBounds = undefined;
 }
 
 Object.defineProperties(HeightmapTerrainData.prototype, {
