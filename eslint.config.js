@@ -79,7 +79,12 @@ export default [
       "eslint-seatbelt/configure": "error",
       "no-unused-vars": [
         "error",
-        { vars: "all", args: "none", caughtErrors: "none" },
+        {
+          vars: "all",
+          args: "none",
+          caughtErrors: "none",
+          ignoreRestSiblings: true,
+        },
       ],
       // There were too many errors to address when this was first turned on.
       // Using eslint-seatbelt to gradually address them

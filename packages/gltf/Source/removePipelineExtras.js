@@ -14,7 +14,7 @@ import ForEach from "./ForEach.js";
  */
 function removePipelineExtras(gltf) {
   ForEach.buffer(gltf, function (buffer) {
-    removeExtras(buffer);
+    removeExtras(/** @type {PipelineBuffer} */ (buffer));
   });
 
   return gltf;

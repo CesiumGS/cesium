@@ -8,6 +8,7 @@ import addPipelineExtras from "./addPipelineExtras.js";
 import removeExtensionsUsed from "./removeExtensionsUsed.js";
 
 /** @import { Gltf1, Gltf2 } from "../SchemaTypes/index.js"; */
+/** @import { Gltf08 } from "./Gltf08.js"; */
 
 const sizeOfUint32 = 4;
 
@@ -17,7 +18,8 @@ const sizeOfUint32 = 4;
  * The returned glTF has pipeline extras included. The embedded binary data is stored in gltf.buffers[0].extras._pipeline.source.
  *
  * @param {Uint8Array} glb The glb data to parse.
- * @returns {Gltf1 | Gltf2} A javascript object containing a glTF asset with pipeline extras included.
+ * @returns {Gltf08 | Gltf1 | Gltf2} A javascript object containing a glTF asset with
+ * pipeline extras included.
  *
  * @internal
  */
