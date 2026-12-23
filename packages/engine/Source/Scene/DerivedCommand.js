@@ -346,14 +346,21 @@ DerivedCommand.createPickDerivedCommand = function (
   return result;
 };
 
-// Repacks an RGBA8-normalized pick color into the uint32 pick ID so it can be
-// carried losslessly in the R channel of the RGBA32F snap framebuffer.
+// Repacks an RGBA8-normalized pick color into the uint32 pick ID, then builds
+// the snap payload. Float32 is exact only up to 2^24, so the ID is split into
+// two 16-bit halves (R: low, A: high) that SnapFramebuffer recombines.
 // Injected only into snap-derived shaders; referenced by DrawCommand.snapId
 // expressions built in PickingPipelineStage.
 const snapHelperSource = `uint rgba8UnormToUint32(vec4 c)
 {
     uvec4 b = uvec4(c * 255.0 + 0.5);
     return (b.r) | (b.g << 8u) | (b.b << 16u) | (b.a << 24u);
+}
+
+vec4 snapPayload(vec4 pickColor, bool isEdge, float depth)
+{
+    uint id = rgba8UnormToUint32(pickColor);
+    return vec4(float(id & 0xFFFFu), isEdge ? 1.0 : 0.0, depth, float(id >> 16u));
 }
 `;
 

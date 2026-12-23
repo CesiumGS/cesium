@@ -50,7 +50,8 @@ function getSnapObjectsFromPixels(context, pixels, width, height) {
     ) {
       const index = 4 * ((halfHeight - y) * width + x + halfWidth);
 
-      const pickColor = pixels[index];
+      // R and A hold the low and high 16 bits of the pick ID.
+      const pickColor = pixels[index] + pixels[index + 3] * 65536;
       const object = context.getObjectByPickColor(pickColor);
       if (defined(object)) {
         results.push({
