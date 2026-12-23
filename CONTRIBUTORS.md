@@ -130,7 +130,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to contribute to Cesiu
 - [Accenture Federal Services (AFS)](https://www.accenture.com/us-en/industries/afs-index) — Novetta contributors
   - [Joshua Bernstein](https://github.com/jbernstein/)
   - [Natanael Rivera](https://github.com/njrivera/)
-  - [Justin Burr](https://github.com/jburr-nc/)
+  - [Justin Burr](https://github.com/juburr/)
   - [Jeremy Marzano](https://github.com/JeremyMarzano-ISPA/)
 - [Orbit Logic](http://www.orbitlogic.com)
   - [Roderick Green](https://github.com/roderickgreen/)
