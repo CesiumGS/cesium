@@ -1,33 +1,11 @@
-import {
-  BoundingRectangle,
-  Cartesian2,
-  Cartesian3,
-  Check,
-  Ray,
-  defined,
-  oneTimeWarning,
-} from "@cesium/core";
-import { pickBegin, pickEnd } from "./Picking.js";
-import SnapFramebuffer from "./SnapFramebuffer.js";
+import { Cartesian2, Check, defined } from "@cesium/core";
+import { depthToWorld, renderRegion } from "./PickRegion.js";
 
 /**
  * Implementation of {@link Scene#snap}: snap-to-geometry picking.
  *
- * A snapping pass is an offscreen pick render (it reuses the pick render
- * machinery via <code>pickBegin</code>/<code>pickEnd</code>) that targets a
- * dedicated RGBA32F framebuffer instead of the RGBA8 pick framebuffer. Each
- * pixel carries a fuller payload than a pick color:
- * <ul>
- *   <li>R: pick ID (uint32)</li>
- *   <li>G: isEdge flag (0.0/1.0)</li>
- *   <li>B: linear eye-space depth (meters)</li>
- *   <li>A: unused</li>
- * </ul>
- * The payload expression is built in PickingPipelineStage (DrawCommand.snapId)
- * and compiled into a snap-derived shader by
- * DerivedCommand.createSnapDerivedCommand. Only commands with a
- * <code>snapId</code> (i.e. Model-pipeline primitives) render during a
- * snapping pass.
+ * Renders a region with {@link PickRegion} and picks the best hit, preferring
+ * edges over surfaces.
  *
  * @namespace Snapping
  *
@@ -35,11 +13,8 @@ import SnapFramebuffer from "./SnapFramebuffer.js";
  */
 const Snapping = {};
 
-const scratchRectangle = new BoundingRectangle(0.0, 0.0, 3.0, 3.0);
 const scratchSnapCoord = new Cartesian2();
 const scratchSurfaceCoord = new Cartesian2();
-const scratchSnapRay = new Ray();
-const scratchSnapOffset = new Cartesian3();
 
 // Radius around the crosshair, in pixels, used to sample the nearest surface
 // (the occluder the cursor is on).
@@ -105,33 +80,11 @@ function nearestSurfaceHit(hits, object) {
   return best;
 }
 
-// Unproject a snap hit's eye-space depth (channel B of the snap framebuffer,
-// written by the snap shader at the edge fragment itself) into a world
-// position.
 function snapHitToWorld(scene, windowPosition, hit) {
   const coords = scratchSnapCoord;
   coords.x = windowPosition.x + hit.x;
   coords.y = windowPosition.y + hit.y;
-
-  const ray = scene.camera.getPickRay(coords, scratchSnapRay);
-  if (!defined(ray)) {
-    return undefined;
-  }
-
-  // hit.depth is perpendicular distance from the camera plane along the view
-  // direction; convert to distance along the (non-axis-aligned) pick ray.
-  const cos = Cartesian3.dot(ray.direction, scene.camera.directionWC);
-  if (cos <= 0.0) {
-    return undefined;
-  }
-  const t = hit.depth / cos;
-
-  const offset = Cartesian3.multiplyByScalar(
-    ray.direction,
-    t,
-    scratchSnapOffset,
-  );
-  return Cartesian3.add(ray.origin, offset, new Cartesian3());
+  return depthToWorld(scene, coords, hit.depth);
 }
 
 /**
@@ -155,33 +108,15 @@ Snapping.snap = function (scene, windowPosition, options) {
   const width = options?.width ?? 25;
   const height = options?.height ?? width;
 
-  const { context, defaultView } = scene;
-
-  // The snap framebuffer is RGBA32F; rendering to it requires float color
-  // attachment support.
-  if (!context.colorBufferFloat) {
-    oneTimeWarning(
-      "snap-color-buffer-float",
-      "Scene.snap requires the EXT_color_buffer_float extension, which is not supported on this platform.",
-    );
-    return undefined;
-  }
-
-  // Created lazily so applications that never snap pay no framebuffer cost.
-  if (!defined(defaultView.snapFramebuffer)) {
-    defaultView.snapFramebuffer = new SnapFramebuffer(context);
-  }
-  const snapFramebuffer = defaultView.snapFramebuffer;
-
-  const drawingBufferRectangle = scratchRectangle;
-  pickBegin(scene, windowPosition, drawingBufferRectangle, width, height, {
-    framebuffer: snapFramebuffer,
-    snap: true,
-  });
-  const hits = snapFramebuffer.end(drawingBufferRectangle);
-  pickEnd(scene);
-
-  if (hits.length === 0) {
+  const hits = renderRegion(
+    scene,
+    windowPosition,
+    width,
+    height,
+    undefined,
+    "Scene.snap",
+  );
+  if (!defined(hits) || hits.length === 0) {
     return undefined;
   }
 
@@ -204,19 +139,14 @@ Snapping.snap = function (scene, windowPosition, options) {
     const surfaceOrigin = scratchSurfaceCoord;
     surfaceOrigin.x = windowPosition.x + best.x;
     surfaceOrigin.y = windowPosition.y + best.y;
-    pickBegin(
+    const surfaceHits = renderRegion(
       scene,
       surfaceOrigin,
-      drawingBufferRectangle,
       SNAP_SURFACE_REGION_WIDTH,
       SNAP_SURFACE_REGION_WIDTH,
-      {
-        framebuffer: snapFramebuffer,
-        snap: true,
-      },
+      undefined,
+      "Scene.snap",
     );
-    const surfaceHits = snapFramebuffer.end(drawingBufferRectangle);
-    pickEnd(scene);
     const surfaceHit = nearestSurfaceHit(surfaceHits, best.object);
     surfacePosition = defined(surfaceHit)
       ? snapHitToWorld(scene, surfaceOrigin, surfaceHit)
