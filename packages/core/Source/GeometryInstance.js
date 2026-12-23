@@ -4,7 +4,7 @@ import DeveloperError from "./DeveloperError.js";
 import Matrix4 from "./Matrix4.js";
 
 /**
- * Geometry instancing allows one {@link Geometry} object to be positioned in several
+ * Geometry instancing allows one {@link GeometryFactory} object to be positioned in several
  * different locations and colored uniquely.  For example, one {@link BoxGeometry} can
  * be instanced several times, each with a different <code>modelMatrix</code> to change
  * its position, rotation, and scale.
@@ -36,12 +36,12 @@ import Matrix4 from "./Matrix4.js";
  *   id : 'top'
  * });
  *
- * @see Geometry
+ * @see GeometryFactory
  */
 class GeometryInstance {
   /**
    * @param {object} options Object with the following properties:
-   * @param {Geometry|GeometryFactory} options.geometry The geometry to instance.
+   * @param {GeometryFactory} options.geometry The geometry factory describing the geometry to instance.
    * @param {Matrix4} [options.modelMatrix=Matrix4.IDENTITY] The model matrix that transforms to transform the geometry from model to world coordinates.
    * @param {object} [options.id] A user-defined object to return when the instance is picked with {@link Scene#pick} or get/set per-instance attributes with {@link Primitive#getGeometryInstanceAttributes}.
    * @param {object} [options.attributes] Per-instance attributes like a show or color attribute shown in the example below.
@@ -56,9 +56,9 @@ class GeometryInstance {
     //>>includeEnd('debug');
 
     /**
-     * The geometry being instanced.
+     * The geometry factory describing the geometry being instanced.
      *
-     * @type Geometry
+     * @type GeometryFactory
      *
      */
     this.geometry = options.geometry;
