@@ -423,6 +423,25 @@ describe(
         expect(tileset._selectedTiles.length).toBe(5);
       });
 
+      it("ignores a constraint while it is disabled", async function () {
+        viewRootOnly();
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          tilesetUrl,
+        );
+        const constraint = addConstraint(tileset, tilesetRegion, 0.0);
+        await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+        expect(tileset._selectedTiles.length).toBe(5);
+
+        constraint.enabled = false;
+        scene.renderForSpecs();
+        expect(tileset._selectedTiles.length).toBe(1);
+
+        constraint.enabled = true;
+        scene.renderForSpecs();
+        expect(tileset._selectedTiles.length).toBe(5);
+      });
+
       it("stops at the constraint's level of detail when the camera is close", async function () {
         viewAllTiles();
         const tileset = await Cesium3DTilesTester.loadTileset(
