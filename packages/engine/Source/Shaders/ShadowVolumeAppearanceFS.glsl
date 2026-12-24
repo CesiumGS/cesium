@@ -52,8 +52,13 @@ void main(void)
 #ifdef TEXTURE_COORDINATES
     vec2 uv;
 #ifdef SPHERICAL
-    // Treat world coords as a sphere normal for spherical coordinates
-    vec2 sphericalLatLong = czm_approximateSphericalCoordinates(worldCoordinate);
+    // Geodetic latitude and longitude: the camera's, plus the delta from the camera to the fragment.
+    // The delta is small near the camera, so it stays precise in float32 where precision matters most.
+    vec3 cartographicDelta = czm_eyeToCartographicDelta(eyeCoordinate.xyz / eyeCoordinate.w);
+    vec2 sphericalLatLong = czm_eyeCartographic.yx + cartographicDelta.yx;
+    // The camera's longitude plus the delta can leave [-pi, pi]
+    sphericalLatLong.y = czm_branchFreeTernary(sphericalLatLong.y > czm_pi, sphericalLatLong.y - czm_twoPi, sphericalLatLong.y);
+    sphericalLatLong.y = czm_branchFreeTernary(sphericalLatLong.y < -czm_pi, sphericalLatLong.y + czm_twoPi, sphericalLatLong.y);
     sphericalLatLong.y += v_uvMinAndSphericalLongitudeRotation.z;
     sphericalLatLong.y = czm_branchFreeTernary(sphericalLatLong.y < czm_pi, sphericalLatLong.y, sphericalLatLong.y - czm_twoPi);
     uv.x = (sphericalLatLong.y - v_sphericalExtents.y) * v_sphericalExtents.w;
