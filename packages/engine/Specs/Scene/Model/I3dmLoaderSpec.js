@@ -66,8 +66,8 @@ describe(
     afterEach(function () {
       for (let i = 0; i < i3dmLoaders.length; i++) {
         const loader = i3dmLoaders[i];
-        if (!loader.isDestroyed()) {
-          loader.destroy();
+        if (!loader.isUnloaded()) {
+          loader.unload();
         }
       }
       i3dmLoaders.length = 0;
