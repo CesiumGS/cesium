@@ -13,6 +13,7 @@ import MaterialStageFS from "../../Shaders/Model/MaterialStageFS.js";
 import ConstantLodStageVS from "../../Shaders/Model/ConstantLodStageVS.js";
 import ConstantLodStageFS from "../../Shaders/Model/ConstantLodStageFS.js";
 import AlphaMode from "../AlphaMode.js";
+import CullFace from "../CullFace.js";
 import ModelComponents from "../ModelComponents.js";
 import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 import LightingModel from "./LightingModel.js";
@@ -262,6 +263,17 @@ MaterialPipelineStage.process = function (
       undefined,
       ShaderDestination.BOTH,
     );
+    shaderBuilder.addUniform(
+      "bool",
+      "u_modelWindingReversed",
+      ShaderDestination.FRAGMENT,
+    );
+    uniformMap.u_modelWindingReversed = function () {
+      return (
+        renderResources.runtimePrimitive.drawCommand?.cullFace ===
+        CullFace.FRONT
+      );
+    };
   }
 };
 

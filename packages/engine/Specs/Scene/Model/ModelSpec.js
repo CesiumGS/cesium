@@ -4174,6 +4174,46 @@ describe(
       });
     });
 
+    it("preserves lighting on mirrored double-sided nodes", async function () {
+      const boxUrl = "./Data/Models/glTF-2.0/Box/glTF/Box.gltf";
+      const gltf = await Resource.createIfNeeded(boxUrl).fetchJson();
+      gltf.materials[0].doubleSided = true;
+      gltf.nodes[1].name = "MirroredBox";
+      const model = await loadAndZoomToModelAsync({ gltf }, scene);
+      const node = model.getNode("MirroredBox");
+      const renderOptions = { scene, time: defaultDate };
+      const position = new Cartesian3(5, 4, 3);
+      const direction = Cartesian3.normalize(
+        Cartesian3.negate(position, new Cartesian3()),
+        new Cartesian3(),
+      );
+      scene.camera.setView({
+        destination: position,
+        orientation: { direction, up: Cartesian3.UNIT_Z },
+      });
+      const originalLight = scene.light;
+      scene.light = new DirectionalLight({ direction });
+      try {
+        model.imageBasedLighting.imageBasedLightingFactor = Cartesian2.ZERO;
+
+        let original;
+        expect(renderOptions).toRenderAndCall(function (rgba) {
+          expect(rgba[0]).toBeGreaterThan(0);
+          original = rgba;
+        });
+        node.matrix = Matrix4.fromUniformScale(-1.0);
+        expect(renderOptions).toRenderAndCall(function (rgba) {
+          expect(rgba).toEqual(original);
+        });
+        node.matrix = Matrix4.IDENTITY;
+        expect(renderOptions).toRenderAndCall(function (rgba) {
+          expect(rgba).toEqual(original);
+        });
+      } finally {
+        scene.light = originalLight;
+      }
+    });
+
     describe("clipping planes", function () {
       it("throws when given clipping planes attached to another model", async function () {
         const plane = new ClippingPlane(Cartesian3.UNIT_X, 0.0);
