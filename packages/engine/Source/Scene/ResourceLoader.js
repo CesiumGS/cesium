@@ -22,7 +22,7 @@ class ResourceLoader {
    *
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   // eslint-disable-next-line getter-return
   get cacheKey() {
@@ -32,7 +32,7 @@ class ResourceLoader {
   /**
    * Loads the resource.
    * @returns {Promise<ResourceLoader>} A promise which resolves to the loader when the resource loading is completed.
-   * @private
+   * @ignore
    */
   load() {
     DeveloperError.throwInstantiationError();
@@ -40,7 +40,7 @@ class ResourceLoader {
 
   /**
    * Unloads the resource.
-   * @private
+   * @ignore
    */
   unload() {}
 
@@ -49,7 +49,7 @@ class ResourceLoader {
    *
    * @param {FrameState} frameState The frame state.
    * @returns {boolean} true once all resourced are ready.
-   * @private
+   * @ignore
    */
   process(frameState) {
     return false;
@@ -62,7 +62,7 @@ class ResourceLoader {
    * @param {Error} [error] The error.
    *
    * @returns {RuntimeError} The runtime error.
-   * @private
+   * @ignore
    */
   getError(errorMessage, error) {
     //>>includeStart('debug', pragmas.debug);
@@ -90,7 +90,7 @@ class ResourceLoader {
    * @returns {boolean} <code>true</code> if this object was destroyed; otherwise, <code>false</code>.
    *
    * @see ResourceLoader#destroy
-   * @private
+   * @ignore
    */
   isDestroyed() {
     return false;
@@ -109,7 +109,7 @@ class ResourceLoader {
    * resourceLoader = resourceLoader && resourceLoader.destroy();
    *
    * @see ResourceLoader#isDestroyed
-   * @private
+   * @ignore
    */
   destroy() {
     this.unload();

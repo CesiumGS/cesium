@@ -269,11 +269,22 @@ describe(
 
       await dracoLoader.load();
 
-      expect(dracoLoader.decodedData.indices).toBe(
-        decodeDracoResults.indexArray,
+      expect(dracoLoader.indices).toBe(
+        decodeDracoResults.indexArray.typedArray,
       );
-      expect(dracoLoader.decodedData.vertexAttributes).toBe(
-        decodeDracoResults.attributeData,
+
+      const vertexAttributes = dracoLoader.vertexAttributes;
+      expect(vertexAttributes.POSITION).toBe(decodedPositions);
+      expect(vertexAttributes.NORMAL).toBe(decodedNormals);
+
+      const quantizations = dracoLoader.quantizations;
+      expect(quantizations.POSITION.octEncoded).toBe(false);
+      expect(quantizations.POSITION.componentDatatype).toBe(
+        ComponentDatatype.UNSIGNED_SHORT,
+      );
+      expect(quantizations.NORMAL.octEncoded).toBe(true);
+      expect(quantizations.NORMAL.componentDatatype).toBe(
+        ComponentDatatype.UNSIGNED_BYTE,
       );
     });
 
@@ -302,12 +313,16 @@ describe(
 
       await dracoLoader.load();
 
-      expect(dracoLoader.decodedData).toBeDefined();
+      expect(dracoLoader.indices).toBeDefined();
+      expect(dracoLoader.vertexAttributes).toBeDefined();
+      expect(dracoLoader.quantizations).toBeDefined();
       expect(dracoLoader.isDestroyed()).toBe(false);
 
       dracoLoader.destroy();
 
-      expect(dracoLoader.decodedData).not.toBeDefined();
+      expect(dracoLoader.indices).not.toBeDefined();
+      expect(dracoLoader.vertexAttributes).not.toBeDefined();
+      expect(dracoLoader.quantizations).not.toBeDefined();
       expect(dracoLoader.isDestroyed()).toBe(true);
       expect(unloadBufferView).toHaveBeenCalled();
     });
@@ -334,14 +349,14 @@ describe(
         baseResource: gltfResource,
       });
 
-      expect(dracoLoader.decodedData).not.toBeDefined();
+      expect(dracoLoader.vertexAttributes).not.toBeDefined();
 
       const promise = dracoLoader.load();
       dracoLoader.destroy();
 
       await expectAsync(promise).toBeResolved();
 
-      expect(dracoLoader.decodedData).not.toBeDefined();
+      expect(dracoLoader.vertexAttributes).not.toBeDefined();
       expect(dracoLoader.isDestroyed()).toBe(true);
     }
 
@@ -378,12 +393,12 @@ describe(
         return Promise.resolve(decodeDracoResults);
       });
 
-      expect(dracoLoader.decodedData).not.toBeDefined();
+      expect(dracoLoader.vertexAttributes).not.toBeDefined();
 
       await expectAsync(dracoLoader.load()).toBeResolved();
       expect(decodeBufferView).toHaveBeenCalled(); // Make sure the decode actually starts
 
-      expect(dracoLoader.decodedData).not.toBeDefined();
+      expect(dracoLoader.vertexAttributes).not.toBeDefined();
       expect(dracoLoader.isDestroyed()).toBe(true);
     }
 
