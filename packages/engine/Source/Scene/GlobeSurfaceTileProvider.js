@@ -1337,29 +1337,15 @@ class GlobeSurfaceTileProvider {
     this._quadtree.forEachLoadedTile(function (tile) {
       const tileImageryCollection = tile.data.imagery;
 
-      let startIndex = -1;
-      let numDestroyed = 0;
-      for (let i = 0, len = tileImageryCollection.length; i < len; ++i) {
+      // A layer's TileImagerys aren't always contiguous. A layer that becomes ready after another
+      // layer was added has them after that layer's, until they are next sorted.
+      for (let i = tileImageryCollection.length - 1; i >= 0; --i) {
         const tileImagery = tileImageryCollection[i];
-        let imagery = tileImagery.loadingImagery;
-        if (!defined(imagery)) {
-          imagery = tileImagery.readyImagery;
-        }
+        const imagery = tileImagery.loadingImagery ?? tileImagery.readyImagery;
         if (imagery.imageryLayer === layer) {
-          if (startIndex === -1) {
-            startIndex = i;
-          }
-
           tileImagery.freeResources();
-          ++numDestroyed;
-        } else if (startIndex !== -1) {
-          // iterated past the section of TileImagerys belonging to this layer, no need to continue.
-          break;
+          tileImageryCollection.splice(i, 1);
         }
-      }
-
-      if (startIndex !== -1) {
-        tileImageryCollection.splice(startIndex, numDestroyed);
       }
     });
 
