@@ -15,12 +15,15 @@ import {
   CircleVectorPrimitive,
   FeatureLayer,
   GeoJsonFeatureLayerProvider,
+  ModelSymbolizer,
+  ModelVectorPrimitive,
   SceneMode,
   SymbologyLayer,
   VectorStyle,
   VectorStyleRule,
 } from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
+import pollToPromise from "../../../../Specs/pollToPromise.js";
 
 describe(
   "Scene/VectorStyle",
@@ -382,6 +385,44 @@ describe(
       expect(scene).toRender([255, 0, 0, 255]);
       scene.primitives.removeAll();
       points.destroy();
+    });
+
+    it("draws point features with the model of a ModelSymbolizer", async function () {
+      const boxUrl = "./Data/Models/glTF-2.0/Box/glTF/Box.gltf";
+      collection.add(
+        {
+          position,
+          pickObject: {
+            getPropertyInherited: (name) =>
+              name === "model" ? boxUrl : undefined,
+          },
+        },
+        new BufferPoint(),
+      );
+      collection.add(
+        {
+          position,
+          pickObject: { getPropertyInherited: () => undefined },
+        },
+        new BufferPoint(),
+      );
+      const style = new VectorStyle({
+        rules: [
+          new VectorStyleRule({
+            symbolizers: [new ModelSymbolizer({ url: "${model}" })],
+          }),
+        ],
+      });
+
+      const group = scene.primitives.add(style.createPrimitives(collection));
+      const primitive = group.flatten()[0];
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return primitive._renderContext?.models.length === 1;
+      });
+
+      expect(primitive).toBeInstanceOf(ModelVectorPrimitive);
+      expect(primitive._renderContext.models[0].length).toBe(1);
     });
 
     it("does not draw a point that matches no rule", function () {
