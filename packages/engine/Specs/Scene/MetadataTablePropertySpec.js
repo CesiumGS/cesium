@@ -990,6 +990,19 @@ describe("Scene/MetadataTableProperty", function () {
         noData: [0.0, 0.0],
         default: [100.0, 100.0],
       },
+      noDefaultMatrix: {
+        type: "MAT2",
+        componentType: "FLOAT32",
+        required: false,
+        noData: [0.0, 0.0, 0.0, 0.0],
+      },
+      hasDefaultMatrix: {
+        type: "MAT2",
+        componentType: "FLOAT32",
+        required: false,
+        noData: [0.0, 0.0, 0.0, 0.0],
+        default: [1.0, 0.0, 0.0, 1.0],
+      },
       noDefaultArray: {
         array: true,
         type: "SCALAR",
@@ -1006,28 +1019,6 @@ describe("Scene/MetadataTableProperty", function () {
         noData: [],
         default: [1, 1, 1],
       },
-      noDefaultArrayOfVector: {
-        array: true,
-        type: "VEC2",
-        componentType: "FLOAT32",
-        count: 3,
-        required: false,
-        noData: [
-          [0.0, 0.0],
-          [0.0, 0.0],
-        ],
-      },
-      hasDefaultArrayOfVector: {
-        array: true,
-        type: "VEC2",
-        componentType: "FLOAT32",
-        required: false,
-        noData: [],
-        default: [
-          [1.0, 1.0],
-          [1.0, 1.0],
-        ],
-      },
     };
 
     const propertyValues = {
@@ -1041,16 +1032,19 @@ describe("Scene/MetadataTableProperty", function () {
         [0.0, 0.0],
         [0.0, 1.0],
       ],
+      noDefaultMatrix: [
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 2.0, 3.0, 4.0],
+      ],
+      hasDefaultMatrix: [
+        [0.0, 0.0, 0.0, 0.0],
+        [1.0, 2.0, 3.0, 4.0],
+      ],
       noDefaultArray: [
         [0, 0, 0],
         [1, 0, 0],
       ],
       hasDefaultArray: [[], [1, 2]],
-      noDefaultArrayOfVector: [
-        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-        [1.0, 0.0, 1.0, 1.0, 0.0, 0.0],
-      ],
-      hasDefaultArrayOfVector: [[], [1.0, 0.0]],
     };
 
     const expectedValues = {
@@ -1061,22 +1055,15 @@ describe("Scene/MetadataTableProperty", function () {
         new Cartesian2(100.0, 100.0),
         new Cartesian2(0.0, 1.0),
       ],
+      noDefaultMatrix: [undefined, new Matrix2(1.0, 3.0, 2.0, 4.0)],
+      hasDefaultMatrix: [
+        new Matrix2(1.0, 0.0, 0.0, 1.0),
+        new Matrix2(1.0, 3.0, 2.0, 4.0),
+      ],
       noDefaultArray: [undefined, [1, 0, 0]],
       hasDefaultArray: [
         [1, 1, 1],
         [1, 2],
-      ],
-      noDefaultArrayOfVector: [
-        undefined,
-        [
-          [1.0, 0.0],
-          [1.0, 1.0],
-          [0.0, 0.0],
-        ],
-      ],
-      hasDefaultArrayOfVector: [
-        [new Cartesian2(1.0, 1.0), new Cartesian2(1.0, 1.0)],
-        [new Cartesian2(1.0, 0.0)],
       ],
     };
 
@@ -1087,7 +1074,7 @@ describe("Scene/MetadataTableProperty", function () {
           values: propertyValues[propertyId],
         });
 
-        const length = expectedValues.length;
+        const length = expectedValues[propertyId].length;
         for (let i = 0; i < length; ++i) {
           const value = property.get(i);
           expect(value).toEqual(expectedValues[propertyId][i]);
