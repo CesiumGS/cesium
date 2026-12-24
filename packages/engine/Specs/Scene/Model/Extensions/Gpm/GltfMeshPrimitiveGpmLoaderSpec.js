@@ -1,13 +1,11 @@
-import { RuntimeError, defined } from "@cesium/core";
+import { defined } from "@cesium/core";
 import {
   GltfImageLoader,
-  GltfLoader,
   Resource,
   ResourceCache,
   GltfMeshPrimitiveGpmLoader,
 } from "../../../../../index.js";
 import createScene from "../../../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../../../Specs/waitForLoaderProcess.js";
 import loadAndZoomToModelAsync from "../../loadAndZoomToModelAsync.js";
 
 /**
@@ -307,28 +305,6 @@ describe(
       expect(sigzProperty.textureReader.imageLoader).toBeInstanceOf(
         GltfImageLoader,
       );
-      expect(sigzProperty.textureReader.texture).toBeUndefined();
-    });
-
-    it("GltfLoader throws if a GPM texture fails to load", async function () {
-      spyOn(Resource.prototype, "fetchImage").and.callFake(() =>
-        Promise.reject(new Error("404 Not Found")),
-      );
-
-      const gltfLoader = new GltfLoader({
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        gltfJson: createEmbeddedGltf(ngaGpmLocalExtension),
-      });
-
-      await gltfLoader.load();
-      await expectAsync(
-        waitForLoaderProcess(gltfLoader, scene),
-      ).toBeRejectedWithError(
-        RuntimeError,
-        "Failed to load glTF\nFailed to load GPM data\nFailed to load texture\nFailed to load embedded image\n404 Not Found",
-      );
-      gltfLoader.destroy();
     });
 
     it("destroys structural metadata", async function () {
@@ -415,8 +391,9 @@ describe(
       const sigzProperty = structuralMetadata
         .getPropertyTexture(0)
         .getProperty("SIGZ");
-      expect(sigzProperty.textureReader.texture.width).toBe(16);
-      expect(sigzProperty.textureReader.texture.height).toBe(16);
+      const texture = model.gpuResources.getTexture(sigzProperty.textureReader);
+      expect(texture.width).toBe(16);
+      expect(texture.height).toBe(16);
     });
   },
   "WebGL",

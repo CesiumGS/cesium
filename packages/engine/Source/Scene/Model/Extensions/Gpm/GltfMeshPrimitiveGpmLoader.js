@@ -117,21 +117,6 @@ Object.defineProperties(GltfMeshPrimitiveGpmLoader.prototype, {
       return this._structuralMetadata;
     },
   },
-
-  /**
-   * The message for an error in loading the GPM data or creating its textures.
-   *
-   * @memberof GltfMeshPrimitiveGpmLoader.prototype
-   *
-   * @type {string}
-   * @readonly
-   * @private
-   */
-  errorMessage: {
-    get: function () {
-      return "Failed to load GPM data";
-    },
-  },
 });
 
 GltfMeshPrimitiveGpmLoader.prototype._loadResources = async function () {
@@ -183,10 +168,8 @@ GltfMeshPrimitiveGpmLoader.prototype._loadResources = async function () {
 function handleError(meshPrimitiveGpmLoader, error) {
   meshPrimitiveGpmLoader.unload();
   meshPrimitiveGpmLoader._state = ResourceLoaderState.FAILED;
-  throw meshPrimitiveGpmLoader.getError(
-    meshPrimitiveGpmLoader.errorMessage,
-    error,
-  );
+  const errorMessage = "Failed to load GPM data";
+  throw meshPrimitiveGpmLoader.getError(errorMessage, error);
 }
 
 /**

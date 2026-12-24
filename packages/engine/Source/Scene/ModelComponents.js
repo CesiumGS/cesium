@@ -21,7 +21,6 @@ import AlphaMode from "./AlphaMode.js";
 /** @import { PrimitiveType } from "@cesium/core"; */
 /** @import { Quaternion } from "@cesium/core"; */
 /** @import StructuralMetadata from "./StructuralMetadata.js"; */
-/** @import Texture from "../Renderer/Texture.js"; */
 /** @import VertexAttributeSemantic from "./VertexAttributeSemantic.js"; */
 
 /**
@@ -270,7 +269,8 @@ export class Attribute {
     /**
      * A typed array containing tightly-packed attribute values that the
      * source holds in memory: the results of generating outlines, and the
-     * values of I3DM, PNTS, and GeoJSON content.
+     * values of I3DM, PNTS, and GeoJSON content. The source clears it when it
+     * unloads.
      *
      * @type {Uint8Array|Int8Array|Uint16Array|Int16Array|Uint32Array|Int32Array|Float32Array}
      * @ignore
@@ -329,7 +329,8 @@ export class Indices {
 
     /**
      * A typed array containing indices that the source holds in memory: the
-     * results of generating outlines, and the indices of GeoJSON content.
+     * results of generating outlines, and the indices of GeoJSON content. The
+     * source clears it when it unloads.
      *
      * @type {Uint8Array|Uint16Array|Uint32Array}
      * @ignore
@@ -1212,14 +1213,6 @@ export class Components {
 export class TextureReader {
   constructor() {
     /**
-     * The underlying GPU texture. The {@link Texture} contains the sampler.
-     *
-     * @type {Texture}
-     * @ignore
-     */
-    this.texture = undefined;
-
-    /**
      * The index of the texture in the glTF. This is useful for determining
      * when textures are shared to avoid attaching a texture in multiple uniform
      * slots in the shader.
@@ -1310,7 +1303,7 @@ export class TextureReader {
      * The loader holding the texture's image.
      *
      * @type {GltfImageLoader|undefined}
-     * @private
+     * @ignore
      */
     this.imageLoader = undefined;
   }
