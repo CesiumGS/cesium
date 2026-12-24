@@ -6,6 +6,7 @@ import {
   GltfIndexBufferLoader,
   GltfIndexDataLoader,
   GltfJsonLoader,
+  GltfLoaderUtil,
   GltfSpzLoader,
   GltfTextureLoader,
   GltfVertexBufferLoader,
@@ -14,7 +15,6 @@ import {
   Resource,
   ResourceCache,
   ResourceCacheKey,
-  SupportedImageFormats,
 } from "../../index.js";
 import concatTypedArrays from "../../../../Specs/concatTypedArrays.js";
 import createScene from "../../../../Specs/createScene.js";
@@ -1441,37 +1441,54 @@ describe("ResourceCache", function () {
     ).toThrowDeveloperError();
   });
 
-  it("gets texture loader", function () {
-    const expectedCacheKey = ResourceCacheKey.getTextureCacheKey({
+  function getImageLoader() {
+    return ResourceCache.getImageLoader({
       gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+      imageId: 0,
       gltfResource: gltfResource,
       baseResource: gltfResource,
-      supportedImageFormats: new SupportedImageFormats(),
+    });
+  }
+
+  function createTextureReader() {
+    return GltfLoaderUtil.createModelTextureReader({
+      gltf: gltfWithTextures,
+      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
+    });
+  }
+
+  it("gets texture loader", function () {
+    spyOn(Resource.prototype, "fetchImage").and.returnValue(
+      Promise.resolve(image),
+    );
+
+    const imageLoader = getImageLoader();
+    const expectedCacheKey = ResourceCacheKey.getTextureCacheKey({
+      imageLoader: imageLoader,
+      textureReader: createTextureReader(),
       frameState: mockFrameState,
     });
     const textureLoader = ResourceCache.getTextureLoader({
-      gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-      gltfResource: gltfResource,
-      baseResource: gltfResource,
+      imageLoader: imageLoader,
+      textureReader: createTextureReader(),
       frameState: mockFrameState,
-      supportedImageFormats: new SupportedImageFormats(),
     });
     const cacheEntry = ResourceCache.cacheEntries[expectedCacheKey];
     expect(textureLoader.cacheKey).toBe(expectedCacheKey);
     expect(cacheEntry.referenceCount).toBe(1);
     expect(textureLoader).toBeInstanceOf(GltfTextureLoader);
 
+    // The texture loader holds its own reference to the image loader
+    expect(
+      ResourceCache.cacheEntries[imageLoader.cacheKey].referenceCount,
+    ).toBe(2);
+
     // The existing resource is returned if the computed cache key is the same
     expect(
       ResourceCache.getTextureLoader({
-        gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
+        imageLoader: imageLoader,
+        textureReader: createTextureReader(),
         frameState: mockFrameState,
-        supportedImageFormats: new SupportedImageFormats(),
       }),
     ).toBe(textureLoader);
 
@@ -1479,22 +1496,21 @@ describe("ResourceCache", function () {
   });
 
   it("get texture loaders in different contexts", function () {
+    spyOn(Resource.prototype, "fetchImage").and.returnValue(
+      Promise.resolve(image),
+    );
+
+    const imageLoader = getImageLoader();
     const textureLoader1 = ResourceCache.getTextureLoader({
-      gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-      gltfResource: gltfResource,
-      baseResource: gltfResource,
+      imageLoader: imageLoader,
+      textureReader: createTextureReader(),
       frameState: mockFrameState,
-      supportedImageFormats: new SupportedImageFormats(),
     });
 
     const textureLoader2 = ResourceCache.getTextureLoader({
-      gltf: gltfWithTextures,
-      textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-      gltfResource: gltfResource,
-      baseResource: gltfResource,
+      imageLoader: imageLoader,
+      textureReader: createTextureReader(),
       frameState: mockFrameState2,
-      supportedImageFormats: new SupportedImageFormats(),
     });
 
     expect(textureLoader1).toBeDefined();
@@ -1503,66 +1519,21 @@ describe("ResourceCache", function () {
     expect(textureLoader1).not.toBe(textureLoader2);
   });
 
-  it("getTextureLoader throws if gltf is undefined", function () {
+  it("getTextureLoader throws if imageLoader is undefined", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
-        gltf: undefined,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
+        imageLoader: undefined,
+        textureReader: createTextureReader(),
         frameState: mockFrameState,
       }),
     ).toThrowDeveloperError();
   });
 
-  it("getTextureLoader throws if textureInfo is undefined", function () {
+  it("getTextureLoader throws if textureReader is undefined", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
-        gltf: gltfWithTextures,
-        textureInfo: undefined,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
-        frameState: mockFrameState,
-      }),
-    ).toThrowDeveloperError();
-  });
-
-  it("getTextureLoader throws if gltfResource is undefined", function () {
-    expect(() =>
-      ResourceCache.getTextureLoader({
-        gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-        gltfResource: undefined,
-        baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
-        frameState: mockFrameState,
-      }),
-    ).toThrowDeveloperError();
-  });
-
-  it("getTextureLoader throws if baseResource is undefined", function () {
-    expect(() =>
-      ResourceCache.getTextureLoader({
-        gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: undefined,
-        supportedImageFormats: new SupportedImageFormats(),
-        frameState: mockFrameState,
-      }),
-    ).toThrowDeveloperError();
-  });
-
-  it("getTextureLoader throws if supportedImageFormats is undefined", function () {
-    expect(() =>
-      ResourceCache.getTextureLoader({
-        gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        supportedImageFormats: undefined,
+        imageLoader: getImageLoader(),
+        textureReader: undefined,
         frameState: mockFrameState,
       }),
     ).toThrowDeveloperError();
@@ -1571,11 +1542,8 @@ describe("ResourceCache", function () {
   it("getTextureLoader throws if frameState is undefined", function () {
     expect(() =>
       ResourceCache.getTextureLoader({
-        gltf: gltfWithTextures,
-        textureInfo: gltfWithTextures.materials[0].emissiveTexture,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
+        imageLoader: getImageLoader(),
+        textureReader: createTextureReader(),
         frameState: undefined,
       }),
     ).toThrowDeveloperError();

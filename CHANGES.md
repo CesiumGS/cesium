@@ -14,6 +14,7 @@
 
 - glTF models listing `KHR_blend` in `extensionsRequired` now fail to load. Its blend functions have been ignored since CesiumJS 1.97. [#14114](https://github.com/CesiumGS/cesium/pull/14114)
 - `SymbologyLayer.blendOption` now defaults to `BlendOption.OPAQUE_AND_TRANSLUCENT`, which draws each feature opaque or translucent according to its alpha. The experimental `CircleVectorPrimitive.blendOption` was removed; set `blendOption` on a `SymbologyLayer` instead. [#14177](https://github.com/CesiumGS/cesium/pull/14177)
+- WebP support is now assumed: glTF textures with `EXT_texture_webp` always use their WebP image, and `FeatureDetection.supportsWebP` is removed. [#14166](https://github.com/CesiumGS/cesium/pull/14166)
 
 #### Additions :tada:
 
@@ -33,6 +34,7 @@
 - Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
 - Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
+- Fixed a glTF model's remaining textures not appearing after one of its textures fails to load. [#14166](https://github.com/CesiumGS/cesium/pull/14166)
 
 ## 1.148.1 - 2026-12-02
 

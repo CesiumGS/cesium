@@ -1,4 +1,5 @@
 import { Check, Frozen, defined } from "@cesium/core";
+import GltfLoaderUtil from "../../../GltfLoaderUtil.js";
 import ResourceCache from "../../../ResourceCache.js";
 import ResourceLoader from "../../../ResourceLoader.js";
 import ResourceLoaderState from "../../../ResourceLoaderState.js";
@@ -29,7 +30,6 @@ import MeshPrimitiveGpmLocal from "./MeshPrimitiveGpmLocal.js";
  * @param {string} [options.extension] The <code>NGA_gpm_local</code> extension object.
  * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
  * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
- * @param {SupportedImageFormats} options.supportedImageFormats The supported image formats.
  * @param {FrameState} options.frameState The frame state.
  * @param {string} [options.cacheKey] The cache key of the resource.
  * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until all WebGL resources are created.
@@ -42,7 +42,6 @@ function GltfMeshPrimitiveGpmLoader(options) {
   const extension = options.extension;
   const gltfResource = options.gltfResource;
   const baseResource = options.baseResource;
-  const supportedImageFormats = options.supportedImageFormats;
   const frameState = options.frameState;
   const cacheKey = options.cacheKey;
   const asynchronous = options.asynchronous ?? true;
@@ -52,7 +51,6 @@ function GltfMeshPrimitiveGpmLoader(options) {
   Check.typeOf.object("options.extension", extension);
   Check.typeOf.object("options.gltfResource", gltfResource);
   Check.typeOf.object("options.baseResource", baseResource);
-  Check.typeOf.object("options.supportedImageFormats", supportedImageFormats);
   Check.typeOf.object("options.frameState", frameState);
   //>>includeEnd('debug');
 
@@ -60,7 +58,6 @@ function GltfMeshPrimitiveGpmLoader(options) {
   this._baseResource = baseResource;
   this._gltf = gltf;
   this._extension = extension;
-  this._supportedImageFormats = supportedImageFormats;
   this._frameState = frameState;
   this._cacheKey = cacheKey;
   this._asynchronous = asynchronous;
@@ -131,28 +128,23 @@ Object.defineProperties(GltfMeshPrimitiveGpmLoader.prototype, {
 
 GltfMeshPrimitiveGpmLoader.prototype._loadResources = async function () {
   try {
-    const texturesPromise = this._loadTextures();
-    await texturesPromise;
-
-    if (this.isDestroyed()) {
-      return;
-    }
+    this._loadTextures();
 
     this._gltf = undefined; // No longer need to hold onto the glTF
 
     this._state = ResourceLoaderState.LOADED;
     return this;
   } catch (error) {
-    if (this.isDestroyed()) {
-      return;
-    }
-
-    this.unload();
-    this._state = ResourceLoaderState.FAILED;
-    const errorMessage = "Failed to load GPM data";
-    throw this.getError(errorMessage, error);
+    handleError(this, error);
   }
 };
+
+function handleError(meshPrimitiveGpmLoader, error) {
+  meshPrimitiveGpmLoader.unload();
+  meshPrimitiveGpmLoader._state = ResourceLoaderState.FAILED;
+  const errorMessage = "Failed to load GPM data";
+  throw meshPrimitiveGpmLoader.getError(errorMessage, error);
+}
 
 /**
  * Loads the resource.
@@ -192,30 +184,41 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
   const gltf = this._gltf;
   const gltfResource = this._gltfResource;
   const baseResource = this._baseResource;
-  const supportedImageFormats = this._supportedImageFormats;
   const frameState = this._frameState;
   const asynchronous = this._asynchronous;
 
   // Load the textures
-  const texturePromises = [];
   for (const textureId in textureIds) {
     if (textureIds.hasOwnProperty(textureId)) {
-      const textureLoader = ResourceCache.getTextureLoader({
+      const textureInfo = textureIds[textureId];
+      const imageId = GltfLoaderUtil.getImageIdFromTexture({
         gltf: gltf,
-        textureInfo: textureIds[textureId],
+        textureId: textureInfo.index,
+      });
+      const imageLoader = ResourceCache.getImageLoader({
+        gltf: gltf,
+        imageId: imageId,
         gltfResource: gltfResource,
         baseResource: baseResource,
-        supportedImageFormats: supportedImageFormats,
+      });
+      const textureReader = GltfLoaderUtil.createModelTextureReader({
+        gltf: gltf,
+        textureInfo: textureInfo,
+      });
+      const textureLoader = ResourceCache.getTextureLoader({
+        imageLoader: imageLoader,
+        textureReader: textureReader,
         frameState: frameState,
         asynchronous: asynchronous,
       });
+
+      // The texture loader holds its own reference to the image loader
+      ResourceCache.unload(imageLoader);
+
       this._textureLoaders.push(textureLoader);
       this._textureIds.push(textureId);
-      texturePromises.push(textureLoader.load());
     }
   }
-
-  return Promise.all(texturePromises);
 };
 
 /**
@@ -460,7 +463,12 @@ GltfMeshPrimitiveGpmLoader.prototype.process = function (frameState) {
   let ready = true;
   for (let i = 0; i < textureLoadersLength; ++i) {
     const textureLoader = textureLoaders[i];
-    const textureReady = textureLoader.process(frameState);
+    let textureReady;
+    try {
+      textureReady = textureLoader.process(frameState);
+    } catch (error) {
+      handleError(this, error);
+    }
     ready = ready && textureReady;
   }
 

@@ -1,9 +1,8 @@
-import { defined } from "@cesium/core";
+import { RuntimeError, defined } from "@cesium/core";
 import {
   GltfTextureLoader,
   Resource,
   ResourceCache,
-  SupportedImageFormats,
   GltfMeshPrimitiveGpmLoader,
 } from "../../../../../index.js";
 import createScene from "../../../../../../../Specs/createScene.js";
@@ -223,7 +222,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -239,7 +237,6 @@ describe(
           extension: extension,
           gltfResource: undefined,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -255,23 +252,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: undefined,
-          supportedImageFormats: new SupportedImageFormats(),
-          frameState: mockFrameState,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if supportedImageFormats is undefined", function () {
-      const extension = undefined;
-      const gltf = undefined;
-
-      expect(function () {
-        return new GltfMeshPrimitiveGpmLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-          supportedImageFormats: undefined,
           frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
@@ -287,7 +267,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          supportedImageFormats: new SupportedImageFormats(),
           frameState: undefined,
         });
       }).toThrowDeveloperError();
@@ -302,7 +281,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -341,7 +319,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -361,6 +338,31 @@ describe(
       expect(sigzProperty.textureReader.texture.height).toBe(16);
     });
 
+    it("process throws if texture fails to load", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(() =>
+        Promise.reject(new Error("404 Not Found")),
+      );
+
+      const extension = ngaGpmLocalExtension;
+      const gltf = createEmbeddedGltf(extension);
+
+      const loader = new GltfMeshPrimitiveGpmLoader({
+        gltf: gltf,
+        extension: extension,
+        gltfResource: gltfResource,
+        baseResource: gltfResource,
+        frameState: mockFrameState,
+      });
+
+      await loader.load();
+      await expectAsync(
+        waitForLoaderProcess(loader, scene),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        /^Failed to load GPM data\nFailed to load texture\n/,
+      );
+    });
+
     it("destroys structural metadata", async function () {
       const extension = ngaGpmLocalExtension;
       const gltf = createEmbeddedGltf(extension);
@@ -375,7 +377,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
 
@@ -407,7 +408,6 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        supportedImageFormats: new SupportedImageFormats(),
         frameState: mockFrameState,
       });
       expect(loader.structuralMetadata).not.toBeDefined();
