@@ -67,7 +67,8 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {string|Resource} url
  * @property {Axis|undefined} upAxis
  * @property {Axis|undefined} forwardAxis
- * @property {Array<{modelMatrix: Matrix4, size: number|undefined}>} instances
+ * @property {Array<{modelMatrix: Matrix4, size: number|undefined, pickObject: object|undefined}>} instances
+ * @property {boolean} allowPicking
  * @property {string} key
  * @property {string|undefined} serverKey Undefined for data and blob uris, which are not throttled.
  * @property {Cartesian3} position World position of the first instance.
@@ -97,6 +98,9 @@ const offset = new Cartesian3();
  *
  * <p>Models are loaded nearest to the camera first, and a model waits while
  * its server has as many active requests as {@link RequestScheduler} allows.</p>
+ *
+ * <p>When the collection allows picking, {@link Scene#pick} returns the
+ * {@link BufferPrimitive#pickObject} of the point a picked model is drawn at.</p>
  *
  * @example
  * viewer.scene.primitives.add(
@@ -363,6 +367,7 @@ class ModelVectorPrimitive extends VectorPrimitive {
           upAxis: tileset?._modelUpAxis,
           forwardAxis: tileset?._modelForwardAxis,
           instances: [],
+          allowPicking: collection._allowPicking,
           key,
           serverKey:
             isDataUri(urlString) || isBlobUri(urlString)
@@ -402,7 +407,7 @@ class ModelVectorPrimitive extends VectorPrimitive {
         new Matrix4(),
       );
       Matrix4.multiplyByUniformScale(modelMatrix, scale, modelMatrix);
-      batch.instances.push({ modelMatrix, size });
+      batch.instances.push({ modelMatrix, size, pickObject: point.pickObject });
     }
     return batches;
   }
@@ -561,6 +566,7 @@ function startLoads(renderContext, frameState) {
     ModelInstanceCollection.fromGltfAsync({
       url: batch.url,
       instances: batch.instances,
+      allowPicking: batch.allowPicking,
       upAxis: batch.upAxis,
       forwardAxis: batch.forwardAxis,
     })
@@ -581,8 +587,8 @@ function startLoads(renderContext, frameState) {
 }
 
 /**
- * @param {Array<{modelMatrix: Matrix4, size: number|undefined}>} left
- * @param {Array<{modelMatrix: Matrix4, size: number|undefined}>} right
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined, pickObject: object|undefined}>} left
+ * @param {Array<{modelMatrix: Matrix4, size: number|undefined, pickObject: object|undefined}>} right
  * @returns {boolean}
  * @ignore
  */
@@ -593,6 +599,7 @@ function instancesEqual(left, right) {
   for (let i = 0; i < left.length; i++) {
     if (
       left[i].size !== right[i].size ||
+      left[i].pickObject !== right[i].pickObject ||
       !Matrix4.equals(left[i].modelMatrix, right[i].modelMatrix)
     ) {
       return false;

@@ -24,6 +24,7 @@
 - Added support for the `3DTILES_content_conditional` extension. [#12977](https://github.com/CesiumGS/cesium/pull/12977)
 - Added experimental `ModelInstanceCollection` for drawing many copies of a glTF model with GPU instancing. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
 - Added experimental `ModelSymbolizer` for drawing point features of a `VectorStyle` as glTF models, with `size`, `heading`, `pitch`, `roll`, `forward`, and `offset` options. Added experimental `ModelVectorPrimitive`, which draws the points of each model url with one `ModelInstanceCollection`, and `ModelInstanceOptions.size`. [#14162](https://github.com/CesiumGS/cesium/pull/14162)
+- Added picking to `ModelInstanceCollection` with `ModelInstanceOptions.pickObject`, so models drawn by `ModelSymbolizer` pick the feature of their point. [#14193](https://github.com/CesiumGS/cesium/pull/14193)
 
 #### Fixes :wrench:
 
