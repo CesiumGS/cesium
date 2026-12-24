@@ -136,16 +136,17 @@ function addMorphTargetAttributeToRenderResources(
   attribute,
   attributeIndex,
 ) {
-  const vertexBuffer =
-    renderResources.model.gpuResources.getVertexBuffer(attribute);
+  const gpuResources = renderResources.model.gpuResources;
+  const vertexBuffer = gpuResources.getVertexBuffer(attribute);
+  const { byteOffset, byteStride } = gpuResources.getVertexLayout(attribute);
   const vertexAttribute = {
     index: attributeIndex,
     value: defined(vertexBuffer) ? undefined : attribute.constant,
     vertexBuffer: vertexBuffer,
     componentsPerAttribute: AttributeType.getNumberOfComponents(attribute.type),
     componentDatatype: attribute.componentDatatype,
-    offsetInBytes: attribute.byteOffset,
-    strideInBytes: attribute.byteStride,
+    offsetInBytes: byteOffset,
+    strideInBytes: byteStride,
     normalize: attribute.normalized,
   };
 

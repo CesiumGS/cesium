@@ -37,7 +37,7 @@ describe(
 
     let scene;
     let scene2D;
-    const gltfLoaders = [];
+    const loadedGpuResources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -54,14 +54,14 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const loadedGpuResourcesLength = loadedGpuResources.length;
+      for (let i = 0; i < loadedGpuResourcesLength; ++i) {
+        const gpuResources = loadedGpuResources[i];
+        if (!gpuResources.isDestroyed()) {
+          gpuResources.destroy();
         }
       }
-      gltfLoaders.length = 0;
+      loadedGpuResources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -134,8 +134,13 @@ describe(
 
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      return loadModelGpuResources(gltfLoader, scene);
+      const gpuResources = await loadModelGpuResources(
+        gltfLoader,
+        scene,
+        options,
+      );
+      loadedGpuResources.push(gpuResources);
+      return gpuResources;
     }
 
     async function loadI3dm(i3dmPath) {
@@ -143,8 +148,9 @@ describe(
       const i3dmLoader = new I3dmLoader(
         getI3dmOptions(i3dmPath, { arrayBuffer: arrayBuffer }),
       );
-      gltfLoaders.push(i3dmLoader);
-      return loadModelGpuResources(i3dmLoader, scene);
+      const gpuResources = await loadModelGpuResources(i3dmLoader, scene);
+      loadedGpuResources.push(gpuResources);
+      return gpuResources;
     }
 
     function verifyTypedArraysUnloaded(instances, gpuResources) {
@@ -280,7 +286,7 @@ describe(
 
     it("creates instancing matrices vertex attributes for 2D", function () {
       return loadGltf(boxInstanced, {
-        loadAttributesFor2D: true,
+        projectTo2D: true,
       }).then(function (gpuResources) {
         const components = gpuResources.components;
         const node = components.nodes[0];
@@ -530,7 +536,7 @@ describe(
       const runtimeNode = renderResources.runtimeNode;
 
       return loadGltf(boxInstancedTranslationMinMax, {
-        loadAttributesFor2D: true,
+        projectTo2D: true,
       }).then(function (gpuResources) {
         const components = gpuResources.components;
         const node = components.nodes[0];

@@ -27,7 +27,7 @@ describe(
       "./Data/Models/glTF-2.0/BoxInstancedTranslation/glTF/box-instanced-translation.gltf";
 
     let scene;
-    const gltfLoaders = [];
+    const loadedGpuResources = [];
 
     beforeAll(function () {
       scene = createScene();
@@ -40,14 +40,14 @@ describe(
     });
 
     afterEach(function () {
-      const gltfLoadersLength = gltfLoaders.length;
-      for (let i = 0; i < gltfLoadersLength; ++i) {
-        const gltfLoader = gltfLoaders[i];
-        if (!gltfLoader.isDestroyed()) {
-          gltfLoader.destroy();
+      const loadedGpuResourcesLength = loadedGpuResources.length;
+      for (let i = 0; i < loadedGpuResourcesLength; ++i) {
+        const gpuResources = loadedGpuResources[i];
+        if (!gpuResources.isDestroyed()) {
+          gpuResources.destroy();
         }
       }
-      gltfLoaders.length = 0;
+      loadedGpuResources.length = 0;
       ResourceCache.clearForSpecs();
     });
 
@@ -64,8 +64,13 @@ describe(
 
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
-      gltfLoaders.push(gltfLoader);
-      return loadModelGpuResources(gltfLoader, scene);
+      const gpuResources = await loadModelGpuResources(
+        gltfLoader,
+        scene,
+        options,
+      );
+      loadedGpuResources.push(gpuResources);
+      return gpuResources;
     }
 
     function mockRenderResources() {
@@ -94,7 +99,7 @@ describe(
       const renderResources = mockRenderResources();
 
       return loadGltf(boxTexturedUrl, {
-        loadAttributesFor2D: true,
+        projectTo2D: true,
       }).then(function (gpuResources) {
         const components = gpuResources.components;
         renderResources.model.gpuResources = gpuResources;
@@ -147,7 +152,7 @@ describe(
       const renderResources = mockRenderResources();
 
       return loadGltf(dracoBoxWithTangentsUrl, {
-        loadAttributesFor2D: true,
+        projectTo2D: true,
       }).then(function (gpuResources) {
         const components = gpuResources.components;
         renderResources.model.gpuResources = gpuResources;
@@ -199,7 +204,7 @@ describe(
       const renderResources = mockRenderResources();
 
       return loadGltf(boxInstancedTranslationUrl, {
-        loadAttributesFor2D: true,
+        projectTo2D: true,
       }).then(function (gpuResources) {
         const components = gpuResources.components;
         renderResources.model.gpuResources = gpuResources;

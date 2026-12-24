@@ -256,6 +256,7 @@ MaterialPipelineStage.process = function (
     processLineStyleUniforms(
       material.lineStyle,
       primitive,
+      renderResources.model.gpuResources,
       frameState,
       uniformMap,
       shaderBuilder,
@@ -493,6 +494,7 @@ function processConstantLod(
  *
  * @param {ModelComponents.LineStyle} lineStyle The line style properties.
  * @param {ModelComponents.Primitive} primitive The primitive being processed.
+ * @param {ModelGpuResources} gpuResources The GPU resources of the model.
  * @param {FrameState} frameState The frame state.
  * @param {object} uniformMap The uniform map for the primitive.
  * @param {ShaderBuilder} shaderBuilder The shader builder to modify.
@@ -501,6 +503,7 @@ function processConstantLod(
 function processLineStyleUniforms(
   lineStyle,
   primitive,
+  gpuResources,
   frameState,
   uniformMap,
   shaderBuilder,
@@ -589,8 +592,10 @@ function processLineStyleUniforms(
       return pixelsPerWorld;
     };
 
-    const cumDistVar =
-      ModelUtility.getAttributeInfo(cumDistAttribute).variableName;
+    const cumDistVar = ModelUtility.getAttributeInfo(
+      cumDistAttribute,
+      gpuResources,
+    ).variableName;
     shaderBuilder.addVertexLines(`
 #ifdef HAS_LINE_CUMULATIVE_DISTANCE
 void lineStyleStageVS(in ProcessedAttributes attributes)
