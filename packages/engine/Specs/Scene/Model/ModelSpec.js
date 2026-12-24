@@ -435,6 +435,22 @@ describe(
       });
     });
 
+    it("rejects when animation data fails to load", async function () {
+      const resource = Resource.createIfNeeded(animatedTriangleUrl);
+      const gltf = await resource.fetchJson();
+      gltf.buffers[1].uri = "non-existent-path.bin";
+
+      await expectAsync(
+        Model.fromGltfAsync({
+          gltf: gltf,
+          basePath: animatedTriangleUrl,
+        }),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        /^Failed to load model: .*\nFailed to load glTF\nFailed to load buffer view\n/,
+      );
+    });
+
     it("loads with asynchronous set to true", async function () {
       const jobSchedulerExecute = spyOn(
         JobScheduler.prototype,

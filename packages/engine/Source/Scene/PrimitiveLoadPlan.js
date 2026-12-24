@@ -37,7 +37,7 @@ function AttributeLoadPlan(attribute) {
 
   /**
    * Whether the attribute will be loaded as a GPU buffer by the time
-   * {@link PrimitiveLoadPlan#postProcess} is finished.
+   * {@link PrimitiveLoadPlan#generateBuffers} is finished.
    *
    * @type {boolean}
    * @private
@@ -46,7 +46,7 @@ function AttributeLoadPlan(attribute) {
 
   /**
    * Whether the attribute will be loaded as a packed typed array by the time
-   * {@link PrimitiveLoadPlan#postProcess} is finished.
+   * {@link PrimitiveLoadPlan#generateBuffers} is finished.
    *
    * @type {boolean}
    * @private
@@ -81,7 +81,7 @@ function IndicesLoadPlan(indices) {
 
   /**
    * Whether the indices will be loaded as a GPU buffer by the time
-   * {@link PrimitiveLoadPlan#postProcess} is finished.
+   * {@link PrimitiveLoadPlan#generateBuffers} is finished.
    *
    * @type {boolean}
    * @private
@@ -90,7 +90,7 @@ function IndicesLoadPlan(indices) {
 
   /**
    * Whether the indices will be loaded as a typed array copy of the GPU
-   * buffer by the time {@link PrimitiveLoadPlan#postProcess} is finished.
+   * buffer by the time {@link PrimitiveLoadPlan#generateBuffers} is finished.
    *
    * @type {boolean}
    * @private
@@ -171,35 +171,22 @@ function PrimitiveLoadPlan(primitive) {
 }
 
 /**
- * Apply post-processing steps that may modify geometry such as generating
- * outline coordinates. If no post-processing steps are needed, this function
- * is a no-op.
+ * Generates outlines for the CESIUM_primitive_outline extension from the
+ * packed typed arrays of the attributes and indices. This modifies indices
+ * and attributes and also generates a new attribute for the outline
+ * coordinates.
  *
- * @param {Context} context The context for generating buffers on the GPU
+ * @private
  */
-PrimitiveLoadPlan.prototype.postProcess = function (context) {
-  // Handle CESIUM_primitive_outline. This modifies indices and attributes and
-  // also generates a new attribute for the outline coordinates. These steps
-  // are synchronous.
-  if (this.needsOutlines) {
-    generateOutlines(this);
-    generateBuffers(this, context);
-  }
-
-  if (this.needsGaussianSplats) {
-    setupGaussianSplatBuffers(this, context);
-  }
-};
-
-function generateOutlines(loadPlan) {
-  const primitive = loadPlan.primitive;
+PrimitiveLoadPlan.prototype.generateOutlines = function () {
+  const primitive = this.primitive;
   const indices = primitive.indices;
 
   const vertexCount = primitive.attributes[0].count;
 
   const generator = new PrimitiveOutlineGenerator({
     triangleIndices: indices.typedArray,
-    outlineIndices: loadPlan.outlineIndices,
+    outlineIndices: this.outlineIndices,
     originalVertexCount: vertexCount,
   });
 
@@ -210,7 +197,7 @@ function generateOutlines(loadPlan) {
 
   // Some vertices may be copied due to the addition of the new attribute
   // which may have multiple values at a vertex depending on the face
-  const { attributePlans } = loadPlan;
+  const { attributePlans } = this;
   for (let i = 0; i < attributePlans.length; i++) {
     const { attribute } = attributePlans[i];
     attribute.typedArray = generator.updateAttribute(attribute.typedArray);
@@ -224,9 +211,9 @@ function generateOutlines(loadPlan) {
   const outlineCoordinatesPlan = new AttributeLoadPlan(outlineCoordinates);
   outlineCoordinatesPlan.loadBuffer = true;
   outlineCoordinatesPlan.loadTypedArray = false;
-  loadPlan.attributePlans.push(outlineCoordinatesPlan);
+  attributePlans.push(outlineCoordinatesPlan);
   primitive.outlineCoordinates = outlineCoordinatesPlan.attribute;
-}
+};
 
 function makeOutlineCoordinatesAttribute(outlineCoordinatesTypedArray) {
   const attribute = new ModelComponents.Attribute();
@@ -240,22 +227,21 @@ function makeOutlineCoordinatesAttribute(outlineCoordinatesTypedArray) {
   return attribute;
 }
 
-function setupGaussianSplatBuffers(loadPlan, context) {
-  const { attributePlans } = loadPlan;
-  for (let i = 0; i < attributePlans.length; i++) {
-    const attributePlan = attributePlans[i];
-    attributePlan.loadBuffer = false;
-    attributePlan.loadTypedArray = true;
-  }
-}
+/**
+ * Creates the buffers of the attributes and indices that are loaded as
+ * buffers, from their typed arrays, and releases the typed arrays that aren't
+ * needed.
+ *
+ * @param {Context} context The context for generating buffers on the GPU
+ * @private
+ */
+PrimitiveLoadPlan.prototype.generateBuffers = function (context) {
+  generateAttributeBuffers(this.attributePlans, context);
 
-function generateBuffers(loadPlan, context) {
-  generateAttributeBuffers(loadPlan.attributePlans, context);
-
-  if (defined(loadPlan.indicesPlan)) {
-    generateIndexBuffers(loadPlan.indicesPlan, context);
+  if (defined(this.indicesPlan)) {
+    generateIndexBuffers(this.indicesPlan, context);
   }
-}
+};
 
 function generateAttributeBuffers(attributePlans, context) {
   for (let i = 0; i < attributePlans.length; i++) {

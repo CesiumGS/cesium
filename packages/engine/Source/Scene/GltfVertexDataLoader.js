@@ -1,13 +1,21 @@
 // @ts-check
 
-import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
+import {
+  AttributeType,
+  Check,
+  ComponentDatatype,
+  DeveloperError,
+  Frozen,
+  defined,
+} from "@cesium/core";
+import { getComponentReader } from "@cesium/gltf";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 
 /** @import { TypedArray } from "@cesium/core"; */
 /** @import { Gltf2, KHR_draco_mesh_compression, KHR_gaussian_splatting_compression_spz_2 } from "@cesium/gltf"; */
 /** @import Resource from "../Core/Resource.js"; */
-/** @import { Quantization } from "./ModelComponents.js"; */
+/** @import { Attribute, Quantization } from "./ModelComponents.js"; */
 /** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
@@ -104,7 +112,6 @@ class GltfVertexDataLoader extends ResourceLoader {
     this._gltfResource = gltfResource;
     this._baseResource = baseResource;
     this._gltf = gltf;
-    this._bufferViewId = bufferViewId;
     this._primitive = primitive;
     this._draco = draco;
     this._spz = spz;
@@ -113,6 +120,31 @@ class GltfVertexDataLoader extends ResourceLoader {
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
     this._dracoLoader = undefined;
+    this._spzLoader = undefined;
+    if (defined(spz)) {
+      this._spzLoader = resourceCache.getSpzLoader({
+        gltf: gltf,
+        primitive: primitive,
+        spz: spz,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    } else if (hasDracoCompression(draco, attributeSemantic)) {
+      this._dracoLoader = resourceCache.getDracoLoader({
+        gltf: gltf,
+        primitive: primitive,
+        draco: draco,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    } else {
+      this._bufferViewLoader = resourceCache.getBufferViewLoader({
+        gltf: gltf,
+        bufferViewId: bufferViewId,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    }
     this._quantization = undefined;
     /** @type {TypedArray} */
     this._typedArray = undefined;
@@ -154,6 +186,28 @@ class GltfVertexDataLoader extends ResourceLoader {
    */
   get quantization() {
     return this._quantization;
+  }
+
+  /**
+   * Returns the loaded values of an attribute, tightly packed. Values from a
+   * buffer view are copied out of it, using the attribute's layout. Decoded
+   * Draco or SPZ values are already tightly packed, and are returned as they are.
+   *
+   * @param {Attribute} attribute The attribute whose values this loader holds.
+   * @returns {TypedArray|undefined} The packed values, or <code>undefined</code> if the decoded SPZ data has none for the attribute.
+   * @private
+   */
+  getPackedTypedArray(attribute) {
+    const typedArray = this._typedArray;
+    if (
+      !defined(this._spz) &&
+      !hasDracoCompression(this._draco, this._attributeSemantic)
+    ) {
+      const bytes = /** @type {Uint8Array} */ (typedArray);
+      return getPackedTypedArray(bytes, attribute);
+    }
+
+    return typedArray;
   }
 
   /**
@@ -212,6 +266,65 @@ class GltfVertexDataLoader extends ResourceLoader {
 }
 
 /**
+ * Copies values laid out in bytes into a tightly packed typed array, so the
+ * bytes' <code>ArrayBuffer</code> can be freed.
+ *
+ * @param {Uint8Array} bytes The bytes containing the values, such as a buffer view.
+ * @param {object} layout The layout of the values, such as an attribute or accessor.
+ * @param {number} [layout.byteOffset=0] The offset of the first value in the bytes.
+ * @param {number} [layout.byteStride] The number of bytes from the start of one element to the next. When undefined the elements are tightly packed.
+ * @param {number} layout.count The number of elements.
+ * @param {ComponentDatatype} layout.componentDatatype The datatype of the components.
+ * @param {AttributeType} layout.type The type of the elements, e.g. <code>VEC3</code>.
+ * @returns {TypedArray} The packed values.
+ * @private
+ */
+function getPackedTypedArray(bytes, layout) {
+  const { count, componentDatatype, type } = layout;
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+  const componentCount = AttributeType.getNumberOfComponents(type);
+  const componentByteLength =
+    // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+    ComponentDatatype.getSizeInBytes(componentDatatype);
+  const elementByteLength = componentByteLength * componentCount;
+  const byteStride = layout.byteStride ?? elementByteLength;
+  const componentsLength = count * componentCount;
+  let byteOffset = bytes.byteOffset + (layout.byteOffset ?? 0);
+
+  if (byteStride === elementByteLength) {
+    const copy = bytes.buffer.slice(
+      byteOffset,
+      byteOffset + componentsLength * componentByteLength,
+    );
+    // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+    return ComponentDatatype.createArrayBufferView(
+      componentDatatype,
+      copy,
+      0,
+      componentsLength,
+    );
+  }
+
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+  const packed = ComponentDatatype.createTypedArray(
+    componentDatatype,
+    componentsLength,
+  );
+  const dataView = new DataView(bytes.buffer);
+  const components = new Array(componentCount);
+  const componentReader = getComponentReader(componentDatatype);
+  for (let i = 0; i < count; ++i) {
+    componentReader(dataView, byteOffset, componentCount, components);
+    for (let j = 0; j < componentCount; ++j) {
+      packed[i * componentCount + j] = components[j];
+    }
+    byteOffset += byteStride;
+  }
+
+  return packed;
+}
+
+/**
  * @param {KHR_draco_mesh_compression.Mesh.Primitive} draco The Draco extension object.
  * @param {string} semantic The attribute semantic.
  * @returns {boolean} <code>true</code> if the Draco extension compresses the attribute.
@@ -232,16 +345,8 @@ function hasDracoCompression(draco, semantic) {
  */
 async function loadFromSpz(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = vertexDataLoader._resourceCache;
   try {
-    const spzLoader = resourceCache.getSpzLoader({
-      gltf: vertexDataLoader._gltf,
-      primitive: vertexDataLoader._primitive,
-      spz: vertexDataLoader._spz,
-      gltfResource: vertexDataLoader._gltfResource,
-      baseResource: vertexDataLoader._baseResource,
-    });
-    vertexDataLoader._spzLoader = spzLoader;
+    const spzLoader = vertexDataLoader._spzLoader;
     await spzLoader.load();
 
     if (vertexDataLoader.isDestroyed()) {
@@ -277,16 +382,8 @@ function processSpz(vertexDataLoader) {
  */
 async function loadFromDraco(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = vertexDataLoader._resourceCache;
   try {
-    const dracoLoader = resourceCache.getDracoLoader({
-      gltf: vertexDataLoader._gltf,
-      primitive: vertexDataLoader._primitive,
-      draco: vertexDataLoader._draco,
-      gltfResource: vertexDataLoader._gltfResource,
-      baseResource: vertexDataLoader._baseResource,
-    });
-    vertexDataLoader._dracoLoader = dracoLoader;
+    const dracoLoader = vertexDataLoader._dracoLoader;
     await dracoLoader.load();
 
     if (vertexDataLoader.isDestroyed()) {
@@ -325,15 +422,8 @@ function processDraco(vertexDataLoader) {
  */
 async function loadFromBufferView(vertexDataLoader) {
   vertexDataLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = vertexDataLoader._resourceCache;
   try {
-    const bufferViewLoader = resourceCache.getBufferViewLoader({
-      gltf: vertexDataLoader._gltf,
-      bufferViewId: vertexDataLoader._bufferViewId,
-      gltfResource: vertexDataLoader._gltfResource,
-      baseResource: vertexDataLoader._baseResource,
-    });
-    vertexDataLoader._bufferViewLoader = bufferViewLoader;
+    const bufferViewLoader = vertexDataLoader._bufferViewLoader;
     await bufferViewLoader.load();
 
     if (vertexDataLoader.isDestroyed()) {
@@ -364,4 +454,5 @@ function handleError(vertexDataLoader, error) {
   throw vertexDataLoader.getError(errorMessage, error);
 }
 
+export { getPackedTypedArray };
 export default GltfVertexDataLoader;

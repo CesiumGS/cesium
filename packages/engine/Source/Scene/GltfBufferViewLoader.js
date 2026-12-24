@@ -81,7 +81,7 @@ class GltfBufferViewLoader extends ResourceLoader {
     this._byteOffset = byteOffset;
     this._byteLength = byteLength;
     this._cacheKey = cacheKey;
-    this._bufferLoader = undefined;
+    this._bufferLoader = getBufferLoader(this);
     this._typedArray = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
@@ -148,8 +148,7 @@ class GltfBufferViewLoader extends ResourceLoader {
  */
 async function loadResources(loader) {
   try {
-    const bufferLoader = getBufferLoader(loader);
-    loader._bufferLoader = bufferLoader;
+    const bufferLoader = loader._bufferLoader;
     await bufferLoader.load();
 
     if (loader.isDestroyed()) {
