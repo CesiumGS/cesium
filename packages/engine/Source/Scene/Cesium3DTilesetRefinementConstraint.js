@@ -106,9 +106,10 @@ function depthMeasure(tile, depth) {
  *
  * @param {*} geometricError The geometric error.
  * @param {string} name The option name, for the error message.
+ * @param {boolean} allowInfinity Whether the geometric error may be infinite.
  * @private
  */
-function checkGeometricError(geometricError, name) {
+function checkGeometricError(geometricError, name, allowInfinity) {
   if (
     typeof geometricError !== "number" ||
     Number.isNaN(geometricError) ||
@@ -117,6 +118,9 @@ function checkGeometricError(geometricError, name) {
     throw new DeveloperError(
       `options.${name} must be a number greater than or equal to 0.`,
     );
+  }
+  if (!allowInfinity && !Number.isFinite(geometricError)) {
+    throw new DeveloperError(`options.${name} must be finite.`);
   }
 }
 
@@ -321,6 +325,7 @@ class Cesium3DTilesetRefinementConstraint {
    * @returns {Cesium3DTilesetRefinementConstraint} The new constraint.
    * @exception {DeveloperError} Either options.geometricError or both options.minimumGeometricError and options.maximumGeometricError are required.
    * @exception {DeveloperError} Each geometric error must be a number greater than or equal to 0.
+   * @exception {DeveloperError} options.geometricError and options.minimumGeometricError must be finite.
    * @exception {DeveloperError} options.minimumGeometricError must be less than or equal to options.maximumGeometricError.
    *
    * @example
@@ -347,15 +352,17 @@ class Cesium3DTilesetRefinementConstraint {
       );
     }
     if (isFixed) {
-      checkGeometricError(options.geometricError, "geometricError");
+      checkGeometricError(options.geometricError, "geometricError", false);
     } else {
       checkGeometricError(
         options.minimumGeometricError,
         "minimumGeometricError",
+        false,
       );
       checkGeometricError(
         options.maximumGeometricError,
         "maximumGeometricError",
+        true,
       );
       if (options.minimumGeometricError > options.maximumGeometricError) {
         throw new DeveloperError(

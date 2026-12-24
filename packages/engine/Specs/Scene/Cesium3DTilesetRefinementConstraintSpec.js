@@ -645,6 +645,37 @@ describe("Scene/Cesium3DTilesetRefinementConstraint", () => {
       ).toThrowDeveloperError();
     });
 
+    it("throws when the geometric error is infinite", () => {
+      expect(() =>
+        Cesium3DTilesetRefinementConstraint.fromGeometricError({
+          area: region,
+          geometricError: Infinity,
+        }),
+      ).toThrowDeveloperError("options.geometricError must be finite.");
+    });
+
+    it("throws when the minimum geometric error is infinite", () => {
+      expect(() =>
+        Cesium3DTilesetRefinementConstraint.fromGeometricError({
+          area: region,
+          minimumGeometricError: Infinity,
+          maximumGeometricError: Infinity,
+        }),
+      ).toThrowDeveloperError("options.minimumGeometricError must be finite.");
+    });
+
+    it("creates a range with an infinite maximum", () => {
+      const constraint = Cesium3DTilesetRefinementConstraint.fromGeometricError(
+        {
+          area: region,
+          minimumGeometricError: 2.0,
+          maximumGeometricError: Infinity,
+        },
+      );
+      expect(constraint.minimumMeasure).toBe(2.0);
+      expect(constraint.maximumMeasure).toBe(Infinity);
+    });
+
     it("throws when the minimum geometric error is greater than the maximum", () => {
       expect(() =>
         Cesium3DTilesetRefinementConstraint.fromGeometricError({
