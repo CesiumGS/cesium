@@ -454,7 +454,10 @@ class GaussianSplat3DTileContent {
     const baseResource = Resource.createIfNeeded(basePath);
 
     const loaderOptions = {
-      releaseGltfJson: false,
+      // A cached JSON loader keeps the whole GLB in memory for the tile's
+      // lifetime. Nothing reads it after GltfLoader parses the glTF, so
+      // release it as Model3DTileContent does.
+      releaseGltfJson: true,
       upAxis: Axis.Y,
       forwardAxis: Axis.Z,
       // Ensure non-SPZ vertex attributes (e.g. _FEATURE_ID_0) are available as
