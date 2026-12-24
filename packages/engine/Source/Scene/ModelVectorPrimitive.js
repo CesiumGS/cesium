@@ -10,6 +10,9 @@ import {
   defined,
   oneTimeWarning,
 } from "@cesium/core";
+import isBlobUri from "../Core/isBlobUri.js";
+import isDataUri from "../Core/isDataUri.js";
+import RequestScheduler from "../Core/RequestScheduler.js";
 import Resource from "../Core/Resource.js";
 import BufferPoint from "./BufferPoint.js";
 import ModelInstanceCollection from "./Model/ModelInstanceCollection.js";
@@ -44,6 +47,8 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {Matrix4} modelMatrix The collection's model matrix the instances were built with.
  * @property {Map<string, ModelSlot>} slots The models by url key.
  * @property {ModelInstanceCollection[]} models The models drawn in the last frame.
+ * @property {ModelSlot[]} queue Slots waiting for their model to be loaded, nearest to the camera last.
+ * @property {Cartesian3|undefined} queueCameraPosition The camera position the queue is sorted for.
  * @property {function(): void} destroy
  * @ignore
  */
@@ -53,6 +58,7 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {ModelBatch} batch The batch most recently requested for this url.
  * @property {ModelInstanceCollection|undefined} model The drawn model.
  * @property {number} loadId Incremented per load, so stale loads are discarded.
+ * @property {boolean} queued Whether the slot is in the load queue.
  * @ignore
  */
 
@@ -62,6 +68,10 @@ import VectorPrimitive from "./VectorPrimitive.js";
  * @property {Axis|undefined} upAxis
  * @property {Axis|undefined} forwardAxis
  * @property {Array<{modelMatrix: Matrix4, size: number|undefined}>} instances
+ * @property {string} key
+ * @property {string|undefined} serverKey Undefined for data and blob uris, which are not throttled.
+ * @property {Cartesian3} position World position of the first instance.
+ * @property {number} distance
  * @ignore
  */
 
@@ -82,7 +92,11 @@ const offset = new Cartesian3();
  * reused between calls and must not be retained. Callbacks are evaluated when
  * a point is added or changed, or when a property is assigned; call
  * {@link VectorPrimitive#makeStyleDirty} after changing data that a callback
- * reads. The models are loaded again whenever the callbacks are evaluated.</p>
+ * reads. Each model whose instances changed is loaded again whenever the
+ * callbacks are evaluated.</p>
+ *
+ * <p>Models are loaded nearest to the camera first, and a model waits while
+ * its server has as many active requests as {@link RequestScheduler} allows.</p>
  *
  * @example
  * viewer.scene.primitives.add(
@@ -274,6 +288,8 @@ class ModelVectorPrimitive extends VectorPrimitive {
       collection._makeClean(tracker);
     }
 
+    startLoads(renderContext, frameState);
+
     const models = renderContext.models;
     models.length = 0;
     for (const slot of renderContext.slots.values()) {
@@ -337,11 +353,23 @@ class ModelVectorPrimitive extends VectorPrimitive {
       if (!defined(batch)) {
         const content = /** @type {*} */ (point.pickObject)?.content;
         const tileset = content?.tileset;
+        const resolvedUrl = resolveUrl(url, content?._resource);
+        const urlString =
+          resolvedUrl instanceof Resource
+            ? resolvedUrl.getUrlComponent()
+            : resolvedUrl;
         batch = {
-          url: resolveUrl(url, content?._resource),
+          url: resolvedUrl,
           upAxis: tileset?._modelUpAxis,
           forwardAxis: tileset?._modelForwardAxis,
           instances: [],
+          key,
+          serverKey:
+            isDataUri(urlString) || isBlobUri(urlString)
+              ? undefined
+              : RequestScheduler.getServerKey(urlString),
+          position: new Cartesian3(),
+          distance: 0.0,
         };
         batches.set(key, batch);
       }
@@ -362,6 +390,9 @@ class ModelVectorPrimitive extends VectorPrimitive {
         );
         Matrix4.multiplyByPointAsVector(eastNorthUp, offset, offset);
         Cartesian3.add(position, offset, position);
+      }
+      if (batch.instances.length === 0) {
+        Cartesian3.clone(position, batch.position);
       }
       const modelMatrix = FixedFrameTransforms.headingPitchRollToFixedFrame(
         position,
@@ -390,6 +421,8 @@ function createRenderContext(collection) {
     modelMatrix: Matrix4.clone(collection.modelMatrix),
     slots: new Map(),
     models: [],
+    queue: [],
+    queueCameraPosition: undefined,
     destroy: destroyRenderContext,
   };
 }
@@ -432,8 +465,8 @@ function resolveUrl(url, base) {
 }
 
 /**
- * Loads one {@link ModelInstanceCollection} per model url whose instances
- * changed.
+ * Queues one {@link ModelInstanceCollection} per model url whose instances
+ * changed. The models are loaded by <code>startLoads</code>.
  *
  * @param {ModelVectorPrimitive} primitive
  * @param {ModelRenderContext} renderContext
@@ -448,6 +481,9 @@ function loadModels(primitive, renderContext) {
       slots.delete(key);
     }
   }
+  renderContext.queue = renderContext.queue.filter(
+    (slot) => slots.get(slot.batch.key) === slot,
+  );
 
   for (const [key, batch] of batches) {
     let slot = slots.get(key);
@@ -462,13 +498,65 @@ function loadModels(primitive, renderContext) {
         batch,
         model: undefined,
         loadId: 0,
+        queued: false,
       };
       slots.set(key, slot);
     }
     destroySlot(slot);
     slot.batch = batch;
-    const currentSlot = slot;
-    const loadId = ++currentSlot.loadId;
+    slot.loadId++;
+    if (!slot.queued) {
+      slot.queued = true;
+      renderContext.queue.push(slot);
+    }
+  }
+  renderContext.queueCameraPosition = undefined;
+}
+
+/**
+ * Starts loading queued models, nearest to the camera first, while their
+ * server has open request slots.
+ *
+ * @param {ModelRenderContext} renderContext
+ * @param {FrameState} frameState
+ * @ignore
+ */
+function startLoads(renderContext, frameState) {
+  const queue = renderContext.queue;
+  if (queue.length === 0) {
+    return;
+  }
+
+  const cameraPosition = frameState.camera.positionWC;
+  if (!Cartesian3.equals(cameraPosition, renderContext.queueCameraPosition)) {
+    renderContext.queueCameraPosition = Cartesian3.clone(
+      cameraPosition,
+      renderContext.queueCameraPosition,
+    );
+    for (const { batch } of queue) {
+      batch.distance = Cartesian3.distanceSquared(
+        batch.position,
+        cameraPosition,
+      );
+    }
+    queue.sort((a, b) => b.batch.distance - a.batch.distance);
+  }
+
+  const slots = renderContext.slots;
+  while (queue.length > 0) {
+    const slot = queue[queue.length - 1];
+    const batch = slot.batch;
+    // Starting a load issues its request, which takes one of the server's slots.
+    if (
+      RequestScheduler.throttleRequests &&
+      defined(batch.serverKey) &&
+      !RequestScheduler.serverHasOpenSlots(batch.serverKey)
+    ) {
+      break;
+    }
+    queue.pop();
+    slot.queued = false;
+    const loadId = slot.loadId;
 
     ModelInstanceCollection.fromGltfAsync({
       url: batch.url,
@@ -477,16 +565,16 @@ function loadModels(primitive, renderContext) {
       forwardAxis: batch.forwardAxis,
     })
       .then((model) => {
-        if (slots.get(key) !== currentSlot || currentSlot.loadId !== loadId) {
+        if (slots.get(batch.key) !== slot || slot.loadId !== loadId) {
           model.destroy();
           return;
         }
-        currentSlot.model = model;
+        slot.model = model;
       })
       .catch((error) => {
         oneTimeWarning(
-          `model-vector-primitive-${key}`,
-          `Failed to load model "${key}": ${error}`,
+          `model-vector-primitive-${batch.key}`,
+          `Failed to load model "${batch.key}": ${error}`,
         );
       });
   }
@@ -533,6 +621,7 @@ function destroyRenderContext() {
   }
   this.slots.clear();
   this.models.length = 0;
+  this.queue.length = 0;
 }
 
 export default ModelVectorPrimitive;

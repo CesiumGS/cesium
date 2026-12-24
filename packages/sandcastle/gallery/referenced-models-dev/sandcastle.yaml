@@ -1,0 +1,7 @@
+title: Referenced Models — Development
+description: Draw the point features of a 3D Tileset as the glTF models they reference, and watch the models load a few at a time, nearest to the camera first.
+labels:
+  - 3D Tiles
+  - Vectors
+  - Development
+development: true
