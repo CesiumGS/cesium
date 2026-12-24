@@ -13,6 +13,11 @@ import {
   createVectorTileBuffersFromModelComponents,
 } from "../../../index.js";
 
+// The hand-built components keep their values in typed arrays
+const mockGpuResources = {
+  getTypedArray: (attributeOrIndices) => attributeOrIndices.typedArray,
+};
+
 function createPositionAttribute(positions) {
   const attribute = new ModelComponents.Attribute();
   attribute.semantic = VertexAttributeSemantic.POSITION;
@@ -116,6 +121,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
       createVectorTileBuffersFromModelComponents(
         mockTileContent,
         createComponents(node),
+        mockGpuResources,
       );
 
     expect(collections.length).toBe(2);
@@ -168,6 +174,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
       createVectorTileBuffersFromModelComponents(
         mockTileContent,
         createComponents(node),
+        mockGpuResources,
       );
 
     expect(collections.length).toBe(1);
@@ -215,6 +222,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
       createComponents(node),
+      mockGpuResources,
     );
 
     expect(collections.length).toBe(1);
@@ -285,6 +293,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
       createComponents(node),
+      mockGpuResources,
     );
 
     expect(collections.length).toBe(1);
@@ -344,6 +353,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
       createComponents(node),
+      mockGpuResources,
     );
 
     expect(collections.length).toBe(1);
@@ -386,6 +396,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
       createComponents(node),
+      mockGpuResources,
     );
 
     const polygon = new BufferPolygon();
@@ -445,6 +456,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
       createComponents(node),
+      mockGpuResources,
     );
 
     expect(collections.length).toBe(1);
@@ -470,6 +482,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
       createVectorTileBuffersFromModelComponents(
         mockTileContent,
         createComponents(node),
+        mockGpuResources,
       );
 
     expect(collections).toEqual([]);

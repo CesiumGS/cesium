@@ -111,6 +111,7 @@ Object.defineProperties(ModelPrimitive.prototype, {
       if (!defined(this._geometryReader)) {
         this._geometryReader = ModelPrimitiveAccessSession.createGeometryReader(
           this._runtimePrimitive.primitive,
+          this._model.gpuResources,
         );
       }
 
@@ -158,6 +159,7 @@ Object.defineProperties(ModelPrimitive.prototype, {
       if (!defined(this._geometryWriter)) {
         this._geometryWriter = ModelPrimitiveAccessSession.createGeometryWriter(
           this._runtimePrimitive.primitive,
+          this._model.gpuResources,
           // Rebuilds what's derived from the geometry, e.g. bounding volumes.
           // If a use-case arises for frequent writes (e.g. per frame), consider optimizing to update only what changed.
           () => this._model.resetDrawCommands(),

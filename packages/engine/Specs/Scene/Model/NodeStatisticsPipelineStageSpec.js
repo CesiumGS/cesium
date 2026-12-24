@@ -7,7 +7,7 @@ import {
   ResourceCache,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/NodeStatisticsPipelineStage",
@@ -56,19 +56,18 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
-    function mockRenderResources(components) {
+    function mockRenderResources(gpuResources) {
       return {
         model: {
           sceneGraph: {
-            components: components,
+            components: gpuResources.components,
             computedModelMatrix: Matrix4.IDENTITY,
           },
           statistics: new ModelStatistics(),
+          gpuResources: gpuResources,
         },
         runtimeNode: {
           computedTransform: Matrix4.IDENTITY,
@@ -77,10 +76,10 @@ describe(
     }
 
     it("does not update statistics for a non-instanced model", function () {
-      return loadGltf(boxTextured).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      return loadGltf(boxTextured).then(function (gpuResources) {
+        const components = gpuResources.components;
         const node = components.nodes[1];
-        const renderResources = mockRenderResources(components);
+        const renderResources = mockRenderResources(gpuResources);
 
         NodeStatisticsPipelineStage.process(renderResources, node);
 
@@ -96,10 +95,10 @@ describe(
 
     it("updates statistics for an instanced model", function () {
       return loadGltf(boxInstancedTranslationMinMax).then(
-        function (gltfLoader) {
-          const components = gltfLoader.components;
+        function (gpuResources) {
+          const components = gpuResources.components;
           const node = components.nodes[0];
-          const renderResources = mockRenderResources(components);
+          const renderResources = mockRenderResources(gpuResources);
 
           NodeStatisticsPipelineStage.process(renderResources, node);
 
@@ -120,14 +119,15 @@ describe(
 
     it("_countInstancingAttributes counts attributes with buffers", function () {
       return loadGltf(boxInstancedTranslationMinMax).then(
-        function (gltfLoader) {
+        function (gpuResources) {
           const statistics = new ModelStatistics();
-          const components = gltfLoader.components;
+          const components = gpuResources.components;
           const node = components.nodes[0];
 
           NodeStatisticsPipelineStage._countInstancingAttributes(
             statistics,
             node.instances,
+            gpuResources,
           );
 
           // Model contains four translated instances:
@@ -142,14 +142,15 @@ describe(
       // This model contains instanced rotations, so the transformation
       // attributes will be loaded in as packed typed arrays only.
       // Feature IDs, however, are loaded as buffers.
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
+      return loadGltf(boxInstanced).then(function (gpuResources) {
         const statistics = new ModelStatistics();
-        const components = gltfLoader.components;
+        const components = gpuResources.components;
         const node = components.nodes[0];
 
         NodeStatisticsPipelineStage._countInstancingAttributes(
           statistics,
           node.instances,
+          gpuResources,
         );
 
         // 4 feature ids * 4 bytes per float
@@ -159,7 +160,7 @@ describe(
     });
 
     it("_countGeneratedBuffers counts instancing transform buffer", function () {
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
+      return loadGltf(boxInstanced).then(function (gpuResources) {
         const statistics = new ModelStatistics();
         const mockRuntimeNode = {
           instancingTransformsBuffer: {
@@ -182,7 +183,7 @@ describe(
     });
 
     it("_countGeneratedBuffers counts instancing transform buffer for 2D", function () {
-      return loadGltf(boxInstanced).then(function (gltfLoader) {
+      return loadGltf(boxInstanced).then(function (gpuResources) {
         const statistics = new ModelStatistics();
         const mockRuntimeNode = {
           instancingTransformsBuffer2D: {
@@ -206,7 +207,7 @@ describe(
 
     it("_countGeneratedBuffers counts instancing translation buffer for 2D", function () {
       return loadGltf(boxInstancedTranslationMinMax).then(
-        function (gltfLoader) {
+        function (gpuResources) {
           const statistics = new ModelStatistics();
           const mockRuntimeNode = {
             instancingTranslationBuffer2D: {

@@ -46,11 +46,21 @@ describe("Scene/Model/ClassificationPipelineStage", function () {
     return primitive;
   }
 
+  // Hand-built primitives keep their typed arrays on their attributes and indices
+  const mockGpuResources = {
+    getTypedArray: (attributeOrIndices) => attributeOrIndices.typedArray,
+    releaseTypedArray: (attributeOrIndices) => {
+      attributeOrIndices.typedArray = undefined;
+    },
+  };
+
   function mockRenderResources(primitive) {
     return {
       shaderBuilder: new ShaderBuilder(),
       uniformMap: {},
-      model: {},
+      model: {
+        gpuResources: mockGpuResources,
+      },
       primitive: primitive,
       runtimePrimitive: {
         batchLengths: undefined,

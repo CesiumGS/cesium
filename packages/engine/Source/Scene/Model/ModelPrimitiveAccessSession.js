@@ -17,6 +17,7 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 
 /** @import { TypedArray } from "@cesium/core"; */
 /** @import Buffer from "../../Renderer/Buffer.js"; */
+/** @import ModelGpuResources from "./ModelGpuResources.js"; */
 /** @import { Attribute, Primitive, Quantization } from "../ModelComponents.js"; */
 /** @import { GeometryAccessOptions } from "../withGeometryAccessSession.js"; */
 /** @import { GeometryAttributeReader, GeometryPrimitiveReader } from "../GeometryReadSession.js"; */
@@ -71,6 +72,8 @@ class ModelPrimitiveAccessSession {
   /** @type {GeometryPrimitiveReader | undefined} */
   #primitiveReader;
   #writable;
+  /** @type {ModelGpuResources} */
+  #gpuResources;
   /** @type {function(): void} */
   #onCommit;
   /** @type {Set<RequestedAttribute>} */
@@ -81,15 +84,16 @@ class ModelPrimitiveAccessSession {
    * Creates a reader for the primitive's geometry.
    *
    * @param {Primitive} primitive The primitive to read.
+   * @param {ModelGpuResources} gpuResources The GPU resources holding the primitive's buffers and typed arrays.
    * @returns {GeometryReader} The reader.
    */
-  static createGeometryReader(primitive) {
+  static createGeometryReader(primitive, gpuResources) {
     return new GeometryReader({
       availableAttributes: primitive.attributes.map((attribute) =>
         ModelPrimitiveAccessSession.#getDescriptor(attribute),
       ),
       createReadSession: (options) =>
-        new ModelPrimitiveAccessSession(primitive, options),
+        new ModelPrimitiveAccessSession(primitive, gpuResources, options),
     });
   }
 
@@ -98,31 +102,46 @@ class ModelPrimitiveAccessSession {
    * without an encoding, e.g. quantization or normalization, can be written.
    *
    * @param {Primitive} primitive The primitive to write.
+   * @param {ModelGpuResources} gpuResources The GPU resources holding the primitive's buffers and typed arrays.
    * @param {function(): void} onCommit Called after a session's writes are applied.
    * @returns {GeometryWriter} The writer.
    */
-  static createGeometryWriter(primitive, onCommit) {
+  static createGeometryWriter(primitive, gpuResources, onCommit) {
     return new GeometryWriter({
       availableAttributes: primitive.attributes
         .filter((attribute) =>
-          ModelPrimitiveAccessSession.#isWritable(attribute),
+          ModelPrimitiveAccessSession.#isWritable(attribute, gpuResources),
         )
         .map((attribute) =>
           ModelPrimitiveAccessSession.#getDescriptor(attribute),
         ),
       createWriteSession: (options) =>
-        new ModelPrimitiveAccessSession(primitive, options, true, onCommit),
+        new ModelPrimitiveAccessSession(
+          primitive,
+          gpuResources,
+          options,
+          true,
+          onCommit,
+        ),
     });
   }
 
   /**
    * @param {Primitive} primitive The primitive whose geometry is being accessed.
+   * @param {ModelGpuResources} gpuResources The GPU resources holding the primitive's buffers and typed arrays.
    * @param {Required<GeometryAccessOptions>} options The data to stage. All requested attributes must be available.
    * @param {boolean} [writable=false] Whether the session writes. Writable sessions stage copies of the attributes, so writes can be uploaded on commit.
    * @param {function(): void} [onCommit] Called after the session's writes are applied.
    */
-  constructor(primitive, options, writable = false, onCommit = () => {}) {
+  constructor(
+    primitive,
+    gpuResources,
+    options,
+    writable = false,
+    onCommit = () => {},
+  ) {
     this.#writable = writable;
+    this.#gpuResources = gpuResources;
     this.#onCommit = onCommit;
     const attributes = primitive.attributes;
     const descriptors = attributes.map((attribute) =>
@@ -138,6 +157,7 @@ class ModelPrimitiveAccessSession {
 
     const attributeValues = ModelPrimitiveAccessSession.#readAttributeValues(
       requested.map(({ attribute }) => attribute),
+      gpuResources,
       writable,
     );
 
@@ -168,7 +188,7 @@ class ModelPrimitiveAccessSession {
       ).createPrimitiveReader(
         primitive.primitiveType,
         this.#indexCount,
-        ModelPrimitiveAccessSession.#readIndices(primitive),
+        ModelPrimitiveAccessSession.#readIndices(primitive, gpuResources),
       );
     }
   }
@@ -273,6 +293,7 @@ class ModelPrimitiveAccessSession {
   }
 
   commit() {
+    const gpuResources = this.#gpuResources;
     const uploadedBuffers = new Set();
     for (const { attribute, attributeValues } of this.#writtenAttributes) {
       const { bufferBytes, values } = attributeValues;
@@ -289,27 +310,31 @@ class ModelPrimitiveAccessSession {
         );
       }
 
+      const buffer = gpuResources.getVertexBuffer(attribute);
+      const cpuCopy = gpuResources.getTypedArray(attribute);
+
       // When defined, bufferBytes indicates that the attribute has been read back from the GPU.
-      // So this check is for attributes that have _not_ been read-back, but rather written to directly via the existing CPU typed arrays.
-      // We must update the GPU buffer with the CPU values, and _move_ our the CPU copy we made to the attribute's typed array.
+      // So this check is for attributes that have _not_ been read-back, but rather written to directly via a copy of the CPU typed array.
+      // We must update the GPU buffer with the CPU values, and replace the attribute's typed array with them.
       if (!defined(bufferBytes)) {
         const cpuValues = /** @type {any} */ (values);
-        attribute.buffer?.copyFromArrayView(cpuValues, attribute.byteOffset);
-        attribute.typedArray = cpuValues;
+        buffer?.copyFromArrayView(cpuValues, attribute.byteOffset);
+        gpuResources.setTypedArray(attribute, cpuValues);
         continue;
       }
 
       // Read-back attributes.
       // Staged from the GPU buffer, which may hold other attributes, so it's uploaded whole, once.
-      if (!uploadedBuffers.has(attribute.buffer)) {
-        attribute.buffer.copyFromArrayView(bufferBytes);
-        uploadedBuffers.add(attribute.buffer);
+      if (!uploadedBuffers.has(buffer)) {
+        /** @type {Buffer} */ (buffer).copyFromArrayView(bufferBytes);
+        uploadedBuffers.add(buffer);
       }
 
       // Its CPU copy, if it has one (e.g. if it's interleaved), is updated too.
-      if (defined(attribute.typedArray)) {
+      if (defined(cpuCopy)) {
         ModelPrimitiveAccessSession.#packBufferValuesIntoTypedArray(
           attribute,
+          cpuCopy,
           attributeValues,
         );
       }
@@ -368,14 +393,16 @@ class ModelPrimitiveAccessSession {
    * encoding, e.g. quantization or normalization, and isn't constant.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @returns {boolean}
    * @ignore
    */
-  static #isWritable(attribute) {
+  static #isWritable(attribute, gpuResources) {
     return (
       !defined(attribute.quantization) &&
       !attribute.normalized &&
-      (defined(attribute.buffer) || defined(attribute.typedArray))
+      (defined(gpuResources.getVertexBuffer(attribute)) ||
+        defined(gpuResources.getTypedArray(attribute)))
     );
   }
 
@@ -442,34 +469,46 @@ class ModelPrimitiveAccessSession {
    * and uploaded, in one piece.
    *
    * @param {Attribute[]} attributes
+   * @param {ModelGpuResources} gpuResources
    * @param {boolean} writable
    * @returns {AttributeValues[]}
    * @ignore
    */
-  static #readAttributeValues(attributes, writable) {
+  static #readAttributeValues(attributes, gpuResources, writable) {
     const readBackBuffers = new Set(
       attributes
         .filter(
           (attribute) =>
-            defined(attribute.buffer) &&
-            !ModelPrimitiveAccessSession.#canUseCpuCopy(attribute, writable),
+            defined(gpuResources.getVertexBuffer(attribute)) &&
+            !ModelPrimitiveAccessSession.#canUseCpuCopy(
+              attribute,
+              gpuResources,
+              writable,
+            ),
         )
-        .map((attribute) => attribute.buffer),
+        .map((attribute) => gpuResources.getVertexBuffer(attribute)),
     );
 
     /** @type {Map<Buffer, Uint8Array>} */
     const readBackBytes = new Map();
 
     return attributes.map((attribute) => {
-      if (readBackBuffers.has(attribute.buffer)) {
+      const buffer = gpuResources.getVertexBuffer(attribute);
+      if (readBackBuffers.has(buffer)) {
         return ModelPrimitiveAccessSession.#readGpuValues(
           attribute,
+          /** @type {Buffer} */ (buffer),
           readBackBytes,
         );
       }
 
-      if (defined(attribute.typedArray)) {
-        return ModelPrimitiveAccessSession.#readCpuValues(attribute, writable);
+      const cpuCopy = gpuResources.getTypedArray(attribute);
+      if (defined(cpuCopy)) {
+        return ModelPrimitiveAccessSession.#readCpuValues(
+          attribute,
+          cpuCopy,
+          writable,
+        );
       }
 
       // Attributes without a buffer or CPU copy have a constant value, e.g. a
@@ -485,12 +524,13 @@ class ModelPrimitiveAccessSession {
    * buffer's layout.
    *
    * @param {Attribute} attribute
+   * @param {ModelGpuResources} gpuResources
    * @param {boolean} writable
    * @returns {boolean}
    * @ignore
    */
-  static #canUseCpuCopy(attribute, writable) {
-    if (!defined(attribute.typedArray)) {
+  static #canUseCpuCopy(attribute, gpuResources, writable) {
+    if (!defined(gpuResources.getTypedArray(attribute))) {
       return false;
     }
 
@@ -506,12 +546,12 @@ class ModelPrimitiveAccessSession {
    * copy, so writes aren't applied until they're committed.
    *
    * @param {Attribute} attribute
+   * @param {TypedArray} cpuCopy The attribute's values retained in memory.
    * @param {boolean} writable
    * @returns {AttributeValues}
    * @ignore
    */
-  static #readCpuValues(attribute, writable) {
-    const cpuCopy = /** @type {TypedArray} */ (attribute.typedArray);
+  static #readCpuValues(attribute, cpuCopy, writable) {
     const { componentCount } =
       ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
 
@@ -526,14 +566,14 @@ class ModelPrimitiveAccessSession {
    * once, even if several attributes are interleaved in it.
    *
    * @param {Attribute} attribute
+   * @param {Buffer} buffer The attribute's vertex buffer.
    * @param {Map<Buffer, Uint8Array>} readBackBytes The bytes of the buffers read back so far.
    * @returns {AttributeValues}
    * @ignore
    */
-  static #readGpuValues(attribute, readBackBytes) {
+  static #readGpuValues(attribute, buffer, readBackBytes) {
     const { componentDatatype, bytesPerComponent, byteStride } =
       ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
-    const buffer = /** @type {Buffer} */ (attribute.buffer);
 
     let bytes = readBackBytes.get(buffer);
     if (!defined(bytes)) {
@@ -592,13 +632,13 @@ class ModelPrimitiveAccessSession {
    * be interleaved with other attributes, into its CPU typed array.
    *
    * @param {Attribute} attribute
+   * @param {TypedArray} cpuCopy The attribute's values retained in memory.
    * @param {AttributeValues} attributeValues
    * @ignore
    */
-  static #packBufferValuesIntoTypedArray(attribute, attributeValues) {
+  static #packBufferValuesIntoTypedArray(attribute, cpuCopy, attributeValues) {
     const { values, stride } = attributeValues;
     const valuesArray = /** @type {TypedArray} */ (values);
-    const cpuCopy = /** @type {TypedArray} */ (attribute.typedArray);
     const { componentCount } =
       ModelPrimitiveAccessSession.#getAttributeLayout(attribute);
 
@@ -887,18 +927,20 @@ class ModelPrimitiveAccessSession {
    * Reads the indices, or returns undefined if the primitive isn't indexed.
    *
    * @param {Primitive} primitive
+   * @param {ModelGpuResources} gpuResources
    * @returns {Uint8Array|Uint16Array|Uint32Array|undefined}
    * @ignore
    */
-  static #readIndices(primitive) {
+  static #readIndices(primitive, gpuResources) {
     const indices = primitive.indices;
     if (!defined(indices)) {
       return undefined;
     }
 
-    if (defined(indices.typedArray)) {
+    const indicesTypedArray = gpuResources.getTypedArray(indices);
+    if (defined(indicesTypedArray)) {
       return /** @type {Uint8Array|Uint16Array|Uint32Array} */ (
-        indices.typedArray
+        indicesTypedArray
       );
     }
 
@@ -908,7 +950,9 @@ class ModelPrimitiveAccessSession {
       indices.count,
     );
 
-    indices.buffer.getBufferData(typedArray);
+    /** @type {Buffer} */ (gpuResources.getIndexBuffer(indices)).getBufferData(
+      typedArray,
+    );
     return typedArray;
   }
 }
