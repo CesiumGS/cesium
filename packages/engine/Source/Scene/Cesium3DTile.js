@@ -522,8 +522,8 @@ function Cesium3DTile(tileset, baseResource, header, parent) {
 
   this._finalResolution = true;
   this._depth = 0;
-  this._areaSelectionDepth = 0; // Depth passed to area selection measures
-  this._areaSelectionMask = 0; // One bit per area selection covering this tile
+  this._refinementConstraintDepth = 0; // Tile depth used by refinement constraint measures
+  this._refinementConstraintMask = 0; // One bit per refinement constraint that applies to this tile
   this._stackLength = 0;
   this._selectionDepth = 0;
 
@@ -1023,9 +1023,9 @@ Cesium3DTile.prototype.getScreenSpaceError = function (
 
   error /= frameState.pixelRatio;
 
-  // If the tile is in any area selection, bound the error to its range
-  if (this._areaSelectionMask !== 0) {
-    error = tileset._areaSelections.applyRange(
+  // Adjust the error for the refinement constraints that apply to the tile
+  if (this._refinementConstraintMask !== 0) {
+    error = tileset._refinementConstraints.adjustScreenSpaceError(
       this,
       useParentGeometricError,
       defined(progressiveResolutionHeightFraction),
@@ -1109,17 +1109,20 @@ Cesium3DTile.prototype.updateVisibility = function (frameState) {
     ? parent._visibilityPlaneMask
     : CullingVolume.MASK_INDETERMINATE;
   this.updateTransform(parentTransform, frameState);
-  const areaSelections = tileset._areaSelections;
-  if (defined(areaSelections) && areaSelections.length > 0) {
-    this._areaSelectionDepth = defined(parent)
-      ? parent._areaSelectionDepth + 1
+  const refinementConstraints = tileset._refinementConstraints;
+  if (defined(refinementConstraints) && refinementConstraints.length > 0) {
+    this._refinementConstraintDepth = defined(parent)
+      ? parent._refinementConstraintDepth + 1
       : 0;
     const parentMask = defined(parent)
-      ? parent._areaSelectionMask
-      : areaSelections._activeMask;
-    this._areaSelectionMask = areaSelections.computeMask(this, parentMask);
+      ? parent._refinementConstraintMask
+      : refinementConstraints._activeMask;
+    this._refinementConstraintMask = refinementConstraints.computeMask(
+      this,
+      parentMask,
+    );
   } else {
-    this._areaSelectionMask = 0;
+    this._refinementConstraintMask = 0;
   }
   this._distanceToCamera = this.distanceToTile(frameState);
   this._centerZDepth = this.distanceToTileCenter(frameState);

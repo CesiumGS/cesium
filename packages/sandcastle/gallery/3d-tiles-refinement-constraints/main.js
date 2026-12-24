@@ -7,7 +7,7 @@ const viewer = new Cesium.Viewer("cesiumContainer", {
   selectionIndicator: false,
 });
 
-// The current state. Each control changes one value and calls updateArea().
+// Current settings for the refinement constraint and its outline.
 let areaCenter; // Cartographic, in radians
 let halfSizeMeters = 50.0;
 let useDepth = false; // Levels by geometric error, or by depth in the tree
@@ -18,21 +18,21 @@ let maximumGeometricError; // Used for a geometric error range
 let depth; // Used for a fixed depth
 let minimumDepth; // Used for a depth range
 let maximumDepth; // Used for a depth range
-let enableArea = true; // Whether the area affects the tiles
+let enableConstraint = true; // Whether the constraint affects the tiles
 let showOutline = true; // Whether the yellow outline is drawn
 
 let tileset;
-let area; // The current Cesium3DTilesetAreaSelection
+let constraint; // The current Cesium3DTilesetRefinementConstraint
 let outline; // The yellow outline entity
 
-// Replaces the area with one built from the current state, and moves the outline.
-// Areas have no setters yet, so a change means removing the old area and adding a new one.
-function updateArea() {
+// The area and the level of detail of a constraint are read-only, so replace
+// the constraint whenever either changes, and move the outline to match.
+function updateConstraint() {
   if (!Cesium.defined(tileset) || !Cesium.defined(areaCenter)) {
     return;
   }
-  if (Cesium.defined(area)) {
-    tileset.areaSelections.remove(area);
+  if (Cesium.defined(constraint)) {
+    tileset.refinementConstraints.remove(constraint);
   }
 
   // Convert meters to radians. Longitude lines get closer toward the poles,
@@ -50,7 +50,7 @@ function updateArea() {
   // Use a height range that covers the entire model.
   const options = {
     area: new Cesium.BoundingRegion(rectangle, -1000.0, 10000.0),
-    show: enableArea,
+    enabled: enableConstraint,
   };
   if (useDepth) {
     if (useRange) {
@@ -59,7 +59,7 @@ function updateArea() {
     } else {
       options.depth = depth;
     }
-    area = Cesium.Cesium3DTilesetAreaSelection.fromDepth(options);
+    constraint = Cesium.Cesium3DTilesetRefinementConstraint.fromDepth(options);
   } else {
     if (useRange) {
       options.minimumGeometricError = minimumGeometricError;
@@ -67,9 +67,10 @@ function updateArea() {
     } else {
       options.geometricError = geometricError;
     }
-    area = Cesium.Cesium3DTilesetAreaSelection.fromGeometricError(options);
+    constraint =
+      Cesium.Cesium3DTilesetRefinementConstraint.fromGeometricError(options);
   }
-  tileset.areaSelections.add(area);
+  tileset.refinementConstraints.add(constraint);
 
   const positions = Cesium.Cartesian3.fromRadiansArray([
     rectangle.west,
@@ -193,8 +194,9 @@ function computeSliderRange() {
 }
 
 // Computes the ends of the depth sliders, with the root at depth 0 as in fromDepth.
-// The top end skips the wrapper tiles. They draw nothing, so an area that stops
-// on one would hide the whole model. The bottom end is the deepest tile.
+// The top end skips the wrapper tiles. They have no content, so stopping
+// refinement at one would hide the whole model. The bottom end is the deepest
+// tile.
 function computeDepthRange() {
   let top = tileset.root;
   let minimum = 0;
@@ -245,7 +247,7 @@ if (Cesium.defined(tileset)) {
   // so that the minimum stays at or below the maximum.
   const fixedSlider = createSlider("Geometric error", function (value) {
     geometricError = value;
-    updateArea();
+    updateConstraint();
   });
 
   const maximumSlider = createSlider(
@@ -256,7 +258,7 @@ if (Cesium.defined(tileset)) {
         minimumGeometricError = value;
         minimumSlider.value = value;
       }
-      updateArea();
+      updateConstraint();
     },
   );
 
@@ -268,7 +270,7 @@ if (Cesium.defined(tileset)) {
         maximumGeometricError = value;
         maximumSlider.value = value;
       }
-      updateArea();
+      updateConstraint();
     },
   );
 
@@ -277,8 +279,8 @@ if (Cesium.defined(tileset)) {
   maximumSlider.setRange(range.minimum, range.maximum);
   minimumSlider.setRange(range.minimum, range.maximum);
 
-  // Start at a geometric error of about a tenth of the area's size,
-  // and the range two levels on each side of it. Read back the clamped values.
+  // Start with a geometric error of a tenth of the area's half-width, and a
+  // range two levels on each side of it. Read back the clamped values.
   fixedSlider.value = halfSizeMeters / 10.0;
   geometricError = fixedSlider.value;
   maximumSlider.value = geometricError * 4.0;
@@ -292,7 +294,7 @@ if (Cesium.defined(tileset)) {
     "Depth",
     function (value) {
       depth = value;
-      updateArea();
+      updateConstraint();
     },
     true,
   );
@@ -305,7 +307,7 @@ if (Cesium.defined(tileset)) {
         maximumDepth = value;
         maximumDepthSlider.value = value;
       }
-      updateArea();
+      updateConstraint();
     },
     true,
   );
@@ -318,7 +320,7 @@ if (Cesium.defined(tileset)) {
         minimumDepth = value;
         minimumDepthSlider.value = value;
       }
-      updateArea();
+      updateConstraint();
     },
     true,
   );
@@ -349,7 +351,7 @@ if (Cesium.defined(tileset)) {
 
   // Start with the area at the center of the tileset
   areaCenter = Cesium.Cartographic.fromCartesian(tileset.boundingSphere.center);
-  updateArea();
+  updateConstraint();
 
   // Click on the model to move the area there
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
@@ -359,7 +361,7 @@ if (Cesium.defined(tileset)) {
       return;
     }
     areaCenter = Cesium.Cartographic.fromCartesian(position);
-    updateArea();
+    updateConstraint();
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
   // The first option is the default and must match the initial state above
@@ -377,7 +379,7 @@ if (Cesium.defined(tileset)) {
           useDepth = mode.useDepth;
           useRange = mode.useRange;
           showSliders(sliders);
-          updateArea();
+          updateConstraint();
         },
       };
     }),
@@ -395,18 +397,22 @@ if (Cesium.defined(tileset)) {
         text: size.text,
         onselect: function () {
           halfSizeMeters = size.meters;
-          updateArea();
+          updateConstraint();
         },
       };
     }),
   );
 
-  // Turns the area selection on and off. The outline stays, so the same
-  // view can be compared with and without the area.
-  Sandcastle.addToggleButton("Enable area", enableArea, function (checked) {
-    enableArea = checked;
-    area.show = checked;
-  });
+  // Turns the constraint on and off. The outline stays, so the same view can
+  // be compared with and without it.
+  Sandcastle.addToggleButton(
+    "Enable constraint",
+    enableConstraint,
+    function (checked) {
+      enableConstraint = checked;
+      constraint.enabled = checked;
+    },
+  );
 
   Sandcastle.addToggleButton("Show outline", showOutline, function (checked) {
     showOutline = checked;

@@ -34,8 +34,8 @@ import {
   Cesium3DTilePassState,
   Cesium3DTileRefine,
   Cesium3DTileset,
-  Cesium3DTilesetAreaSelection,
-  Cesium3DTilesetAreaSelectionCollection,
+  Cesium3DTilesetRefinementConstraint,
+  Cesium3DTilesetRefinementConstraintCollection,
   Cesium3DTileStyle,
   ClearCommand,
   ClippingPlane,
@@ -342,19 +342,19 @@ describe(
       ).toBe(BlendOption.OPAQUE);
     });
 
-    it("has an empty areaSelections collection", function () {
+    it("has an empty refinementConstraints collection", function () {
       const tileset = new Cesium3DTileset();
 
-      expect(tileset.areaSelections).toBeInstanceOf(
-        Cesium3DTilesetAreaSelectionCollection,
+      expect(tileset.refinementConstraints).toBeInstanceOf(
+        Cesium3DTilesetRefinementConstraintCollection,
       );
-      expect(tileset.areaSelections.length).toBe(0);
+      expect(tileset.refinementConstraints.length).toBe(0);
     });
 
-    it("removes the area selections when destroyed", function () {
+    it("removes the refinement constraints when destroyed", function () {
       const tileset = new Cesium3DTileset();
-      const area = tileset.areaSelections.add(
-        Cesium3DTilesetAreaSelection.fromGeometricError({
+      const constraint = tileset.refinementConstraints.add(
+        Cesium3DTilesetRefinementConstraint.fromGeometricError({
           area: new BoundingRegion(
             Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
             -1000.0,
@@ -366,12 +366,12 @@ describe(
 
       tileset.destroy();
 
-      expect(area._collection).toBeUndefined();
-      const collection = new Cesium3DTilesetAreaSelectionCollection();
-      expect(() => collection.add(area)).not.toThrowDeveloperError();
+      expect(constraint._collection).toBeUndefined();
+      const collection = new Cesium3DTilesetRefinementConstraintCollection();
+      expect(() => collection.add(constraint)).not.toThrowDeveloperError();
     });
 
-    describe("area selections", function () {
+    describe("refinement constraints", function () {
       // The tileset's root has a geometric error of 70 and four children,
       // one per quadrant, with a geometric error of 0. The root refines with
       // ADD, so a refined root selects 5 tiles.
@@ -400,9 +400,9 @@ describe(
         10000.0,
       );
 
-      function addArea(tileset, area, geometricError) {
-        return tileset.areaSelections.add(
-          Cesium3DTilesetAreaSelection.fromGeometricError({
+      function addConstraint(tileset, area, geometricError) {
+        return tileset.refinementConstraints.add(
+          Cesium3DTilesetRefinementConstraint.fromGeometricError({
             area: area,
             geometricError: geometricError,
           }),
@@ -417,13 +417,13 @@ describe(
         );
         expect(tileset._selectedTiles.length).toBe(1);
 
-        addArea(tileset, tilesetRegion, 0.0);
+        addConstraint(tileset, tilesetRegion, 0.0);
         await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
 
         expect(tileset._selectedTiles.length).toBe(5);
       });
 
-      it("stops at the area's level of detail when the camera is close", async function () {
+      it("stops at the constraint's level of detail when the camera is close", async function () {
         viewAllTiles();
         const tileset = await Cesium3DTilesTester.loadTileset(
           scene,
@@ -431,7 +431,7 @@ describe(
         );
         expect(tileset._selectedTiles.length).toBe(5);
 
-        addArea(tileset, tilesetRegion, 70.0);
+        addConstraint(tileset, tilesetRegion, 70.0);
         scene.renderForSpecs();
 
         expect(tileset._selectedTiles.length).toBe(1);
@@ -446,7 +446,7 @@ describe(
         );
         expect(tileset._selectedTiles.length).toBe(0);
 
-        addArea(tileset, tilesetRegion, 70.0);
+        addConstraint(tileset, tilesetRegion, 70.0);
         await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
 
         expect(tileset._selectedTiles.length).toBe(1);
@@ -460,14 +460,14 @@ describe(
           tilesetUrl,
         );
 
-        addArea(tileset, distantRegion, 70.0);
+        addConstraint(tileset, distantRegion, 70.0);
         scene.renderForSpecs();
 
         expect(tileset._selectedTiles.length).toBe(5);
-        expect(tileset.root._areaSelectionMask).toBe(0);
+        expect(tileset.root._refinementConstraintMask).toBe(0);
       });
 
-      it("refines only inside a finer area nested in a coarser one", async function () {
+      it("adds detail only in a nested area with a finer constraint", async function () {
         viewRootOnly();
         const tileset = await Cesium3DTilesTester.loadTileset(
           scene,
@@ -476,34 +476,34 @@ describe(
         const lowerLeft = tileset.root.children.find((child) =>
           child._contentResource.url.includes("ll.b3dm"),
         );
-        addArea(tileset, tilesetRegion, 70.0);
+        addConstraint(tileset, tilesetRegion, 70.0);
         scene.renderForSpecs();
         expect(tileset._selectedTiles.length).toBe(1);
 
-        // The root refines for the inner area. The root refines with ADD, so
-        // each child is only added when the areas covering it need more
-        // detail than the root has: only the lower left child is in the
-        // inner area.
-        const inner = addArea(tileset, lowerLeftRegion, 0.0);
+        // The inner constraint requires more detail than the root has, so the
+        // root refines. With ADD, a child is only added where the constraints
+        // that apply to it need more detail than the root: only the lower left
+        // child intersects the inner area.
+        const inner = addConstraint(tileset, lowerLeftRegion, 0.0);
         await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
         expect(tileset._selectedTiles.length).toBe(2);
         expect(isSelected(tileset, tileset.root)).toBe(true);
         expect(isSelected(tileset, lowerLeft)).toBe(true);
 
-        tileset.areaSelections.remove(inner);
+        tileset.refinementConstraints.remove(inner);
         scene.renderForSpecs();
         expect(tileset._selectedTiles.length).toBe(1);
       });
 
-      it("selects the finer level where areas with different fixed levels overlap", async function () {
+      it("selects the finer level when two fixed constraints apply to the same area", async function () {
         viewAllTiles();
         const tileset = await Cesium3DTilesTester.loadTileset(
           scene,
           tilesetUrl,
         );
 
-        addArea(tileset, tilesetRegion, 70.0);
-        addArea(tileset, tilesetRegion, 0.0);
+        addConstraint(tileset, tilesetRegion, 70.0);
+        addConstraint(tileset, tilesetRegion, 0.0);
 
         expect(() => scene.renderForSpecs()).not.toThrow();
         expect(tileset._selectedTiles.length).toBe(5);
@@ -516,8 +516,8 @@ describe(
           tilesetUrl,
         );
 
-        tileset.areaSelections.add(
-          Cesium3DTilesetAreaSelection.fromDepth({
+        tileset.refinementConstraints.add(
+          Cesium3DTilesetRefinementConstraint.fromDepth({
             area: tilesetRegion,
             depth: 1,
           }),
@@ -534,8 +534,8 @@ describe(
           tilesetUrl,
         );
 
-        tileset.areaSelections.add(
-          Cesium3DTilesetAreaSelection.fromDepth({
+        tileset.refinementConstraints.add(
+          Cesium3DTilesetRefinementConstraint.fromDepth({
             area: tilesetRegion,
             depth: 0,
           }),

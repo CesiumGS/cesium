@@ -136,44 +136,49 @@ function checkDepth(depth, name) {
 }
 
 /**
- * A function that returns how coarse a tile is. Larger values mean coarser.
+ * A function that measures how coarse a tile is. Larger values mean coarser,
+ * so the measure should decrease as the tileset refines. NaN and negative
+ * values leave the refinement decision to the screen space error.
  *
- * @callback Cesium3DTilesetAreaSelectionMeasureCallback
+ * @callback Cesium3DTilesetRefinementConstraintMeasureCallback
  * @param {Cesium3DTile} tile The tile.
  * @param {number} depth The tile's depth in the tree, with the root at 0.
  * @returns {number} The tile's measure.
  */
 
 /**
- * @typedef {object} Cesium3DTilesetAreaSelectionOptions
- * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
- * @property {Cesium3DTilesetAreaSelectionMeasureCallback} measure The function that returns how coarse a tile is.
- * @property {number} minimumMeasure The fine bound. Tiles at or below this measure are not refined.
- * @property {number} maximumMeasure The coarse bound. Tiles above this measure are always refined.
- * @property {boolean} [show=true] Whether the area is active.
+ * @typedef {object} Cesium3DTilesetRefinementConstraintOptions
+ * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The bounding volume of the area in which the constraint applies.
+ * @property {Cesium3DTilesetRefinementConstraintMeasureCallback} measure The function that returns how coarse a tile is.
+ * @property {number} minimumMeasure The fine bound. The constraint stops refinement at or below this measure.
+ * @property {number} maximumMeasure The coarse bound. The constraint requires refinement above this measure.
+ * @property {boolean} [enabled=true] Whether the constraint is enabled.
  */
 
 /**
- * @typedef {object} Cesium3DTilesetAreaSelectionGeometricErrorOptions
- * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
- * @property {number} [geometricError] The geometric error, in meters, to select in the area. Use instead of a range.
- * @property {number} [minimumGeometricError] The fine bound, in meters. Tiles at or below this geometric error are not refined.
- * @property {number} [maximumGeometricError] The coarse bound, in meters. Tiles above this geometric error are always refined.
- * @property {boolean} [show=true] Whether the area is active.
+ * @typedef {object} Cesium3DTilesetRefinementConstraintGeometricErrorOptions
+ * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The bounding volume of the area in which the constraint applies.
+ * @property {number} [geometricError] The geometric error threshold, in meters, for a fixed level of detail. Use instead of a range.
+ * @property {number} [minimumGeometricError] The fine bound, in meters. The constraint stops refinement at or below this geometric error.
+ * @property {number} [maximumGeometricError] The coarse bound, in meters. The constraint requires refinement above this geometric error.
+ * @property {boolean} [enabled=true] Whether the constraint is enabled.
  */
 
 /**
- * @typedef {object} Cesium3DTilesetAreaSelectionDepthOptions
- * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The volume the area covers.
+ * @typedef {object} Cesium3DTilesetRefinementConstraintDepthOptions
+ * @property {BoundingRegion|OrientedBoundingBox|BoundingSphere} area The bounding volume of the area in which the constraint applies.
  * @property {number} [depth] The depth to select in the area, with the tileset root at 0. Use instead of a range.
- * @property {number} [minimumDepth] The coarse bound. Tiles above this depth are always refined.
- * @property {number} [maximumDepth] The fine bound. Tiles at or below this depth are not refined.
- * @property {boolean} [show=true] Whether the area is active.
+ * @property {number} [minimumDepth] The coarse bound. The constraint requires refinement of tiles shallower than this depth.
+ * @property {number} [maximumDepth] The fine bound. The constraint stops refinement at this depth and deeper.
+ * @property {boolean} [enabled=true] Whether the constraint is enabled.
  */
 
 /**
- * An area of a {@link Cesium3DTileset} in which the level of detail is kept
- * within a range, wherever the camera is.
+ * Constrains the level of detail of a {@link Cesium3DTileset} within an area
+ * to a fixed level or a range. Within the range, the camera's screen space
+ * error decides as usual. Constraints act through the screen space error that
+ * decides whether a tile refines. They do not change the tileset's structure
+ * or the levels of detail it has.
  * <p>
  * The area is a volume: a {@link BoundingRegion}, an
  * {@link OrientedBoundingBox}, or a {@link BoundingSphere}. A tile is in the
@@ -184,16 +189,21 @@ function checkDepth(depth, name) {
  * tested by their bounding sphere.
  * </p>
  * <p>
- * Areas apply in every scene mode, and only to the tiles the camera's
- * traversal visits. Tiles in an area that the camera does not see are not
- * loaded.
+ * When several constraints apply to a tile, the finer level of detail wins:
+ * the tile refines if any constraint requires refinement, and stops only if
+ * every constraint that applies to it stops. Otherwise, the camera decides.
+ * </p>
+ * <p>
+ * Constraints apply in every scene mode. They act on the tiles the camera's
+ * traversal visits, and do not load tiles outside the camera's view on their
+ * own.
  * </p>
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
-class Cesium3DTilesetAreaSelection {
+class Cesium3DTilesetRefinementConstraint {
   /**
-   * @param {Cesium3DTilesetAreaSelectionOptions} options
+   * @param {Cesium3DTilesetRefinementConstraintOptions} options
    * @exception {DeveloperError} options.area is required.
    * @exception {DeveloperError} options.area must be a BoundingRegion, an OrientedBoundingBox, or a BoundingSphere.
    * @exception {DeveloperError} options.area.minimumHeight and options.area.maximumHeight must be finite numbers.
@@ -266,7 +276,7 @@ class Cesium3DTilesetAreaSelection {
     this._measure = measure;
     this._minimumMeasure = minimumMeasure;
     this._maximumMeasure = maximumMeasure;
-    this._show = options.show ?? true;
+    this._enabled = options.enabled ?? true;
     this._collection = undefined;
 
     // The area as a sphere or a box, for the intersection test
@@ -296,23 +306,25 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * Creates an area that selects tiles by their geometric error. Pass either
+   * Creates a refinement constraint based on geometric error. Pass either
    * <code>geometricError</code> for a fixed level of detail, or both
    * <code>minimumGeometricError</code> and <code>maximumGeometricError</code>
    * for a range.
    * <p>
    * The bounds are compared with the tile's geometric error after it is scaled
-   * by the tile's transform and the tileset's model matrix.
+   * by the tile's transform and the tileset's model matrix. With a fixed
+   * geometric error, refinement stops at the first tile whose geometric error
+   * is less than or equal to it.
    * </p>
    *
-   * @param {Cesium3DTilesetAreaSelectionGeometricErrorOptions} options
-   * @returns {Cesium3DTilesetAreaSelection} The new area.
+   * @param {Cesium3DTilesetRefinementConstraintGeometricErrorOptions} options
+   * @returns {Cesium3DTilesetRefinementConstraint} The new constraint.
    * @exception {DeveloperError} Either options.geometricError or both options.minimumGeometricError and options.maximumGeometricError are required.
    * @exception {DeveloperError} Each geometric error must be a number greater than or equal to 0.
    * @exception {DeveloperError} options.minimumGeometricError must be less than or equal to options.maximumGeometricError.
    *
    * @example
-   * const areaSelection = Cesium.Cesium3DTilesetAreaSelection.fromGeometricError({
+   * const constraint = Cesium.Cesium3DTilesetRefinementConstraint.fromGeometricError({
    *   area: new Cesium.BoundingRegion(
    *     Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
    *     0.0,
@@ -352,9 +364,9 @@ class Cesium3DTilesetAreaSelection {
       }
     }
 
-    return new Cesium3DTilesetAreaSelection({
+    return new Cesium3DTilesetRefinementConstraint({
       area: options.area,
-      show: options.show,
+      enabled: options.enabled,
       measure: geometricErrorMeasure,
       minimumMeasure: isFixed
         ? options.geometricError
@@ -366,26 +378,26 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * Creates an area that selects tiles by their depth in the tree. Pass either
+   * Creates a refinement constraint based on tile depth. Pass either
    * <code>depth</code> for a fixed level of detail, or both
    * <code>minimumDepth</code> and <code>maximumDepth</code> for a range.
    * <p>
    * The tileset root is at depth 0, and each level of children adds 1. Depth
    * does not restart inside an external tileset. If the root has no content,
-   * as in many tilesets, an area that stops at depth 0 draws nothing. Note that
-   * <code>minimumDepth</code> is the coarse end of the range and
+   * as in many tilesets, stopping refinement at depth 0 displays nothing. Note
+   * that <code>minimumDepth</code> is the coarse end of the range and
    * <code>maximumDepth</code> the fine end, the reverse of
-   * {@link Cesium3DTilesetAreaSelection.fromGeometricError}.
+   * {@link Cesium3DTilesetRefinementConstraint.fromGeometricError}.
    * </p>
    *
-   * @param {Cesium3DTilesetAreaSelectionDepthOptions} options
-   * @returns {Cesium3DTilesetAreaSelection} The new area.
+   * @param {Cesium3DTilesetRefinementConstraintDepthOptions} options
+   * @returns {Cesium3DTilesetRefinementConstraint} The new constraint.
    * @exception {DeveloperError} Either options.depth or both options.minimumDepth and options.maximumDepth are required.
    * @exception {DeveloperError} Each depth must be an integer greater than or equal to 0.
    * @exception {DeveloperError} options.minimumDepth must be less than or equal to options.maximumDepth.
    *
    * @example
-   * const areaSelection = Cesium.Cesium3DTilesetAreaSelection.fromDepth({
+   * const constraint = Cesium.Cesium3DTilesetRefinementConstraint.fromDepth({
    *   area: new Cesium.BoundingRegion(
    *     Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
    *     0.0,
@@ -427,9 +439,9 @@ class Cesium3DTilesetAreaSelection {
     }
 
     // The deepest tiles have the smallest measure, so the ends swap
-    return new Cesium3DTilesetAreaSelection({
+    return new Cesium3DTilesetRefinementConstraint({
       area: options.area,
-      show: options.show,
+      enabled: options.enabled,
       measure: depthMeasure,
       minimumMeasure: Math.pow(2.0, -maximumDepth),
       maximumMeasure: Math.pow(2.0, -minimumDepth),
@@ -464,11 +476,12 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * The volume the area covers, a copy of the one it was created with.
+   * The bounding volume of the area in which the constraint applies, a copy of
+   * the one it was created with.
    * <p>
    * Do not modify the returned value: the volume used for the intersection
-   * test is built once, when the area is created. To change the area, remove it from the collection
-   * and add a new one.
+   * test is built once, when the constraint is created. To change the area,
+   * remove the constraint from the collection and add a new one.
    * </p>
    *
    * @type {BoundingRegion|OrientedBoundingBox|BoundingSphere}
@@ -479,9 +492,10 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * The function that returns how coarse a tile is. Larger values mean coarser.
+   * The function that measures how coarse a tile is. Larger values mean
+   * coarser.
    *
-   * @type {Cesium3DTilesetAreaSelectionMeasureCallback}
+   * @type {Cesium3DTilesetRefinementConstraintMeasureCallback}
    * @readonly
    */
   get measure() {
@@ -489,7 +503,8 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * The fine bound of the level-of-detail range. Tiles at or below this measure are not refined.
+   * The fine bound of the level-of-detail range. The constraint stops
+   * refinement at or below this measure.
    *
    * @type {number}
    * @readonly
@@ -499,7 +514,8 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * The coarse bound of the level-of-detail range. Tiles above this measure are always refined.
+   * The coarse bound of the level-of-detail range. The constraint requires
+   * refinement above this measure.
    *
    * @type {number}
    * @readonly
@@ -509,19 +525,20 @@ class Cesium3DTilesetAreaSelection {
   }
 
   /**
-   * Whether the area is active.
+   * Whether the constraint is enabled. A disabled constraint stays in its
+   * collection but does not affect refinement.
    *
    * @type {boolean}
    * @default true
    */
-  get show() {
-    return this._show;
+  get enabled() {
+    return this._enabled;
   }
 
-  set show(value) {
-    this._show = value;
+  set enabled(value) {
+    this._enabled = value;
     this._collection?._markDirty();
   }
 }
 
-export default Cesium3DTilesetAreaSelection;
+export default Cesium3DTilesetRefinementConstraint;

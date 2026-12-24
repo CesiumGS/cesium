@@ -44,7 +44,7 @@ import Cesium3DTilesetMetadata from "./Cesium3DTilesetMetadata.js";
 import Cesium3DTileOptimizations from "./Cesium3DTileOptimizations.js";
 import Cesium3DTilePass from "./Cesium3DTilePass.js";
 import Cesium3DTileRefine from "./Cesium3DTileRefine.js";
-import Cesium3DTilesetAreaSelectionCollection from "./Cesium3DTilesetAreaSelectionCollection.js";
+import Cesium3DTilesetRefinementConstraintCollection from "./Cesium3DTilesetRefinementConstraintCollection.js";
 import Cesium3DTilesetCache from "./Cesium3DTilesetCache.js";
 import Cesium3DTilesetHeatmap from "./Cesium3DTilesetHeatmap.js";
 import Cesium3DTilesetStatistics from "./Cesium3DTilesetStatistics.js";
@@ -396,13 +396,14 @@ function Cesium3DTileset(options) {
   this._imageryLayers = new ImageryLayerCollection(this);
 
   /**
-   * The area selections of this tileset.
+   * The refinement constraints of this tileset.
    *
    * @private
-   * @type {Cesium3DTilesetAreaSelectionCollection}
+   * @type {Cesium3DTilesetRefinementConstraintCollection}
    * @readonly
    */
-  this._areaSelections = new Cesium3DTilesetAreaSelectionCollection();
+  this._refinementConstraints =
+    new Cesium3DTilesetRefinementConstraintCollection();
 
   /**
    * A counter that will be increased for each modification of the
@@ -1271,20 +1272,20 @@ Object.defineProperties(Cesium3DTileset.prototype, {
   },
 
   /**
-   * The areas in which the tileset's level of detail is kept within a range,
-   * wherever the camera is. Add a {@link Cesium3DTilesetAreaSelection} to
-   * this collection to fix or limit the detail of the tileset in that area.
+   * The refinement constraints of this tileset. Add a
+   * {@link Cesium3DTilesetRefinementConstraint} to fix the level of detail
+   * inside an area, or to limit it to a range.
    *
    * @memberof Cesium3DTileset.prototype
    * @readonly
-   * @type {Cesium3DTilesetAreaSelectionCollection}
+   * @type {Cesium3DTilesetRefinementConstraintCollection}
    *
    * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
    *
    * @example
    * // Show the tileset at a fixed level of detail inside a region
-   * tileset.areaSelections.add(
-   *   Cesium.Cesium3DTilesetAreaSelection.fromGeometricError({
+   * tileset.refinementConstraints.add(
+   *   Cesium.Cesium3DTilesetRefinementConstraint.fromGeometricError({
    *     area: new Cesium.BoundingRegion(
    *       Cesium.Rectangle.fromDegrees(-75.2, 39.9, -75.1, 40.0),
    *       0.0,
@@ -1294,9 +1295,9 @@ Object.defineProperties(Cesium3DTileset.prototype, {
    *   }),
    * );
    */
-  areaSelections: {
+  refinementConstraints: {
     get: function () {
-      return this._areaSelections;
+      return this._refinementConstraints;
     },
   },
 
@@ -4354,7 +4355,7 @@ Cesium3DTileset.prototype.destroy = function () {
   this._clippingPlanes = this._clippingPlanes && this._clippingPlanes.destroy();
   this._clippingPolygons = undefined;
 
-  this._areaSelections.removeAll();
+  this._refinementConstraints.removeAll();
 
   // Traverse the tree and destroy all tiles
   if (defined(this._root)) {
