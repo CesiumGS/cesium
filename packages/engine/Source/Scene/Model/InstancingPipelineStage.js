@@ -612,7 +612,7 @@ function getInstanceTransformsAsMatrices(instances, count, renderResources) {
   runtimeNode.instancingTranslationMax = instancingTranslationMax;
 
   // Unload the typed arrays. These are just pointers to the arrays
-  // in the vertex buffer loader.
+  // in the vertex data loader.
   if (hasTranslation) {
     translationAttribute.typedArray = undefined;
   }
@@ -671,7 +671,7 @@ function getInstanceTranslationsAsCartesian3s(
   runtimeNode.instancingTranslationMax = instancingTranslationMax;
 
   // Unload the typed array. This is just a pointer to the array
-  // in the vertex buffer loader.
+  // in the vertex data loader.
   translationAttribute.typedArray = undefined;
 
   return instancingTranslations;
