@@ -33,6 +33,7 @@ import {
   ShadowMap,
   ShadowMode,
 } from "../../index.js";
+import createCanvas from "../../../../Specs/createCanvas.js";
 import createScene from "../../../../Specs/createScene.js";
 import pollToPromise from "../../../../Specs/pollToPromise.js";
 
@@ -997,6 +998,74 @@ describe(
         expect(rgba).not.toEqual(unshadowedColor);
         expect(rgba).not.toEqual(shadowedColor);
       });
+    });
+
+    it("soft shadows do not cause self-shadowing on a flat surface", function () {
+      // Render more than one pixel since the artifacts do not cover the whole surface
+      const customScene = createScene({ canvas: createCanvas(10, 10) });
+      const center = Cartesian3.fromRadians(longitude, latitude, height);
+
+      // Use a large surface so that each shadow map texel covers a wide range of depths
+      const size = 2000.0;
+      const surfaceTransform =
+        FixedFrameTransforms.headingPitchRollToFixedFrame(
+          Cartesian3.fromRadians(longitude, latitude, -size / 2.0),
+          new HeadingPitchRoll(),
+        );
+      customScene.primitives.add(
+        new Primitive({
+          geometryInstances: new GeometryInstance({
+            geometry: BoxGeometry.fromDimensions({
+              dimensions: new Cartesian3(size, size, size),
+              vertexFormat: PerInstanceColorAppearance.VERTEX_FORMAT,
+            }),
+            modelMatrix: surfaceTransform,
+            attributes: {
+              color: ColorGeometryInstanceAttribute.fromColor(Color.RED),
+            },
+          }),
+          appearance: new PerInstanceColorAppearance({
+            translucent: false,
+            closed: true,
+          }),
+          asynchronous: false,
+          shadows: ShadowMode.ENABLED,
+        }),
+      );
+      customScene.camera.lookAt(
+        center,
+        new HeadingPitchRange(0.0, CesiumMath.toRadians(-25.0), 200.0),
+      );
+
+      const lightCamera = new Camera(customScene);
+      lightCamera.lookAt(center, new Cartesian3(1.0, 1.0, 0.8));
+      customScene.shadowMap = new ShadowMap({
+        context: customScene.context,
+        lightCamera: lightCamera,
+        softShadows: true,
+        size: 512,
+      });
+
+      customScene.shadowMap.enabled = false;
+      let unshadowedColor;
+      renderAndCall(
+        function (rgba) {
+          unshadowedColor = rgba;
+        },
+        undefined,
+        customScene,
+      );
+
+      customScene.shadowMap.enabled = true;
+      renderAndCall(
+        function (rgba) {
+          expect(rgba).toEqual(unshadowedColor);
+        },
+        undefined,
+        customScene,
+      );
+
+      customScene.destroyForSpecs();
     });
 
     it("changes darkness", function () {

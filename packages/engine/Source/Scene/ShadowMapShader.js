@@ -325,7 +325,15 @@ ShadowMapShader.createShadowReceiveFragmentShader = function (
           "    vec3 offset = normalOffset * normalOffsetScale * normalEC; \n" +
           "    positionEC.xyz += offset; \n"
         : ""
-    }} \n`;
+    }} \n` +
+    // Change in depth across the shadow map for the plane through the fragment, given its screen-space derivatives in shadow map space
+    "#ifdef USE_SOFT_SHADOWS \n" +
+    "vec2 getDepthGradient(vec3 dx, vec3 dy) \n" +
+    "{ \n" +
+    "    vec3 normal = cross(dx, dy); \n" +
+    "    return normal.z == 0.0 ? vec2(0.0) : -normal.xy / normal.z; \n" +
+    "} \n" +
+    "#endif \n";
 
   fsSource +=
     "void main() \n" +
@@ -376,6 +384,9 @@ ShadowMapShader.createShadowReceiveFragmentShader = function (
       "    vec4 shadowPosition = shadowMap_matrix * positionEC; \n" +
       "    // Spot light uses a perspective projection, so perform the perspective divide \n" +
       "    shadowPosition /= shadowPosition.w; \n" +
+      "#ifdef USE_SOFT_SHADOWS \n" +
+      "    shadowParameters.depthGradient = getDepthGradient(dFdx(shadowPosition.xyz), dFdy(shadowPosition.xyz)); \n" +
+      "#endif \n" +
       "    // Stop early if the fragment is not in the shadow bounds \n" +
       "    if (any(lessThan(shadowPosition.xyz, vec3(0.0))) || any(greaterThan(shadowPosition.xyz, vec3(1.0)))) \n" +
       "    { \n" +
@@ -387,6 +398,10 @@ ShadowMapShader.createShadowReceiveFragmentShader = function (
       "    float visibility = czm_shadowVisibility(shadowMap_texture, shadowParameters); \n";
   } else if (hasCascades) {
     fsSource += `${
+      "#ifdef USE_SOFT_SHADOWS \n" +
+      "    vec3 positionDx = dFdx(positionEC.xyz); \n" +
+      "    vec3 positionDy = dFdy(positionEC.xyz); \n" +
+      "#endif \n" +
       "    float maxDepth = shadowMap_cascadeSplits[1].w; \n" +
       "    // Stop early if the eye depth exceeds the last cascade \n" +
       "    if (depth > maxDepth) \n" +
@@ -399,7 +414,12 @@ ShadowMapShader.createShadowReceiveFragmentShader = function (
       "    float nDotL = clamp(dot(normalEC, shadowMap_lightDirectionEC), 0.0, 1.0); \n" +
       "    applyNormalOffset(positionEC, normalEC, nDotL); \n" +
       "    // Transform position into the cascade \n" +
-      "    vec4 shadowPosition = czm_cascadeMatrix(weights) * positionEC; \n" +
+      "    mat4 cascadeMatrix = czm_cascadeMatrix(weights); \n" +
+      "    vec4 shadowPosition = cascadeMatrix * positionEC; \n" +
+      "#ifdef USE_SOFT_SHADOWS \n" +
+      "    // Use the same cascade for both derivatives since neighboring pixels may be in different cascades \n" +
+      "    shadowParameters.depthGradient = getDepthGradient(mat3(cascadeMatrix) * positionDx, mat3(cascadeMatrix) * positionDy); \n" +
+      "#endif \n" +
       "    // Get visibility \n" +
       "    shadowParameters.texCoords = shadowPosition.xy; \n" +
       "    shadowParameters.depth = shadowPosition.z; \n" +
@@ -420,6 +440,9 @@ ShadowMapShader.createShadowReceiveFragmentShader = function (
       "    float nDotL = clamp(dot(normalEC, shadowMap_lightDirectionEC), 0.0, 1.0); \n" +
       "    applyNormalOffset(positionEC, normalEC, nDotL); \n" +
       "    vec4 shadowPosition = shadowMap_matrix * positionEC; \n" +
+      "#ifdef USE_SOFT_SHADOWS \n" +
+      "    shadowParameters.depthGradient = getDepthGradient(dFdx(shadowPosition.xyz), dFdy(shadowPosition.xyz)); \n" +
+      "#endif \n" +
       "    // Stop early if the fragment is not in the shadow bounds \n" +
       "    if (any(lessThan(shadowPosition.xyz, vec3(0.0))) || any(greaterThan(shadowPosition.xyz, vec3(1.0)))) \n" +
       "    { \n" +
