@@ -1,3 +1,4 @@
+import { defined } from "@cesium/core";
 import { Resource, TextureManager, TextureUniform } from "../../../index.js";
 import TextureMinificationFilter from "../../../Source/Renderer/TextureMinificationFilter.js";
 import createScene from "../../../../../Specs/createScene.js";
@@ -98,6 +99,36 @@ describe(
         expect(texture.width).toBe(1);
         expect(texture.height).toBe(2);
       });
+    });
+
+    it("only keeps the latest pending image of each texture", async function () {
+      const textureManager = new TextureManager();
+      textureManagers.push(textureManager);
+      const id = "testTexture";
+
+      const createUniform = (width) =>
+        new TextureUniform({
+          typedArray: new Uint8Array(4 * width),
+          width: width,
+          height: 1,
+        });
+
+      // update() isn't called between these, e.g. because the tileset is hidden
+      textureManager.loadTexture2D("otherTexture", createUniform(4));
+      textureManager.loadTexture2D(id, createUniform(1));
+      textureManager.loadTexture2D(id, createUniform(2));
+      expect(textureManager._loadedImages.length).toBe(2);
+
+      textureManager.loadTexture2D(id, new TextureUniform({ url: redUrl }));
+      await pollToPromise(() =>
+        textureManager._loadedImages.some(({ image }) => defined(image)),
+      );
+      expect(textureManager._loadedImages.length).toBe(2);
+
+      const texture = await waitForTextureLoad(textureManager, id);
+      expect(texture.width).toBe(16);
+      expect(textureManager.getTexture("otherTexture").width).toBe(4);
+      expect(textureManager._loadedImages.length).toBe(0);
     });
 
     it("generates mipmaps when sampler type requires them", function () {

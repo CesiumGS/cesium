@@ -38,11 +38,20 @@ TextureManager.prototype.getTexture = function (textureId) {
   return this._textures[textureId];
 };
 
+function addLoadedImage(textureManager, loadedImage) {
+  // Drop an older image of the same texture. Otherwise, images would pile up
+  // while update() is not called, such as when the tileset is hidden.
+  textureManager._loadedImages = textureManager._loadedImages.filter(
+    ({ id }) => id !== loadedImage.id,
+  );
+  textureManager._loadedImages.push(loadedImage);
+}
+
 function fetchTexture2D(textureManager, textureId, textureUniform) {
   textureUniform.resource
     .fetchImage()
     .then(function (image) {
-      textureManager._loadedImages.push({
+      addLoadedImage(textureManager, {
         id: textureId,
         image: image,
         textureUniform: textureUniform,
@@ -69,7 +78,7 @@ function fetchTexture2D(textureManager, textureId, textureUniform) {
  */
 TextureManager.prototype.loadTexture2D = function (textureId, textureUniform) {
   if (defined(textureUniform.typedArray)) {
-    this._loadedImages.push({
+    addLoadedImage(this, {
       id: textureId,
       textureUniform: textureUniform,
     });
