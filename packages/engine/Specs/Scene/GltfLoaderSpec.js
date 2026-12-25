@@ -633,6 +633,22 @@ describe(
       return loadsBoxTextured(boxTexturedEmbedded);
     });
 
+    it("loads the root nodes of a glTF without scenes", async function () {
+      const gltfLoader = await loadModifiedGltfAndTest(
+        boxTextured,
+        undefined,
+        (gltf) => {
+          delete gltf.scene;
+          delete gltf.scenes;
+        },
+      );
+
+      const { nodes, scene } = gltfLoader.components;
+      expect(nodes.length).toBe(2);
+      expect(scene.nodes).toEqual([nodes[0]]);
+      expect(nodes[0].children).toEqual([nodes[1]]);
+    });
+
     it("loads BoxTextured with texture source removed", function () {
       function modifyGltf(gltf) {
         delete gltf.textures[0].source;

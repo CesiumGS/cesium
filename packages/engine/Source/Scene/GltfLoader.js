@@ -3170,9 +3170,13 @@ function getSceneNodeIds(gltf) {
   if (defined(gltf.scenes) && defined(gltf.scene)) {
     nodesIds = gltf.scenes[gltf.scene].nodes;
   }
-  nodesIds = nodesIds ?? gltf.nodes;
-  nodesIds = defined(nodesIds) ? nodesIds : [];
-  return nodesIds;
+  return nodesIds ?? getRootNodeIds(gltf.nodes ?? []);
+}
+
+// Child nodes are left out since they are reached through their parents.
+function getRootNodeIds(nodes) {
+  const childIds = new Set(nodes.flatMap((node) => node.children ?? []));
+  return [...nodes.keys()].filter((nodeId) => !childIds.has(nodeId));
 }
 
 function loadScene(gltf, nodes) {
