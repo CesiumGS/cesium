@@ -1,6 +1,7 @@
 import {
   Cartesian3,
   Math as CesiumMath,
+  Matrix3,
   Matrix4,
   OrthographicFrustum,
   RuntimeError,
@@ -941,6 +942,67 @@ describe(
       const pointsLength = 64;
       const expected = CesiumMath.cbrt(volume / pointsLength);
       expect(attenuation.y).toEqual(expected);
+    });
+
+    it("estimates a positive geometric error when the node transform flips an axis", function () {
+      const pointCloudShading = new PointCloudShading({
+        attenuation: true,
+        geometricErrorScale: 1,
+        baseResolution: undefined,
+      });
+      const renderResources = mockGltfRenderResources(pointCloudShading);
+      // Z-up to Y-up, which maps the y extent to -z
+      renderResources.runtimeNode = {
+        // prettier-ignore
+        transform: new Matrix4(
+          2, 0, 0, 0,
+          0, 0, 2, 0,
+          0, -2, 0, 0,
+          0, 0, 0, 1
+        ),
+      };
+      const uniformMap = renderResources.uniformMap;
+
+      const frameState = scene.frameState;
+      PointCloudStylingPipelineStage.process(
+        renderResources,
+        mockPrimitive,
+        frameState,
+      );
+
+      const attenuation = uniformMap.model_pointCloudParameters();
+      const volume = 8;
+      const pointsLength = 64;
+      const expected = CesiumMath.cbrt(volume / pointsLength);
+      expect(attenuation.y).toEqual(expected);
+    });
+
+    it("estimates geometric error when the node transform rotates the bounds", function () {
+      const pointCloudShading = new PointCloudShading({
+        attenuation: true,
+        geometricErrorScale: 1,
+        baseResolution: undefined,
+      });
+      const renderResources = mockGltfRenderResources(pointCloudShading);
+      renderResources.runtimeNode = {
+        transform: Matrix4.fromRotationTranslation(
+          Matrix3.fromRotationZ(CesiumMath.PI_OVER_FOUR),
+        ),
+      };
+      const uniformMap = renderResources.uniformMap;
+
+      const frameState = scene.frameState;
+      PointCloudStylingPipelineStage.process(
+        renderResources,
+        mockPrimitive,
+        frameState,
+      );
+
+      const attenuation = uniformMap.model_pointCloudParameters();
+      const volume = 1;
+      const pointsLength = 64;
+      const expected = CesiumMath.cbrt(volume / pointsLength);
+      expect(attenuation.y).toEqualEpsilon(expected, CesiumMath.EPSILON12);
     });
 
     it("computes depth multiplier from drawing buffer and frustum", function () {
