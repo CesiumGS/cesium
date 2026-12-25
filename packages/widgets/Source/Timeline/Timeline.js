@@ -1,6 +1,7 @@
 import {
   ClockRange,
   DeveloperError,
+  Iso8601,
   JulianDate,
   defined,
   destroyObject,
@@ -76,6 +77,12 @@ const timelineTicScales = [
   15768000000.0, // 500years
   31536000000.0, // 1000years
 ];
+
+const maximumDuration = 31536000000.0; // ~1000 years
+
+// The labels can only show the years supported by GregorianDate, 1 to 9999.
+const minimumTime = JulianDate.fromIso8601("0001-01-01T00:00:00Z");
+const maximumTime = Iso8601.MAXIMUM_VALUE;
 
 const timelineMonthNames = [
   "Jan",
@@ -264,6 +271,46 @@ Timeline.prototype.addTrack = function (
   return newTrack;
 };
 
+function clampToRange(timeline, rangeStart, rangeEnd) {
+  const rangeSpan = JulianDate.secondsDifference(rangeEnd, rangeStart);
+  const startOffset = JulianDate.secondsDifference(
+    rangeStart,
+    timeline._startJulian,
+  );
+  const endOffset = JulianDate.secondsDifference(rangeEnd, timeline._endJulian);
+
+  if (timeline._timeBarSecondsSpan >= rangeSpan) {
+    // if new duration longer than range duration, clamp to full range.
+    timeline._timeBarSecondsSpan = rangeSpan;
+    timeline._startJulian = rangeStart;
+    timeline._endJulian = rangeEnd;
+  } else if (startOffset > 0) {
+    // if timeline start is before range start, shift right
+    timeline._endJulian = JulianDate.addSeconds(
+      timeline._endJulian,
+      startOffset,
+      new JulianDate(),
+    );
+    timeline._startJulian = rangeStart;
+    timeline._timeBarSecondsSpan = JulianDate.secondsDifference(
+      timeline._endJulian,
+      timeline._startJulian,
+    );
+  } else if (endOffset < 0) {
+    // if timeline end is after range end, shift left
+    timeline._startJulian = JulianDate.addSeconds(
+      timeline._startJulian,
+      endOffset,
+      new JulianDate(),
+    );
+    timeline._endJulian = rangeEnd;
+    timeline._timeBarSecondsSpan = JulianDate.secondsDifference(
+      timeline._endJulian,
+      timeline._startJulian,
+    );
+  }
+}
+
 /**
  * Sets the view to the provided times.
  *
@@ -289,46 +336,9 @@ Timeline.prototype.zoomTo = function (startTime, stopTime) {
 
   // If clock is not unbounded, clamp timeline range to clock.
   if (this._clock && this._clock.clockRange !== ClockRange.UNBOUNDED) {
-    const clockStart = this._clock.startTime;
-    const clockEnd = this._clock.stopTime;
-    const clockSpan = JulianDate.secondsDifference(clockEnd, clockStart);
-    const startOffset = JulianDate.secondsDifference(
-      clockStart,
-      this._startJulian,
-    );
-    const endOffset = JulianDate.secondsDifference(clockEnd, this._endJulian);
-
-    if (this._timeBarSecondsSpan >= clockSpan) {
-      // if new duration longer than clock range duration, clamp to full range.
-      this._timeBarSecondsSpan = clockSpan;
-      this._startJulian = this._clock.startTime;
-      this._endJulian = this._clock.stopTime;
-    } else if (startOffset > 0) {
-      // if timeline start is before clock start, shift right
-      this._endJulian = JulianDate.addSeconds(
-        this._endJulian,
-        startOffset,
-        new JulianDate(),
-      );
-      this._startJulian = clockStart;
-      this._timeBarSecondsSpan = JulianDate.secondsDifference(
-        this._endJulian,
-        this._startJulian,
-      );
-    } else if (endOffset < 0) {
-      // if timeline end is after clock end, shift left
-      this._startJulian = JulianDate.addSeconds(
-        this._startJulian,
-        endOffset,
-        new JulianDate(),
-      );
-      this._endJulian = clockEnd;
-      this._timeBarSecondsSpan = JulianDate.secondsDifference(
-        this._endJulian,
-        this._startJulian,
-      );
-    }
+    clampToRange(this, this._clock.startTime, this._clock.stopTime);
   }
+  clampToRange(this, minimumTime, maximumTime);
 
   this._makeTics();
 
@@ -346,6 +356,8 @@ Timeline.prototype.zoomTo = function (startTime, stopTime) {
  * @private
  */
 Timeline.prototype.zoomFrom = function (amount) {
+  // Zooming out past the maximum duration would only move the start time.
+  amount = Math.min(amount, maximumDuration / this._timeBarSecondsSpan);
   let centerSec = JulianDate.secondsDifference(
     this._scrubJulian,
     this._startJulian,
@@ -423,7 +435,6 @@ Timeline.prototype._makeTics = function () {
   let tics = "";
 
   const minimumDuration = 0.01;
-  const maximumDuration = 31536000000.0; // ~1000 years
   const epsilon = 1e-10;
 
   // If time step size is known, enter it here...
@@ -652,6 +663,14 @@ Timeline.prototype._makeTics = function () {
             new JulianDate(),
           );
         }
+      }
+      if (
+        JulianDate.lessThan(ticTime, minimumTime) ||
+        JulianDate.greaterThanOrEquals(ticTime, maximumTime)
+      ) {
+        // This tic is outside of the visible range and can't be labeled.
+        tic = getNextTic(tic, mainTic);
+        continue;
       }
       const ticLeft = Math.round(timeBarWidth * getAlpha(tic));
       const ticLabel = this.makeLabel(ticTime);
@@ -950,7 +969,10 @@ function createTouchMoveCallback(timeline) {
       if (defined(newCenter)) {
         if (newSpan > 0 && timeline._touchState.spanX > 0) {
           // Zoom and slide
-          zoom = timeline._touchState.spanX / newSpan;
+          zoom = Math.min(
+            timeline._touchState.spanX / newSpan,
+            maximumDuration / timeline._timeBarSecondsSpan,
+          );
           newStartTime = JulianDate.addSeconds(
             timeline._startJulian,
             (timeline._touchState.centerX * timeline._timeBarSecondsSpan -
