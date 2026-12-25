@@ -122,14 +122,20 @@ function hideObjects(objects) {
   };
 }
 
+// SnapFramebuffer reads a region centered on a pixel, so its size must be odd.
+function toOddPixels(size) {
+  const pixels = Math.max(1, Math.round(size));
+  return pixels % 2 === 0 ? pixels + 1 : pixels;
+}
+
 /**
  * Renders a region once and returns every hit, with offsets from the center
  * in drawing-buffer pixels.
  *
  * @param {Scene} scene
  * @param {Cartesian2} windowPosition Window coordinates at the center of the region.
- * @param {number} width Width of the region in drawing-buffer pixels.
- * @param {number} height Height of the region in drawing-buffer pixels.
+ * @param {number} width Width of the region in drawing-buffer pixels, rounded up to odd.
+ * @param {number} height Height of the region in drawing-buffer pixels, rounded up to odd.
  * @param {object[]|undefined} exclude Objects to render as if hidden.
  * @param {string} apiName Name used in the unsupported-platform warning.
  * @returns {object[]|undefined} Hits, or undefined if float color attachments are unsupported.
@@ -162,22 +168,23 @@ export function renderRegion(
   const restore = hideObjects(exclude);
   try {
     const drawingBufferRectangle = scratchRectangle;
-    pickBegin(scene, windowPosition, drawingBufferRectangle, width, height, {
-      framebuffer: framebuffer,
-      snap: true,
-    });
+    pickBegin(
+      scene,
+      windowPosition,
+      drawingBufferRectangle,
+      toOddPixels(width),
+      toOddPixels(height),
+      {
+        framebuffer: framebuffer,
+        snap: true,
+      },
+    );
     const hits = framebuffer.end(drawingBufferRectangle);
     pickEnd(scene);
     return hits;
   } finally {
     restore();
   }
-}
-
-// SnapFramebuffer reads a region centered on a pixel, so its size must be odd.
-function toOddPixels(size) {
-  const pixels = Math.max(1, Math.round(size));
-  return pixels % 2 === 0 ? pixels + 1 : pixels;
 }
 
 /**
@@ -212,8 +219,8 @@ PickRegion.pickRegion = function (scene, windowPosition, options) {
   const hits = renderRegion(
     scene,
     windowPosition,
-    toOddPixels(width * xScale),
-    toOddPixels(height * yScale),
+    width * xScale,
+    height * yScale,
     options?.exclude,
     "Scene.pickRegion",
   );

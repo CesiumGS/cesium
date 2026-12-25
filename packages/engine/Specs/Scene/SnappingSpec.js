@@ -1,5 +1,10 @@
 import { Cartesian2, Cartesian3, Ray } from "@cesium/core";
-import { EdgeDisplayMode, Pass, Snapping } from "../../index.js";
+import {
+  EdgeDisplayMode,
+  Pass,
+  SnapFramebuffer,
+  Snapping,
+} from "../../index.js";
 import createScene from "../../../../Specs/createScene.js";
 import createCanvas from "../../../../Specs/createCanvas.js";
 import loadAndZoomToModelAsync from "./Model/loadAndZoomToModelAsync.js";
@@ -245,6 +250,28 @@ describe("Scene/Snapping", function () {
       }
     });
 
+    it("reads an odd region when the width and height are even", function () {
+      const scene = createScene();
+      try {
+        if (!scene.frameState.context.colorBufferFloat) {
+          return;
+        }
+        scene.renderForSpecs();
+        const end = spyOn(SnapFramebuffer.prototype, "end").and.callThrough();
+        scene.snap(
+          new Cartesian2(
+            scene.drawingBufferWidth / 2,
+            scene.drawingBufferHeight / 2,
+          ),
+          { width: 10, height: 4 },
+        );
+        const region = end.calls.argsFor(0)[0];
+        expect(region.width).toBe(11);
+        expect(region.height).toBe(5);
+      } finally {
+        scene.destroyForSpecs();
+      }
+    });
     it("snaps to a model surface", async function () {
       // A canvas larger than the default snap window, so off-center window
       // coordinates produce sensible pick rays.

@@ -4816,8 +4816,8 @@ Scene.prototype.pick = function (windowPosition, width, height) {
  *
  * @param {Cartesian2} windowPosition Window coordinates at the center of the search region.
  * @param {object} [options] Object with the following properties:
- * @param {number} [options.width=25] Width of the search region in pixels.
- * @param {number} [options.height=options.width] Height of the search region in pixels.
+ * @param {number} [options.width=25] Width of the search region in pixels, rounded up to an odd number.
+ * @param {number} [options.height=options.width] Height of the search region in pixels, rounded up to an odd number.
  * @returns {SceneSnapResult | undefined} The best snap target in the region, or <code>undefined</code> if there is none.
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
