@@ -2,6 +2,7 @@ import {
   Cartesian3,
   Cartesian4,
   Math as CesiumMath,
+  Matrix3,
   Matrix4,
   OrthographicFrustum,
   RuntimeError,
@@ -210,6 +211,7 @@ PointCloudStylingPipelineStage.process = function (
 };
 
 const scratchDimensions = new Cartesian3();
+const scratchMatrix3 = new Matrix3();
 function getGeometricError(
   renderResources,
   primitive,
@@ -236,18 +238,17 @@ function getGeometricError(
 
   // Estimate the geometric error
   const nodeTransform = renderResources.runtimeNode.transform;
-  let dimensions = Cartesian3.subtract(
+  const dimensions = Cartesian3.subtract(
     positionAttribute.max,
     positionAttribute.min,
     scratchDimensions,
   );
-  // dimensions is a vector, as it is a subtraction between two points
-  dimensions = Matrix4.multiplyByPointAsVector(
-    nodeTransform,
-    dimensions,
-    scratchDimensions,
+  // The node transform scales the volume of the bounds by the absolute value
+  // of the determinant of its upper-left 3x3 matrix, whatever its rotation
+  const volumeScale = Math.abs(
+    Matrix3.determinant(Matrix4.getMatrix3(nodeTransform, scratchMatrix3)),
   );
-  const volume = dimensions.x * dimensions.y * dimensions.z;
+  const volume = dimensions.x * dimensions.y * dimensions.z * volumeScale;
   const geometricErrorEstimate = CesiumMath.cbrt(volume / pointsLength);
   return geometricErrorEstimate;
 }
