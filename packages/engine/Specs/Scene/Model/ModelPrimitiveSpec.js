@@ -3,10 +3,13 @@ import {
   Cartesian3,
   ComponentDatatype,
   Matrix4,
+  PrimitiveType,
 } from "@cesium/core";
 import {
   GeometryAttributeDescriptor,
   GeometryAttributeDomain,
+  ModelComponents,
+  ModelPrimitiveAccessSession,
   ResourceCache,
   VertexAttributeSemantic,
 } from "../../../index.js";
@@ -23,6 +26,7 @@ describe(
     const boxWithLinesUrl = `${modelsUrl}/BoxWithLines/glTF-Draco/BoxWithLines.gltf`;
     const pointCloudWithRgbColorsUrl = `${modelsUrl}/PointCloudWithRGBColors/glTF-Binary/PointCloudWithRGBColors.glb`;
     const triangleWithoutIndicesUrl = `${modelsUrl}/TriangleWithoutIndices/glTF/TriangleWithoutIndices.gltf`;
+    const meshPrimitiveRestartUrl = `${modelsUrl}/MeshPrimitiveRestartKHR/glTF-Embedded/MeshPrimitiveRestartKHR.gltf`;
     const simpleSkinUrl = `${modelsUrl}/SimpleSkin/glTF/SimpleSkin.gltf`;
 
     const position = new GeometryAttributeDescriptor({
@@ -325,6 +329,84 @@ describe(
             .toBeGreaterThan(0.99);
         }
       }
+    });
+
+    it("reads separate line strips with KHR_mesh_primitive_restart", async function () {
+      if (webglStub) {
+        return;
+      }
+      const [primitive] = await loadPrimitives(meshPrimitiveRestartUrl);
+      const { VERTEX, FACE, CORNER } = GeometryAttributeDomain;
+      primitive.geometryReader.withReadSession({}, function (session) {
+        expect(session.elementCount(VERTEX)).toBe(7);
+        expect(session.elementCount(FACE)).toBe(4);
+        expect(session.elementCount(CORNER)).toBe(8);
+      });
+      expect(readGeometry(primitive, []).primitives).toEqual([
+        [0, 1],
+        [1, 2],
+        [3, 4],
+        [5, 6],
+      ]);
+    });
+
+    it("restarts loop closure, strip winding, and fan centers independently", function () {
+      function check(type, indices, restartIndex, expected) {
+        const primitive = new ModelComponents.Primitive();
+        primitive.primitiveType = type;
+        primitive.indices = new ModelComponents.Indices();
+        primitive.indices.typedArray = indices;
+        primitive.indices.count = indices.length;
+        primitive.indices.restartIndex = restartIndex;
+        const reader =
+          ModelPrimitiveAccessSession.createGeometryReader(primitive);
+        reader.withReadSession({ primitives: true }, function (session) {
+          expect(session.elementCount(GeometryAttributeDomain.FACE)).toBe(
+            expected.length,
+          );
+          const read = session.primitiveReader();
+          // Request primitives out of order, with a nonzero result offset.
+          for (let i = expected.length - 1; i >= 0; --i) {
+            const result = [-1];
+            expect(read(i, result, 1)).toBe(result);
+            expect(result).toEqual([-1, ...expected[i]]);
+          }
+        });
+      }
+
+      // Empty runs and runs too short to form a primitive contribute nothing.
+      check(
+        PrimitiveType.LINE_LOOP,
+        new Uint8Array([255, 0, 1, 2, 255, 255, 3, 255, 4, 5, 255]),
+        255,
+        [
+          [0, 1],
+          [1, 2],
+          [2, 0],
+          [4, 5],
+          [5, 4],
+        ],
+      );
+      check(
+        PrimitiveType.TRIANGLE_STRIP,
+        new Uint16Array([0, 1, 2, 65535, 3, 4, 5, 6]),
+        65535,
+        [
+          [0, 1, 2],
+          [3, 4, 5],
+          [4, 6, 5],
+        ],
+      );
+      check(
+        PrimitiveType.TRIANGLE_FAN,
+        new Uint32Array([0, 1, 2, 0xffffffff, 3, 4, 5, 6]),
+        0xffffffff,
+        [
+          [0, 1, 2],
+          [3, 4, 5],
+          [3, 5, 6],
+        ],
+      );
     });
 
     it("counts the elements of each domain", async function () {

@@ -7,6 +7,7 @@ import {
   ComponentDatatype,
   DeveloperError,
   PrimitiveType,
+  binarySearch,
   defined,
 } from "@cesium/core";
 import GeometryAttributeDescriptor from "../GeometryAttributeDescriptor.js";
@@ -54,7 +55,8 @@ import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
  * If multiple interleaved attributes are requested, they are read back together for efficiency.
  * Read sessions use an attribute's CPU copy if it has one. Write sessions use it only if the attribute
  * isn't interleaved, since writes are uploaded in the GPU buffer's layout. Indices are read only when
- * primitives (points, lines, triangles) are requested.
+ * primitives (points, lines, triangles) are requested, or when counting faces
+ * or corners requires locating primitive restart indices.
  *
  * @implements {GeometryWriteSession}
  * @private
@@ -65,8 +67,9 @@ class ModelPrimitiveAccessSession {
   /** @type {RequestedAttribute[]} */
   #requestedAttributes;
   #vertexCount;
-  #indexCount;
-  #primitiveCount;
+  /** @type {Primitive|undefined} */
+  #pendingPrimitive;
+  #primitiveCount = 0;
   #primitiveVertexCount;
   /** @type {GeometryPrimitiveReader | undefined} */
   #primitiveReader;
@@ -151,25 +154,82 @@ class ModelPrimitiveAccessSession {
 
     this.#vertexCount = attributes.length > 0 ? attributes[0].count : 0;
 
-    this.#indexCount = primitive.indices?.count ?? this.#vertexCount;
-
-    this.#primitiveCount = /** @type {any} */ (PrimitiveType).getPrimitiveCount(
-      primitive.primitiveType,
-      this.#indexCount,
-    );
-
     this.#primitiveVertexCount = /** @type {any} */ (
       PrimitiveType
     ).getVerticesPerPrimitive(primitive.primitiveType);
 
-    if (options.primitives) {
-      this.#primitiveReader = /** @type {any} */ (
-        PrimitiveType
-      ).createPrimitiveReader(
-        primitive.primitiveType,
-        this.#indexCount,
-        ModelPrimitiveAccessSession.#readIndices(primitive),
-      );
+    // Counting a restarted primitive may require a GPU readback. Defer it
+    // for sessions that only need vertex attributes.
+    if (!options.primitives && defined(primitive.indices?.restartIndex)) {
+      this.#pendingPrimitive = primitive;
+    } else {
+      this.#preparePrimitives(primitive, options.primitives);
+    }
+  }
+
+  /**
+   * @param {Primitive} primitive The primitive to access.
+   * @param {boolean} read Whether to create a reader in addition to counting.
+   */
+  #preparePrimitives(primitive, read) {
+    const type = primitive.primitiveType;
+    const indexCount = primitive.indices?.count ?? this.#vertexCount;
+    const restartIndex = primitive.indices?.restartIndex;
+    const indices =
+      read || defined(restartIndex)
+        ? ModelPrimitiveAccessSession.#readIndices(primitive)
+        : undefined;
+    const topology = /** @type {any} */ (PrimitiveType);
+
+    if (
+      !defined(restartIndex) ||
+      !defined(indices) ||
+      !indices.includes(restartIndex)
+    ) {
+      this.#primitiveCount = topology.getPrimitiveCount(type, indexCount);
+      if (read) {
+        this.#primitiveReader = topology.createPrimitiveReader(
+          type,
+          indexCount,
+          indices,
+        );
+      }
+      return;
+    }
+
+    // Each run starts a new strip, loop, or fan. Keep the indices in place
+    // and delegate winding, loop closure, and fan centers to the base reader.
+    /** @type {Array<{first: number, read: GeometryPrimitiveReader}>} */
+    const runs = [];
+    let count = 0;
+    let start = 0;
+    for (let end = 0; end <= indexCount; ++end) {
+      if (end !== indexCount && indices[end] !== restartIndex) {
+        continue;
+      }
+      const length = end - start;
+      const size = topology.getPrimitiveCount(type, length);
+      if (read && size > 0) {
+        runs.push({
+          first: count,
+          read: topology.createPrimitiveReader(
+            type,
+            length,
+            indices.subarray(start, end),
+          ),
+        });
+      }
+      count += size;
+      start = end + 1;
+    }
+
+    this.#primitiveCount = count;
+    if (read) {
+      this.#primitiveReader = (i, result, offset) => {
+        const index = binarySearch(runs, i, (run, id) => run.first - id);
+        const run = runs[index >= 0 ? index : ~index - 1];
+        return run.read(i - run.first, result, offset);
+      };
     }
   }
 
@@ -184,9 +244,14 @@ class ModelPrimitiveAccessSession {
       case GeometryAttributeDomain.VERTEX:
         return this.#vertexCount;
       case GeometryAttributeDomain.CORNER:
-        return this.#primitiveCount * this.#primitiveVertexCount;
       case GeometryAttributeDomain.FACE:
-        return this.#primitiveCount;
+        if (defined(this.#pendingPrimitive)) {
+          this.#preparePrimitives(this.#pendingPrimitive, false);
+          this.#pendingPrimitive = undefined;
+        }
+        return domain === GeometryAttributeDomain.FACE
+          ? this.#primitiveCount
+          : this.#primitiveCount * this.#primitiveVertexCount;
       case GeometryAttributeDomain.EDGE:
         //>>includeStart('debug', pragmas.debug);
         throw new DeveloperError("Edges are not supported for models.");
@@ -320,6 +385,7 @@ class ModelPrimitiveAccessSession {
 
   destroy() {
     this.#requestedAttributes = [];
+    this.#pendingPrimitive = undefined;
     this.#primitiveReader = undefined;
     this.#writtenAttributes.clear();
     this.#destroyed = true;
