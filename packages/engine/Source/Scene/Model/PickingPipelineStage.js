@@ -2,6 +2,8 @@ import { Color, ComponentDatatype, defined } from "@cesium/core";
 import Buffer from "../../Renderer/Buffer.js";
 import BufferUsage from "../../Renderer/BufferUsage.js";
 import ShaderDestination from "../../Renderer/ShaderDestination.js";
+import InstanceAttributeSemantic from "../InstanceAttributeSemantic.js";
+import ModelComponents from "../ModelComponents.js";
 import ModelType from "./ModelType.js";
 import ModelUtility from "./ModelUtility.js";
 
@@ -100,7 +102,7 @@ PickingPipelineStage.process = function (
 /**
  * @private
  */
-function buildPickObject(renderResources, instanceId) {
+function buildPickObject(renderResources, instanceId, featureId) {
   const model = renderResources.model;
 
   // Primitives that wrap Model may define the pickObject differently.
@@ -138,6 +140,12 @@ function buildPickObject(renderResources, instanceId) {
   if (defined(instanceId)) {
     // For instanced models, an instanceId property is added to the pick object.
     pickObject.instanceId = instanceId;
+  }
+
+  if (defined(featureId)) {
+    // For instanced models with EXT_instance_features but no propertyTable,
+    // expose the resolved feature ID on the pick object.
+    pickObject.featureId = featureId;
   }
 
   return pickObject;
@@ -189,20 +197,96 @@ function processPickTexture(renderResources, primitive, instances) {
   renderResources.snapId = snapIdFromPickId(renderResources.pickId);
 }
 
+function getInstanceFeatureIdInfo(renderResources) {
+  const model = renderResources.model;
+  const instances = renderResources.runtimeNode.node.instances;
+  if (
+    !defined(instances) ||
+    !defined(instances.featureIds) ||
+    !defined(model.instanceFeatureIdLabel)
+  ) {
+    return undefined;
+  }
+
+  const featureIds = ModelUtility.getFeatureIdsByLabel(
+    instances.featureIds,
+    model.instanceFeatureIdLabel,
+  );
+  if (!defined(featureIds)) {
+    return undefined;
+  }
+
+  if (featureIds instanceof ModelComponents.FeatureIdAttribute) {
+    const attribute = ModelUtility.getAttributeBySemantic(
+      instances,
+      InstanceAttributeSemantic.FEATURE_ID,
+      featureIds.setIndex,
+    );
+    if (!defined(attribute) || !defined(attribute.typedArray)) {
+      return undefined;
+    }
+
+    return {
+      typedArray: attribute.typedArray,
+      nullFeatureId: featureIds.nullFeatureId,
+    };
+  }
+
+  if (featureIds instanceof ModelComponents.FeatureIdImplicitRange) {
+    return {
+      offset: featureIds.offset,
+      repeat: featureIds.repeat,
+      nullFeatureId: featureIds.nullFeatureId,
+    };
+  }
+
+  return undefined;
+}
+
+function getInstanceFeatureId(featureIdInfo, instanceIndex) {
+  if (!defined(featureIdInfo)) {
+    return undefined;
+  }
+
+  let featureId;
+  if (defined(featureIdInfo.typedArray)) {
+    if (instanceIndex >= featureIdInfo.typedArray.length) {
+      return undefined;
+    }
+    featureId = Math.round(featureIdInfo.typedArray[instanceIndex]);
+  } else if (defined(featureIdInfo.repeat)) {
+    featureId =
+      featureIdInfo.offset + Math.floor(instanceIndex / featureIdInfo.repeat);
+  } else {
+    featureId = featureIdInfo.offset;
+  }
+
+  if (
+    defined(featureIdInfo.nullFeatureId) &&
+    featureId === featureIdInfo.nullFeatureId
+  ) {
+    return undefined;
+  }
+
+  return featureId;
+}
+
 function processInstancedPickIds(renderResources, context) {
   const instanceCount = renderResources.instanceCount;
-  const pickIds = new Array(instanceCount);
   const pickIdsTypedArray = new Uint8Array(instanceCount * 4);
 
   const model = renderResources.model;
+  const featureIdInfo = getInstanceFeatureIdInfo(renderResources);
 
   const pipelineResources = model._pipelineResources;
+  const pickIds = model._pickIds;
   for (let i = 0; i < instanceCount; i++) {
-    const pickObject = buildPickObject(renderResources, i);
+    const featureId = getInstanceFeatureId(featureIdInfo, i);
+    const pickObject = buildPickObject(renderResources, i, featureId);
 
     const pickId = context.createPickId(pickObject);
     pipelineResources.push(pickId);
-    pickIds[i] = pickId;
+    pickIds.push(pickId);
 
     const pickColor = pickId.color;
     pickIdsTypedArray[i * 4 + 0] = Color.floatToByte(pickColor.red);
@@ -210,8 +294,6 @@ function processInstancedPickIds(renderResources, context) {
     pickIdsTypedArray[i * 4 + 2] = Color.floatToByte(pickColor.blue);
     pickIdsTypedArray[i * 4 + 3] = Color.floatToByte(pickColor.alpha);
   }
-
-  model._pickIds = pickIds;
 
   const pickIdsBuffer = Buffer.createVertexBuffer({
     context: context,
