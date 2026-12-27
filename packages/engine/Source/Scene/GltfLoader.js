@@ -1435,6 +1435,7 @@ function loadInstancedAttribute(
   attributes,
   gltfSemantic,
   frameState,
+  featureIdSetIndicesWithoutPropertyTable,
 ) {
   const accessors = loader.gltfJson.accessors;
   const hasRotation = defined(attributes.ROTATION);
@@ -1456,6 +1457,8 @@ function loadInstancedAttribute(
     modelSemantic === InstanceAttributeSemantic.SCALE;
   const isTranslationAttribute =
     modelSemantic === InstanceAttributeSemantic.TRANSLATION;
+  const isFeatureIdAttribute =
+    modelSemantic === InstanceAttributeSemantic.FEATURE_ID;
 
   // Load the attributes as typed arrays only if:
   // - loadAttributesAsTypedArray is true
@@ -1481,7 +1484,20 @@ function loadInstancedAttribute(
     isTranslationAttribute &&
     (!hasTranslationMinMax || loadFor2D || loadTypedArrayForPicking);
 
-  const loadTypedArray = loadAsTypedArrayOnly || loadTranslationAsTypedArray;
+  // Load feature ID attributes as typed arrays when EXT_instance_features
+  // does not reference a property table, so PickingPipelineStage can expose
+  // featureId on instanced pick objects without a batch texture.
+  const loadFeatureIdAsTypedArray =
+    isFeatureIdAttribute &&
+    defined(featureIdSetIndicesWithoutPropertyTable) &&
+    featureIdSetIndicesWithoutPropertyTable.has(
+      getSetIndex(semanticInfo.renamedSemantic),
+    );
+
+  const loadTypedArray =
+    loadAsTypedArrayOnly ||
+    loadTranslationAsTypedArray ||
+    loadFeatureIdAsTypedArray;
 
   // Don't pass in primitive or draco object since instanced attributes can't be draco compressed
   return loadAttribute(
@@ -2760,8 +2776,34 @@ function loadGpmExtension(primitive, gpmLocal) {
   }
 }
 
+function getFeatureIdSetIndicesWithoutPropertyTable(instanceFeatures) {
+  if (!defined(instanceFeatures) || !defined(instanceFeatures.featureIds)) {
+    return undefined;
+  }
+
+  let setIndices;
+  const featureIdsArray = instanceFeatures.featureIds;
+  for (let i = 0; i < featureIdsArray.length; i++) {
+    const featureIds = featureIdsArray[i];
+    if (defined(featureIds.attribute) && !defined(featureIds.propertyTable)) {
+      if (!defined(setIndices)) {
+        setIndices = new Set();
+      }
+      setIndices.add(featureIds.attribute);
+    }
+  }
+
+  return setIndices;
+}
+
 function loadInstances(loader, nodeExtensions, frameState) {
   const instancingExtension = nodeExtensions.EXT_mesh_gpu_instancing;
+  const instancingExtExtensions =
+    instancingExtension.extensions ?? Frozen.EMPTY_OBJECT;
+  const instanceFeatures = nodeExtensions.EXT_instance_features;
+  const featureMetadataLegacy = instancingExtExtensions.EXT_feature_metadata;
+  const featureIdSetIndicesWithoutPropertyTable =
+    getFeatureIdSetIndicesWithoutPropertyTable(instanceFeatures);
 
   const instances = new Instances();
   const attributes = instancingExtension.attributes;
@@ -2778,15 +2820,11 @@ function loadInstances(loader, nodeExtensions, frameState) {
           attributes,
           semantic,
           frameState,
+          featureIdSetIndicesWithoutPropertyTable,
         ),
       );
     }
   }
-
-  const instancingExtExtensions =
-    instancingExtension.extensions ?? Frozen.EMPTY_OBJECT;
-  const instanceFeatures = nodeExtensions.EXT_instance_features;
-  const featureMetadataLegacy = instancingExtExtensions.EXT_feature_metadata;
 
   if (defined(instanceFeatures)) {
     loadInstanceFeatures(instances, instanceFeatures);

@@ -2307,6 +2307,17 @@ function updateImageBasedLighting(model, frameState) {
   }
 }
 
+function hasInstanceFeatureIds(components) {
+  const nodes = components.nodes;
+  for (let i = 0; i < nodes.length; i++) {
+    const instances = nodes[i].instances;
+    if (defined(instances) && instances.featureIds.length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function updateFeatureTableId(model) {
   if (!model._featureTableIdDirty) {
     return;
@@ -2326,6 +2337,9 @@ function updateFeatureTableId(model) {
     model._styleDirty = true;
 
     // Trigger a rebuild of the draw commands.
+    model.resetDrawCommands();
+  } else if (hasInstanceFeatureIds(components)) {
+    // Trigger a rebuild so instanced pick IDs reflect the updated instanceFeatureIdLabel.
     model.resetDrawCommands();
   }
 }

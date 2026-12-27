@@ -2136,6 +2136,89 @@ describe(
           expect(result).toBeUndefined();
         });
       });
+
+      it("changing id updates pick ids for plain and instanced primitives", async function () {
+        if (webglStub) {
+          return;
+        }
+        const resource = Resource.createIfNeeded(boxInstanced);
+        const gltf = await resource.fetchJson();
+        delete gltf.extensions;
+        gltf.extensionsUsed = ["EXT_mesh_gpu_instancing"];
+        const instancedNode = gltf.nodes[0];
+        delete instancedNode.extensions.EXT_instance_features;
+        gltf.nodes = [{ mesh: 0 }, instancedNode];
+        gltf.scenes[0].nodes = [0, 1];
+
+        const model = await loadAndZoomToModelAsync(
+          {
+            gltf: gltf,
+            basePath: boxInstanced,
+            id: "initial-id",
+            offset: new HeadingPitchRange(0, -CesiumMath.PI_OVER_FOUR, 3),
+          },
+          scene,
+        );
+
+        expect(model._pickIds.length).toEqual(5);
+        for (let i = 0; i < model._pickIds.length; i++) {
+          expect(model._pickIds[i].object.id).toEqual("initial-id");
+        }
+
+        model.id = "updated-id";
+        scene.renderForSpecs();
+
+        for (let i = 0; i < model._pickIds.length; i++) {
+          expect(model._pickIds[i].object.id).toEqual("updated-id");
+        }
+
+        expect(scene).toPickAndCall(function (result) {
+          expect(result.primitive).toEqual(model);
+          expect(result.id).toEqual("updated-id");
+        });
+      });
+
+      it("exposes featureId when picking EXT_instance_features without a propertyTable", async function () {
+        if (webglStub) {
+          return;
+        }
+        const resource = Resource.createIfNeeded(boxInstanced);
+        const gltf = await resource.fetchJson();
+        delete gltf.extensions;
+        gltf.extensionsUsed = [
+          "EXT_mesh_gpu_instancing",
+          "EXT_instance_features",
+        ];
+        const featureIds =
+          gltf.nodes[0].extensions.EXT_instance_features.featureIds;
+        delete featureIds[0].propertyTable;
+        delete featureIds[1].propertyTable;
+        featureIds[1].nullFeatureId = 1;
+
+        const model = await loadAndZoomToModelAsync(
+          {
+            gltf: gltf,
+            basePath: boxInstanced,
+            instanceFeatureIdLabel: "section",
+          },
+          scene,
+        );
+
+        expect(model._pickIds.length).toEqual(4);
+        expect(model._pickIds[0].object.featureId).toEqual(0);
+        expect(model._pickIds[1].object.featureId).toEqual(0);
+        expect(model._pickIds[2].object.featureId).toBeUndefined();
+        expect(model._pickIds[3].object.featureId).toBeUndefined();
+
+        model.instanceFeatureIdLabel = "perInstance";
+        scene.renderForSpecs();
+
+        expect(model._pickIds.length).toEqual(4);
+        for (let i = 0; i < 4; i++) {
+          expect(model._pickIds[i].object.instanceId).toEqual(i);
+          expect(model._pickIds[i].object.featureId).toEqual(i);
+        }
+      });
     });
 
     describe("features", function () {

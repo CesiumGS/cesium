@@ -1,6 +1,8 @@
 import { combine, defined } from "@cesium/core";
 import {
   GltfLoader,
+  InstanceAttributeSemantic,
+  ModelComponents,
   ModelStatistics,
   ModelType,
   PickingPipelineStage,
@@ -332,6 +334,134 @@ describe(
 
         expect(renderResources.pickId).toEqual("v_pickColor");
       });
+    });
+
+    it("appends instanced pick IDs to model._pickIds without overwriting earlier primitives", function () {
+      const sharedModel = {
+        _pipelineResources: [],
+        _pickIds: [],
+        statistics: new ModelStatistics(),
+        type: ModelType.GLTF,
+        id: "initial-id",
+        hasDrapedVectors: () => false,
+      };
+
+      const plainResources = mockRenderResources();
+      plainResources.model = sharedModel;
+
+      const instancedResourcesA = mockRenderResources();
+      instancedResourcesA.model = sharedModel;
+      instancedResourcesA.instanceCount = 4;
+
+      const instancedResourcesB = mockRenderResources();
+      instancedResourcesB.model = sharedModel;
+      instancedResourcesB.instanceCount = 4;
+
+      return Promise.all([
+        loadGltf(boxVertexColors),
+        loadGltf(boxInstanced),
+      ]).then(function ([plainLoader, instancedLoader]) {
+        const plainPrimitive = plainLoader.components.nodes[0].primitives[0];
+        const instancedNode = instancedLoader.components.nodes[0];
+        const instancedPrimitive = instancedNode.primitives[0];
+        instancedResourcesA.runtimeNode.node = instancedNode;
+        instancedResourcesB.runtimeNode.node = instancedNode;
+
+        const frameState = scene.frameState;
+        frameState.context._pickObjects = new Map();
+
+        PickingPipelineStage.process(
+          plainResources,
+          plainPrimitive,
+          frameState,
+        );
+        PickingPipelineStage.process(
+          instancedResourcesA,
+          instancedPrimitive,
+          frameState,
+        );
+        PickingPipelineStage.process(
+          instancedResourcesB,
+          instancedPrimitive,
+          frameState,
+        );
+
+        expect(sharedModel._pickIds.length).toEqual(9);
+        expect(sharedModel._pickIds[0].object.primitive).toEqual(sharedModel);
+        expect(sharedModel._pickIds[0].object.instanceId).toBeUndefined();
+        for (let i = 0; i < 4; i++) {
+          expect(sharedModel._pickIds[1 + i].object.instanceId).toEqual(i);
+          expect(sharedModel._pickIds[5 + i].object.instanceId).toEqual(i);
+        }
+      });
+    });
+
+    it("sets featureId on instanced pick objects from EXT_instance_features attribute without a property table", function () {
+      const renderResources = mockRenderResources();
+      renderResources.instanceCount = 4;
+      renderResources.model.instanceFeatureIdLabel = "partId";
+
+      const featureIdAttr = new ModelComponents.Attribute();
+      featureIdAttr.semantic = InstanceAttributeSemantic.FEATURE_ID;
+      featureIdAttr.setIndex = 0;
+      featureIdAttr.typedArray = new Uint16Array([101, 102, 999, 104]);
+
+      const featureIdSet = new ModelComponents.FeatureIdAttribute();
+      featureIdSet.featureCount = 3;
+      featureIdSet.nullFeatureId = 999;
+      featureIdSet.setIndex = 0;
+      featureIdSet.label = "partId";
+      featureIdSet.positionalLabel = "instanceFeatureId_0";
+
+      const instances = new ModelComponents.Instances();
+      instances.attributes = [featureIdAttr];
+      instances.featureIds = [featureIdSet];
+      renderResources.runtimeNode.node = { instances: instances };
+
+      const frameState = scene.frameState;
+      frameState.context._pickObjects = new Map();
+
+      PickingPipelineStage.process(renderResources, {}, frameState);
+
+      const pickIds = renderResources.model._pickIds;
+      expect(pickIds.length).toEqual(4);
+      expect(pickIds[0].object.instanceId).toEqual(0);
+      expect(pickIds[0].object.featureId).toEqual(101);
+      expect(pickIds[1].object.instanceId).toEqual(1);
+      expect(pickIds[1].object.featureId).toEqual(102);
+      expect(pickIds[2].object.instanceId).toEqual(2);
+      expect(pickIds[2].object.featureId).toBeUndefined();
+      expect(pickIds[3].object.instanceId).toEqual(3);
+      expect(pickIds[3].object.featureId).toEqual(104);
+    });
+
+    it("sets featureId on instanced pick objects from implicit EXT_instance_features without a property table", function () {
+      const renderResources = mockRenderResources();
+      renderResources.instanceCount = 4;
+      renderResources.model.instanceFeatureIdLabel = "instanceFeatureId_0";
+
+      const implicitRange = new ModelComponents.FeatureIdImplicitRange();
+      implicitRange.featureCount = 2;
+      implicitRange.nullFeatureId = 11;
+      implicitRange.offset = 10;
+      implicitRange.repeat = 2;
+      implicitRange.positionalLabel = "instanceFeatureId_0";
+
+      const instances = new ModelComponents.Instances();
+      instances.featureIds = [implicitRange];
+      renderResources.runtimeNode.node = { instances: instances };
+
+      const frameState = scene.frameState;
+      frameState.context._pickObjects = new Map();
+
+      PickingPipelineStage.process(renderResources, {}, frameState);
+
+      const pickIds = renderResources.model._pickIds;
+      expect(pickIds.length).toEqual(4);
+      expect(pickIds[0].object.featureId).toEqual(10);
+      expect(pickIds[1].object.featureId).toEqual(10);
+      expect(pickIds[2].object.featureId).toBeUndefined();
+      expect(pickIds[3].object.featureId).toBeUndefined();
     });
 
     it("sets the picking variables in render resources with feature ID textures", function () {

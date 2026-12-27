@@ -2693,6 +2693,32 @@ describe(
         });
       });
 
+      it("loads instanced feature ID typed array when EXT_instance_features omits propertyTable", function () {
+        function modifyGltf(gltf) {
+          delete gltf.nodes[0].extensions.EXT_instance_features.featureIds[1]
+            .propertyTable;
+          return gltf;
+        }
+
+        return loadModifiedGltfAndTest(
+          boxInstanced,
+          undefined,
+          modifyGltf,
+        ).then(function (gltfLoader) {
+          const instances = gltfLoader.components.scene.nodes[0].instances;
+          const featureIdAttribute = instances.attributes.find(
+            (attribute) =>
+              attribute.semantic === InstanceAttributeSemantic.FEATURE_ID &&
+              attribute.setIndex === 0,
+          );
+          expect(featureIdAttribute).toBeDefined();
+          expect(featureIdAttribute.typedArray).toBeDefined();
+          expect(Array.from(featureIdAttribute.typedArray)).toEqual([
+            0, 0, 1, 1,
+          ]);
+        });
+      });
+
       it("loads BoxInstanced with EXT_feature_metadata", function () {
         return loadGltf(boxInstancedLegacy).then(function (gltfLoader) {
           verifyBoxInstancedAttributes(gltfLoader);
