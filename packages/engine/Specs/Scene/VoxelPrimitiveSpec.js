@@ -1,9 +1,16 @@
-import { Cartesian3, Matrix4, clone } from "@cesium/core";
+import {
+  Cartesian3,
+  Math as CesiumMath,
+  Matrix3,
+  Matrix4,
+  clone,
+} from "@cesium/core";
 import {
   Cesium3DTilesVoxelProvider,
   ClippingPlane,
   ClippingPlaneCollection,
   CustomShader,
+  Transforms,
   VoxelBoxShape,
   VoxelCylinderShape,
   VoxelEllipsoidShape,
@@ -391,10 +398,13 @@ describe(
         const boxProvider = await Cesium3DTilesVoxelProvider.fromUrl(
           "./Data/Cesium3DTiles/Voxel/VoxelBox3DTiles/tileset.json",
         );
-        // The box spans x = 9 to x = 11 in world coordinates
+        // A georeferenced box that spans -1 to 1 on each local axis
+        const modelMatrix = Transforms.eastNorthUpToFixedFrame(
+          Cartesian3.fromDegrees(-76.0, 35.0, 60.0),
+        );
         primitive = new VoxelPrimitive({
           provider: boxProvider,
-          modelMatrix: Matrix4.fromTranslation(new Cartesian3(10, 0, 0)),
+          modelMatrix,
           customShader: new CustomShader({
             fragmentShaderText: `void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material)
 {
@@ -405,11 +415,28 @@ describe(
         });
         scene.primitives.add(primitive);
 
+        // Look along the local x axis, through the half of the box with y > 0
+        const direction = Cartesian3.normalize(
+          new Cartesian3(1.0, 0.02, 0.0),
+          new Cartesian3(),
+        );
         scene.camera.setView({
-          destination: new Cartesian3(5, 0.1, 0.1),
+          destination: Matrix4.multiplyByPoint(
+            modelMatrix,
+            new Cartesian3(-5.0, 0.5, 0.1),
+            new Cartesian3(),
+          ),
           orientation: {
-            direction: Cartesian3.UNIT_X,
-            up: Cartesian3.UNIT_Z,
+            direction: Matrix4.multiplyByPointAsVector(
+              modelMatrix,
+              direction,
+              new Cartesian3(),
+            ),
+            up: Matrix4.multiplyByPointAsVector(
+              modelMatrix,
+              Cartesian3.UNIT_Z,
+              new Cartesian3(),
+            ),
           },
         });
 
@@ -433,16 +460,24 @@ describe(
         });
         primitive.clippingPlanes = clippingPlanes;
 
-        // Planes at x = 0 and x = 8, in front of the box
-        expect(scene).toRender([0, 0, 0, 255]);
-        clippingPlanes.modelMatrix = Matrix4.fromTranslation(
-          new Cartesian3(8, 0, 0),
+        // Without a model matrix, the plane goes through the center of the box
+        expect(scene).toRender([255, 255, 255, 255]);
+
+        // Rotated to clip the half with y > 0
+        clippingPlanes.modelMatrix = Matrix4.fromRotationTranslation(
+          Matrix3.fromRotationZ(CesiumMath.PI_OVER_TWO),
         );
         expect(scene).toRender([0, 0, 0, 255]);
 
-        // Plane at x = 12, behind the box
+        // In front of the box
         clippingPlanes.modelMatrix = Matrix4.fromTranslation(
-          new Cartesian3(12, 0, 0),
+          new Cartesian3(-2.0, 0.0, 0.0),
+        );
+        expect(scene).toRender([0, 0, 0, 255]);
+
+        // Behind the box
+        clippingPlanes.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(2.0, 0.0, 0.0),
         );
         expect(scene).toRender([255, 255, 255, 255]);
       }

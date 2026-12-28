@@ -1770,22 +1770,10 @@ function updateClippingPlanes(primitive, frameState) {
     const uniforms = primitive._uniforms;
     uniforms.clippingPlanesTexture = clippingPlanes.texture;
 
-    // Compute the clipping plane's transformation to local space and then take the inverse
+    // The planes are relative to the local space of the primitive. Take the inverse
     // transpose to properly transform the hessian normal form of the plane.
-
-    // transpose(inverse(worldToLocal * clippingPlaneLocalToWorld))
-    // transpose(inverse(clippingPlaneLocalToWorld) * inverse(worldToLocal))
-    // transpose(inverse(clippingPlaneLocalToWorld) * localToWorld)
-
-    uniforms.clippingPlanesMatrix = Matrix4.transpose(
-      Matrix4.multiplyTransformation(
-        Matrix4.inverse(
-          clippingPlanes.modelMatrix,
-          uniforms.clippingPlanesMatrix,
-        ),
-        primitive._transformPositionLocalToWorld,
-        uniforms.clippingPlanesMatrix,
-      ),
+    uniforms.clippingPlanesMatrix = Matrix4.inverseTranspose(
+      clippingPlanes.modelMatrix,
       uniforms.clippingPlanesMatrix,
     );
   }
