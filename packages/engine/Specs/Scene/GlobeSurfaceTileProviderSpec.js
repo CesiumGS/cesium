@@ -1018,7 +1018,7 @@ describe(
           },
           new BufferPolyline(),
         );
-        scene.primitives.add(polylines);
+        return scene.primitives.add(polylines);
       }
 
       // Renders one frame and expects every terrain tile drawn in it to have its
@@ -1135,6 +1135,46 @@ describe(
         expect(bakedVectorData.size).toBeGreaterThan(0);
 
         scene.renderForSpecs();
+        for (const [tile, vectorData] of bakedVectorData) {
+          expect(tile.data.vectorData).toBe(vectorData);
+        }
+      });
+
+      it("keeps the vector data of a tile first drawn in the frame a draped collection is replaced", async function () {
+        // Load the coarse tiles, then zoom in so that they are no longer drawn.
+        await updateUntilDone(scene.globe);
+        scene.camera.setView({ destination: zoomedInDestination });
+        await updateUntilDone(scene.globe);
+
+        // Release the vector data of the coarse tiles.
+        const outgoing = addDrapedLine(0.01);
+        scene.renderForSpecs();
+        scene.renderForSpecs();
+
+        const tilesWithoutVectorData = new Set();
+        scene.globe._surface.forEachLoadedTile(function (tile) {
+          if (!defined(tile.data?.vectorData)) {
+            tilesWithoutVectorData.add(tile);
+          }
+        });
+
+        // Replace one collection with another, as a vector tileset does when its
+        // level of detail changes, and zoom back out in the same frame. The
+        // outgoing collection is only pruned when the next frame begins.
+        outgoing.show = false;
+        addDrapedLine(0.02);
+        scene.camera.setView({ destination: cameraDestination });
+        const bakedVectorData = new Map();
+        for (const tile of renderAndExpectDrapedTiles()) {
+          if (tilesWithoutVectorData.has(tile)) {
+            bakedVectorData.set(tile, tile.data.vectorData);
+          }
+        }
+        expect(bakedVectorData.size).toBeGreaterThan(0);
+        expect(scene.vectorProvider.has(outgoing)).toBe(true);
+
+        scene.renderForSpecs();
+        expect(scene.vectorProvider.has(outgoing)).toBe(false);
         for (const [tile, vectorData] of bakedVectorData) {
           expect(tile.data.vectorData).toBe(vectorData);
         }

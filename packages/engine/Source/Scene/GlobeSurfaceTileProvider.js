@@ -2632,12 +2632,17 @@ function addDrawCommandsForTile(tileProvider, tile, frameState) {
   // Baked as the tile is drawn, after primitives have updated, so a tile that is new
   // or whose vector data was released has its draped vectors in the same frame.
   if (!defined(surfaceTile.vectorData)) {
+    // A collection not marked this frame is pruned as the next one begins, and a
+    // tile baked with it would be baked again then. In 2D, terrain can be drawn in
+    // one viewport before the collections of the next have been marked.
+    const markedThisFrameOnly = frameState.mode !== SceneMode.SCENE2D;
     surfaceTile.vectorData = tileProvider.vectorProvider.requestTileData(
       tile.x,
       tile.y,
       tile.level,
       frameState.context,
       HeightReference.CLAMP_TO_TERRAIN,
+      markedThisFrameOnly,
     );
   }
 

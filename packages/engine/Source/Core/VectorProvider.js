@@ -344,9 +344,18 @@ class VectorProvider {
    *   surface the data is baked for, either {@link HeightReference.CLAMP_TO_TERRAIN} or
    *   {@link HeightReference.CLAMP_TO_3D_TILE}. Only collections draped onto that surface are
    *   included.
+   * @param {boolean} [markedThisFrameOnly=false] Whether to skip collections
+   *   not marked this frame. See {@link VectorProvider#requestDataForRectangle}.
    * @returns {VectorTileData}
    */
-  requestTileData(x, y, level, context, targetHeightReference) {
+  requestTileData(
+    x,
+    y,
+    level,
+    context,
+    targetHeightReference,
+    markedThisFrameOnly = false,
+  ) {
     const tileRectangle = this._tilingScheme.tileXYToRectangle(
       x,
       y,
@@ -357,6 +366,7 @@ class VectorProvider {
       tileRectangle,
       context,
       targetHeightReference,
+      markedThisFrameOnly,
     );
   }
 
@@ -370,9 +380,18 @@ class VectorProvider {
    *   surface the data is baked for, either {@link HeightReference.CLAMP_TO_TERRAIN} or
    *   {@link HeightReference.CLAMP_TO_3D_TILE}. Only collections draped onto that surface are
    *   included.
+   * @param {boolean} [markedThisFrameOnly=false] Whether to skip collections
+   *   not marked this frame. They are pruned when the next frame begins, so
+   *   data baked without them is not stale then. Only use once every
+   *   collection has been marked for the frame.
    * @returns {VectorTileData}
    */
-  requestDataForRectangle(rectangle, context, targetHeightReference) {
+  requestDataForRectangle(
+    rectangle,
+    context,
+    targetHeightReference,
+    markedThisFrameOnly = false,
+  ) {
     const tilingScheme = this._tilingScheme;
     const heightReferenceByCollection = this._heightReferenceByCollection;
 
@@ -389,6 +408,9 @@ class VectorProvider {
 
     for (const [collection, heightReference] of heightReferenceByCollection) {
       if (!targetsSurface(heightReference, targetHeightReference)) {
+        continue;
+      }
+      if (markedThisFrameOnly && !this._markedThisFrame.has(collection)) {
         continue;
       }
 
