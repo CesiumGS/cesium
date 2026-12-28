@@ -8,6 +8,7 @@ import {
   RuntimeError,
   defined,
 } from "@cesium/core";
+import ApproximateTerrainHeights from "./ApproximateTerrainHeights.js";
 import Credit from "./Credit.js";
 import GeographicTilingScheme from "./GeographicTilingScheme.js";
 import GoogleEarthEnterpriseMetadata from "./GoogleEarthEnterpriseMetadata.js";
@@ -340,16 +341,23 @@ GoogleEarthEnterpriseTerrainProvider.prototype.requestTileGeometry = function (
   // Clean up the cache
   terrainCache.tidy();
 
-  // We have a tile, check to see if no ancestors have terrain or that we know for sure it doesn't
   if (!info.ancestorHasTerrain) {
-    // We haven't reached a level with terrain, so return the ellipsoid
-    return Promise.resolve(
-      new HeightmapTerrainData({
-        buffer: new Uint8Array(16 * 16),
-        width: 16,
-        height: 16,
-      }),
-    );
+    const terrainData = new HeightmapTerrainData({
+      buffer: new Uint8Array(16 * 16),
+      width: 16,
+      height: 16,
+    });
+
+    // Before the first terrain packet the ellipsoid is just a placeholder.
+    // GEE metadata contains no elevation range for the subtree. Use the
+    // default terrain limits without loading additional metadata.
+    if (info.hasChildren() || info.hasSubtree()) {
+      terrainData._subtreeBounds = {
+        minimumHeight: ApproximateTerrainHeights._defaultMinTerrainHeight,
+        maximumHeight: ApproximateTerrainHeights._defaultMaxTerrainHeight,
+      };
+    }
+    return Promise.resolve(terrainData);
   } else if (terrainState === TerrainState.NONE) {
     // Already have info and there isn't any terrain here
     return Promise.reject(new RuntimeError("Terrain tile doesn't exist"));

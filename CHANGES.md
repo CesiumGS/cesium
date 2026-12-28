@@ -26,6 +26,7 @@
 #### Fixes :wrench:
 
 - Fixed `MVTDataProvider` polygons with holes being draped with the holes of other polygons, which drew spurious wedges and bands over terrain. [#14201](https://github.com/CesiumGS/cesium/pull/14201)
+- Fixed visible terrain disappearing with `GoogleEarthEnterpriseTerrainProvider` when a flat ancestor tile was outside the camera frustum.
 - Fixed `Scene.pickPosition` re-executing stale rendering commands with `Scene.pickTranslucentDepth` enabled, which could cause errors when those commands used destroyed resources. [#13979](https://github.com/CesiumGS/cesium/pull/13979)
 - Fixed 3D Tiles replacement refinement so that empty tiles no longer block a parent tile from refining. This was previously limited to vector tilesets. [#12683](https://github.com/CesiumGS/cesium/issues/12683)
 - Fixed camera controllers continuing to move with leftover inertia after being re-enabled, and `HybridScreenSpacePanCameraController.enabled` not enabling or disabling the map and elevator controllers it switches between. [#14036](https://github.com/CesiumGS/cesium/pull/14036)

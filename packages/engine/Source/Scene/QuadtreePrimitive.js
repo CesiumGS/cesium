@@ -732,9 +732,7 @@ function visitTile(
     debug.maxDepthVisited = tile.level;
   }
 
-  const meetsSse =
-    screenSpaceError(primitive, frameState, tile) <
-    primitive.maximumScreenSpaceError;
+  const meetsSse = primitive.meetsScreenSpaceError(tile, frameState);
 
   const southwestChild = tile.southwestChild;
   const southeastChild = tile.southeastChild;
@@ -1247,6 +1245,22 @@ function visitIfVisible(
 
   tile._lastSelectionResultFrame = frameState.frameNumber;
 }
+
+/**
+ * Tests the refinement threshold using the distance computed during visibility testing.
+ * @param {QuadtreeTile} tile The tile to test.
+ * @param {FrameState} frameState The current frame state.
+ * @returns {boolean} Whether the tile satisfies the screen-space error threshold.
+ * @private
+ */
+QuadtreePrimitive.prototype.meetsScreenSpaceError = function (
+  tile,
+  frameState,
+) {
+  return (
+    screenSpaceError(this, frameState, tile) < this.maximumScreenSpaceError
+  );
+};
 
 function screenSpaceError(primitive, frameState, tile) {
   if (
