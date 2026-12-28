@@ -22,6 +22,7 @@
 - Added `ModelPrimitive` and `ModelNode.primitives` for programmatic access to a model's primitives, including a per-primitive `show` flag. [#13971](https://github.com/CesiumGS/cesium/pull/13971)
 - Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
 - Added support for the `3DTILES_content_conditional` extension. [#12977](https://github.com/CesiumGS/cesium/pull/12977)
+- Added experimental `Scene.pickRegion`, which renders a screen-space region once and returns every hit pixel with its object, depth, edge flag, and world position. Its `exclude` option picks through features and primitives without changing their visibility.
 
 #### Fixes :wrench:
 
