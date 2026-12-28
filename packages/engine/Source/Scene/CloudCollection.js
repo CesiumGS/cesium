@@ -204,6 +204,7 @@ function CloudCollection(options) {
 
   this._colorCommands = [];
   this._boundingVolume = new BoundingSphere();
+  this._boundingVolumeDirty = false;
 
   /**
    * This property is for debugging only; it is not for production use nor is it optimized.
@@ -397,6 +398,10 @@ function removeClouds(cloudCollection) {
 CloudCollection.prototype._updateCloud = function (cloud, propertyChanged) {
   if (!cloud._dirty) {
     this._cloudsToUpdate[this._cloudsToUpdateIndex++] = cloud;
+  }
+
+  if (propertyChanged === POSITION_INDEX || propertyChanged === SCALE_INDEX) {
+    this._boundingVolumeDirty = true;
   }
 
   ++this._propertiesChanged[propertyChanged];
@@ -807,7 +812,7 @@ function createVertexArray(cloudCollection, frameState) {
 
     // Different cloud collections share the same index buffer.
     that._vaf.commit(getIndexBuffer(context));
-    updateBoundingVolume(that);
+    that._boundingVolumeDirty = true;
   }
 }
 
@@ -828,7 +833,6 @@ function updateClouds(cloudCollection, frameState) {
 
   if (properties[POSITION_INDEX] || properties[SCALE_INDEX]) {
     writers.push(writePositionAndScale);
-    updateBoundingVolume(that);
   }
 
   if (properties[SHOW_INDEX] || properties[BRIGHTNESS_INDEX]) {
@@ -1020,6 +1024,11 @@ CloudCollection.prototype.update = function (frameState) {
     this.debugEllipsoids !== this._compiledDebugEllipsoids
   ) {
     createShaderProgram(this, frameState, CloudCollectionVS, CloudCollectionFS);
+  }
+
+  if (this._boundingVolumeDirty) {
+    this._boundingVolumeDirty = false;
+    updateBoundingVolume(this);
   }
 
   createDrawCommands(this, frameState);

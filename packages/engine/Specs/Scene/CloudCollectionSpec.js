@@ -603,6 +603,22 @@ describe(
       expectBoundingVolume(new Cartesian3(0.0, 0.0, 10.0), 5.0);
     });
 
+    it("only recomputes the bounding volume when a position or scale changes", function () {
+      const c = clouds.add();
+      scene.renderForSpecs();
+      c.position = new Cartesian3(1.0, 0.0, 0.0);
+      scene.renderForSpecs();
+
+      spyOn(BoundingSphere, "fromPoints").and.callThrough();
+      c.brightness = 0.5;
+      scene.renderForSpecs();
+      expect(BoundingSphere.fromPoints).not.toHaveBeenCalled();
+
+      c.scale = new Cartesian2(2.0, 2.0);
+      scene.renderForSpecs();
+      expect(BoundingSphere.fromPoints).toHaveBeenCalledTimes(1);
+    });
+
     it("renders multiple collections without order independent translucency", function () {
       const s = createScene({ orderIndependentTranslucency: false });
       for (let i = 0; i < 2; ++i) {
