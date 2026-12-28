@@ -417,7 +417,7 @@ describe(
 
         // Look along the local x axis, through the half of the box with y > 0
         const direction = Cartesian3.normalize(
-          new Cartesian3(1.0, 0.02, 0.0),
+          new Cartesian3(1.0, -0.02, 0.0),
           new Cartesian3(),
         );
         scene.camera.setView({
