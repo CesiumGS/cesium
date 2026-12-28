@@ -15,7 +15,9 @@ import {
   Material,
   PolylineCollection,
   SceneMode,
+  Transforms,
 } from "../../index.js";
+import createCanvas from "../../../../Specs/createCanvas.js";
 import createScene from "../../../../Specs/createScene.js";
 
 describe(
@@ -1592,6 +1594,82 @@ describe(
 
       p1.width = 1;
       expect(scene).notToRender([0, 0, 0, 255]);
+    });
+
+    describe("keeps its width", function () {
+      const size = 200;
+      let wideScene;
+
+      beforeAll(function () {
+        wideScene = createScene({ canvas: createCanvas(size, size) });
+        wideScene.primitives.destroyPrimitives = false;
+      });
+
+      afterAll(function () {
+        wideScene.destroyForSpecs();
+      });
+
+      afterEach(function () {
+        wideScene.primitives.removeAll();
+      });
+
+      // Draws lines given in meters east, north, and up, seen from straight above.
+      function drawnPixels(lines) {
+        const toFixedFrame = Transforms.eastNorthUpToFixedFrame(
+          Cartesian3.fromDegrees(0.0, 0.0),
+        );
+        polylines.removeAll();
+        lines.forEach(function (line) {
+          polylines.add({
+            width: 4,
+            positions: line.map(function (position) {
+              return Matrix4.multiplyByPoint(
+                toFixedFrame,
+                Cartesian3.fromArray(position),
+                new Cartesian3(),
+              );
+            }),
+          });
+        });
+        wideScene.primitives.add(polylines);
+        wideScene.camera.lookAtTransform(
+          toFixedFrame,
+          new HeadingPitchRange(0.0, -CesiumMath.PI_OVER_TWO, 100.0),
+        );
+        wideScene.renderForSpecs();
+        const pixels = wideScene.context.readPixels();
+        let count = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          count += pixels[i] > 127 ? 1 : 0;
+        }
+        return count;
+      }
+
+      it("where it doubles back", function () {
+        const start = [-40.0, 0.0, 0.0];
+        const turn = [40.0, 4.0, 0.0];
+        const end = [-40.0, 8.0, 0.0];
+        const expected = drawnPixels([
+          [start, turn],
+          [turn, end],
+        ]);
+        expect(drawnPixels([[start, turn, end]])).toBeGreaterThan(
+          expected * 0.98,
+        );
+      });
+
+      it("where a vertical segment is seen from above", function () {
+        for (let i = 0; i < 24; i++) {
+          const angle = CesiumMath.toRadians(i * 15.0 + 4.0);
+          const start = [0.0, 0.0, 0.0];
+          const end = [30.0 * Math.cos(angle), 30.0 * Math.sin(angle), 0.0];
+          const above = [0.0, 0.0, 0.3];
+          const expected = drawnPixels([[start, end]]);
+          expect(drawnPixels([[above, start, end]])).toBeGreaterThan(
+            expected * 0.98,
+          );
+        }
+      });
     });
 
     it("renders with model matrix", function () {
