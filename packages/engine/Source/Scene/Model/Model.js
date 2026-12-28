@@ -40,6 +40,7 @@ import GeoJsonLoader from "./GeoJsonLoader.js";
 import I3dmLoader from "./I3dmLoader.js";
 import ModelAnimationCollection from "./ModelAnimationCollection.js";
 import ModelFeatureTable from "./ModelFeatureTable.js";
+import ModelGpuResources from "./ModelGpuResources.js";
 import ModelSceneGraph from "./ModelSceneGraph.js";
 import ModelStatistics from "./ModelStatistics.js";
 import ModelType from "./ModelType.js";
@@ -224,6 +225,7 @@ function Model(options) {
    * @private
    */
   this._loader = options.loader;
+  this._gpuResources = undefined;
   this._resource = options.resource;
 
   /**
@@ -2166,6 +2168,10 @@ Model.prototype.update = function (frameState) {
       this._rejectLoad = this._rejectLoad && this._rejectLoad(error);
     }
 
+    this._gpuResources = new ModelGpuResources({
+      modelSource: this._loader,
+    });
+
     const structuralMetadata = components.structuralMetadata;
     if (
       defined(structuralMetadata) &&
@@ -2176,7 +2182,7 @@ Model.prototype.update = function (frameState) {
 
     const sceneGraph = new ModelSceneGraph({
       model: this,
-      modelComponents: components,
+      modelComponents: this._gpuResources.components,
     });
 
     this._sceneGraph = sceneGraph;
@@ -3215,6 +3221,8 @@ Model.prototype.destroy = function () {
   if (defined(loader)) {
     loader.destroy();
   }
+
+  this._gpuResources = this._gpuResources && this._gpuResources.destroy();
 
   const featureTables = this._featureTables;
   if (defined(featureTables)) {
