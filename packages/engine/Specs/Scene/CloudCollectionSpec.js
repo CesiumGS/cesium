@@ -1,4 +1,5 @@
 import {
+  BoundingSphere,
   Cartesian2,
   Cartesian3,
   Color,
@@ -565,6 +566,60 @@ describe(
         expect(command.owner).toBe(clouds);
         expect(defined(clouds._noiseTexture)).toEqual(true);
       });
+    });
+
+    it("bounds the draw command by the clouds", function () {
+      function expectBoundingVolume(center, radius) {
+        scene.renderForSpecs();
+        const { boundingVolume } = clouds._colorCommands[0];
+        expect(boundingVolume).toEqualEpsilon(
+          new BoundingSphere(center, radius),
+          CesiumMath.EPSILON10,
+        );
+      }
+
+      const c1 = clouds.add({
+        position: Cartesian3.ZERO,
+        scale: new Cartesian2(6.0, 8.0),
+      });
+      expectBoundingVolume(Cartesian3.ZERO, 5.0);
+
+      const c2 = clouds.add({
+        position: new Cartesian3(0.0, 20.0, 0.0),
+        scale: new Cartesian2(3.0, 4.0),
+      });
+      expectBoundingVolume(new Cartesian3(0.0, 10.0, 0.0), 15.0);
+
+      c2.position = new Cartesian3(0.0, 40.0, 0.0);
+      expectBoundingVolume(new Cartesian3(0.0, 20.0, 0.0), 25.0);
+
+      c2.scale = new Cartesian2(12.0, 16.0);
+      expectBoundingVolume(new Cartesian3(0.0, 20.0, 0.0), 30.0);
+
+      clouds.remove(c2);
+      expectBoundingVolume(Cartesian3.ZERO, 5.0);
+
+      c1.position = new Cartesian3(0.0, 0.0, 10.0);
+      expectBoundingVolume(new Cartesian3(0.0, 0.0, 10.0), 5.0);
+    });
+
+    it("renders multiple collections without order independent translucency", function () {
+      const s = createScene({ orderIndependentTranslucency: false });
+      for (let i = 0; i < 2; ++i) {
+        const collection = s.primitives.add(
+          new CloudCollection({ debugBillboards: true }),
+        );
+        collection.add({ position: new Cartesian3(i, 0.0, 0.0) });
+      }
+      s.camera.position = new Cartesian3(10.0, 0.0, 0.0);
+      s.camera.direction = Cartesian3.negate(
+        Cartesian3.UNIT_X,
+        new Cartesian3(),
+      );
+      s.camera.up = Cartesian3.clone(Cartesian3.UNIT_Z);
+
+      expect(s).notToRender([0, 0, 0, 255]);
+      s.destroyForSpecs();
     });
 
     it("does not render if show is false", function () {

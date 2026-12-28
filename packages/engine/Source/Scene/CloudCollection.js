@@ -1,4 +1,6 @@
 import {
+  BoundingSphere,
+  Cartesian2,
   Cartesian3,
   Check,
   Color,
@@ -201,6 +203,7 @@ function CloudCollection(options) {
   this.show = options.show ?? true;
 
   this._colorCommands = [];
+  this._boundingVolume = new BoundingSphere();
 
   /**
    * This property is for debugging only; it is not for production use nor is it optimized.
@@ -764,6 +767,25 @@ function createNoiseTexture(cloudCollection, frameState, vsSource, fsSource) {
   that._loading = true;
 }
 
+function updateBoundingVolume(cloudCollection) {
+  const clouds = cloudCollection._clouds;
+  const boundingVolume = BoundingSphere.fromPoints(
+    clouds.map((cloud) => cloud.position),
+    cloudCollection._boundingVolume,
+  );
+
+  // Clouds are billboards that always face the camera, so half the diagonal
+  // of the largest one covers them from every direction.
+  let maximumDiagonal = 0.0;
+  for (let i = 0; i < clouds.length; ++i) {
+    maximumDiagonal = Math.max(
+      maximumDiagonal,
+      Cartesian2.magnitude(clouds[i].scale),
+    );
+  }
+  boundingVolume.radius += maximumDiagonal * 0.5;
+}
+
 function createVertexArray(cloudCollection, frameState) {
   const that = cloudCollection;
   const context = frameState.context;
@@ -785,6 +807,7 @@ function createVertexArray(cloudCollection, frameState) {
 
     // Different cloud collections share the same index buffer.
     that._vaf.commit(getIndexBuffer(context));
+    updateBoundingVolume(that);
   }
 }
 
@@ -805,6 +828,7 @@ function updateClouds(cloudCollection, frameState) {
 
   if (properties[POSITION_INDEX] || properties[SCALE_INDEX]) {
     writers.push(writePositionAndScale);
+    updateBoundingVolume(that);
   }
 
   if (properties[SHOW_INDEX] || properties[BRIGHTNESS_INDEX]) {
@@ -923,6 +947,7 @@ function createDrawCommands(cloudCollection, frameState) {
       }
       command.pass = Pass.TRANSLUCENT;
       command.owner = cloudCollection;
+      command.boundingVolume = that._boundingVolume;
       command.uniformMap = uniforms;
       command.count = va[i].indicesCount;
       command.vertexArray = va[i].va;
