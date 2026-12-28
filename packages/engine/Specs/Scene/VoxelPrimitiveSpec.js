@@ -1,6 +1,8 @@
 import { Cartesian3, Matrix4, clone } from "@cesium/core";
 import {
   Cesium3DTilesVoxelProvider,
+  ClippingPlane,
+  ClippingPlaneCollection,
   CustomShader,
   VoxelBoxShape,
   VoxelCylinderShape,
@@ -380,6 +382,82 @@ describe(
       );
 
       scene.renderForSpecs();
+    });
+
+    describe("clipping planes", function () {
+      let primitive;
+
+      beforeEach(async function () {
+        const boxProvider = await Cesium3DTilesVoxelProvider.fromUrl(
+          "./Data/Cesium3DTiles/Voxel/VoxelBox3DTiles/tileset.json",
+        );
+        // The box spans x = 9 to x = 11 in world coordinates
+        primitive = new VoxelPrimitive({
+          provider: boxProvider,
+          modelMatrix: Matrix4.fromTranslation(new Cartesian3(10, 0, 0)),
+          customShader: new CustomShader({
+            fragmentShaderText: `void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material)
+{
+    material.diffuse = vec3(1.0);
+    material.alpha = 1.0;
+}`,
+          }),
+        });
+        scene.primitives.add(primitive);
+
+        scene.camera.setView({
+          destination: new Cartesian3(5, 0.1, 0.1),
+          orientation: {
+            direction: Cartesian3.UNIT_X,
+            up: Cartesian3.UNIT_Z,
+          },
+        });
+
+        await pollToPromise(() => {
+          scene.renderForSpecs();
+          const traversal = primitive._traversal;
+          return traversal.isRenderable(traversal.rootNode);
+        });
+      });
+
+      function verifyClipping(planeCount, unionClippingRegions) {
+        expect(scene).toRender([255, 255, 255, 255]);
+
+        const planes = [];
+        for (let i = 0; i < planeCount; i++) {
+          planes.push(new ClippingPlane(Cartesian3.UNIT_X, 0.0));
+        }
+        const clippingPlanes = new ClippingPlaneCollection({
+          planes,
+          unionClippingRegions,
+        });
+        primitive.clippingPlanes = clippingPlanes;
+
+        // Planes at x = 0 and x = 8, in front of the box
+        expect(scene).toRender([0, 0, 0, 255]);
+        clippingPlanes.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(8, 0, 0),
+        );
+        expect(scene).toRender([0, 0, 0, 255]);
+
+        // Plane at x = 12, behind the box
+        clippingPlanes.modelMatrix = Matrix4.fromTranslation(
+          new Cartesian3(12, 0, 0),
+        );
+        expect(scene).toRender([255, 255, 255, 255]);
+      }
+
+      it("applies model matrices to a single plane", function () {
+        verifyClipping(1, false);
+      });
+
+      it("applies model matrices to an intersection of planes", function () {
+        verifyClipping(2, false);
+      });
+
+      it("applies model matrices to a union of planes", function () {
+        verifyClipping(2, true);
+      });
     });
 
     it("accepts a new Custom Shader", async function () {
