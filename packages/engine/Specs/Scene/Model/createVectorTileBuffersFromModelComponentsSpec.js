@@ -362,6 +362,40 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     expect(polygon.featureId).toBe(5);
   });
 
+  it("reads the holes of each polygon from CESIUM_mesh_vector", function () {
+    const square = [0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 4.0, 4.0, 0.0, 0.0, 4.0, 0.0];
+    const hole = [1.0, 1.0, 0.0, 2.0, 1.0, 0.0, 1.0, 2.0, 0.0];
+    const primitive = createPrimitive({
+      primitiveType: PrimitiveType.TRIANGLES,
+      positions: new Float32Array([...square, ...square, ...hole, ...hole]),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]),
+      vector: {
+        vector: true,
+        count: 2,
+        polygonAttributeOffsets: new Uint32Array([0, 4]),
+        polygonIndicesOffsets: new Uint32Array([0, 6]),
+        polygonHoleCounts: new Uint32Array([0, 2]),
+        polygonHoleOffsets: new Uint32Array([8, 11]),
+      },
+      featureIds: new Uint16Array(14).fill(5),
+    });
+
+    const node = new ModelComponents.Node();
+    node.primitives.push(primitive);
+
+    const { collections } = createVectorTileBuffersFromModelComponents(
+      mockTileContent,
+      createComponents(node),
+    );
+
+    const polygon = new BufferPolygon();
+    collections[0].get(0, polygon);
+    expect(polygon.holeCount).toBe(0);
+
+    collections[0].get(1, polygon);
+    expect(Array.from(polygon.getHoles())).toEqual([4, 7]);
+  });
+
   it("creates polygon collections with holes from EXT_mesh_polygon", function () {
     // prettier-ignore
     const loopIndices = new Uint32Array([

@@ -21,9 +21,11 @@
 - Added `Model.nodes`, `Model.rootNodes`, `ModelNode.parent`, and `ModelNode.children` to facilitate traversal of the glTF node hierarchy in the Model class. This now includes unnamed nodes, as well. Also added `ModelNode.computeWorldMatrix` to get a node's local-to-world transform. [#13970](https://github.com/CesiumGS/cesium/pull/13970)
 - Added `ModelPrimitive` and `ModelNode.primitives` for programmatic access to a model's primitives, including a per-primitive `show` flag. [#13971](https://github.com/CesiumGS/cesium/pull/13971)
 - Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
+- Added support for the `3DTILES_content_conditional` extension. [#12977](https://github.com/CesiumGS/cesium/pull/12977)
 
 #### Fixes :wrench:
 
+- Fixed `MVTDataProvider` polygons with holes being draped with the holes of other polygons, which drew spurious wedges and bands over terrain. [#14201](https://github.com/CesiumGS/cesium/pull/14201)
 - Fixed `Scene.pickPosition` re-executing stale rendering commands with `Scene.pickTranslucentDepth` enabled, which could cause errors when those commands used destroyed resources. [#13979](https://github.com/CesiumGS/cesium/pull/13979)
 - Fixed 3D Tiles replacement refinement so that empty tiles no longer block a parent tile from refining. This was previously limited to vector tilesets. [#12683](https://github.com/CesiumGS/cesium/issues/12683)
 - Fixed camera controllers continuing to move with leftover inertia after being re-enabled, and `HybridScreenSpacePanCameraController.enabled` not enabling or disabling the map and elevator controllers it switches between. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
