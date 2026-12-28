@@ -1023,7 +1023,7 @@ describe(
 
       // Renders one frame and expects every terrain tile drawn in it to have its
       // vector data. Returns the tiles that were drawn with draped vectors.
-      function renderAndGetDrapedTiles() {
+      function renderAndExpectDrapedTiles() {
         scene.renderForSpecs();
 
         // The last command of a tile is the one that composites vectors.
@@ -1063,7 +1063,7 @@ describe(
         const surface = scene.globe._surface;
         let drapedTileCount = 0;
         await pollToPromise(function () {
-          drapedTileCount += renderAndGetDrapedTiles().length;
+          drapedTileCount += renderAndExpectDrapedTiles().length;
           return (
             surface._tileLoadQueueHigh.length === 0 &&
             surface._tileLoadQueueMedium.length === 0 &&
@@ -1072,6 +1072,8 @@ describe(
           );
         });
 
+        // A tile drawn without its vector data fails the expectations in
+        // renderAndExpectDrapedTiles. This only checks that some tile was draped.
         expect(drapedTileCount).toBeGreaterThan(0);
       });
 
@@ -1096,7 +1098,7 @@ describe(
 
         // Zoom back out to the coarse tiles, which are still loaded.
         scene.camera.setView({ destination: cameraDestination });
-        const returningTiles = renderAndGetDrapedTiles().filter((tile) =>
+        const returningTiles = renderAndExpectDrapedTiles().filter((tile) =>
           releasedTiles.has(tile),
         );
         expect(returningTiles.length).toBeGreaterThan(0);
@@ -1125,7 +1127,7 @@ describe(
         addDrapedLine(0.02);
         scene.camera.setView({ destination: cameraDestination });
         const bakedVectorData = new Map();
-        for (const tile of renderAndGetDrapedTiles()) {
+        for (const tile of renderAndExpectDrapedTiles()) {
           if (tilesWithoutVectorData.has(tile)) {
             bakedVectorData.set(tile, tile.data.vectorData);
           }
