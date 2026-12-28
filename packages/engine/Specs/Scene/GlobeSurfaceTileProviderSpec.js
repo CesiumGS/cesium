@@ -1083,15 +1083,23 @@ describe(
         scene.camera.setView({ destination: zoomedInDestination });
         await updateUntilDone(scene.globe);
 
+        const bakedTiles = new Set();
+        scene.globe._surface.forEachLoadedTile(function (tile) {
+          if (defined(tile.data?.vectorData)) {
+            bakedTiles.add(tile);
+          }
+        });
+
         // Changing the draped vectors, as a vector tileset does whenever its level of
         // detail changes, releases the vector data of every tile that is not drawn.
         addDrapedLine(0.01);
         scene.renderForSpecs();
         scene.renderForSpecs();
 
+        // Only tiles that had vector data and lost it, not tiles that were never baked.
         const releasedTiles = new Set();
         scene.globe._surface.forEachLoadedTile(function (tile) {
-          if (!defined(tile.data?.vectorData)) {
+          if (bakedTiles.has(tile) && !defined(tile.data?.vectorData)) {
             releasedTiles.add(tile);
           }
         });
