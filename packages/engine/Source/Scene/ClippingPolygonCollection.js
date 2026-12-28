@@ -404,8 +404,8 @@ function hideBufferPolygon(collection, entry) {
 
 /**
  * Adds the specified {@link ClippingPolygon} to the collection to be used to selectively disable rendering
- * on the inside of each polygon. Use {@link ClippingPolygonCollection#unionClippingRegions} to modify
- * how modify the clipping behavior of multiple polygons.
+ * on the inside of each polygon. Use {@link ClippingPolygonCollection#inverse} to
+ * disable rendering outside of all polygons instead.
  *
  * @param {ClippingPolygon} polygon The ClippingPolygon to add to the collection.
  * @returns {ClippingPolygon} The added ClippingPolygon.

@@ -94,7 +94,7 @@ Object.defineProperties(WallGraphics.prototype, {
 
   /**
    * Gets or sets the Property specifying an array of heights to be used for the bottom of the wall instead of the surface of the globe.
-   * If defined, the array must be the same length as {@link Wall#positions}.
+   * If defined, the array must be the same length as {@link WallGraphics#positions}.
    * @memberof WallGraphics.prototype
    * @type {Property|undefined}
    */
@@ -102,7 +102,7 @@ Object.defineProperties(WallGraphics.prototype, {
 
   /**
    * Gets or sets the Property specifying an array of heights to be used for the top of the wall instead of the height of each position.
-   * If defined, the array must be the same length as {@link Wall#positions}.
+   * If defined, the array must be the same length as {@link WallGraphics#positions}.
    * @memberof WallGraphics.prototype
    * @type {Property|undefined}
    */

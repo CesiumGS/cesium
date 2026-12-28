@@ -144,7 +144,7 @@ function CompositeEntityCollection(collections, owner) {
 Object.defineProperties(CompositeEntityCollection.prototype, {
   /**
    * Gets the event that is fired when entities are added or removed from the collection.
-   * The generated event is a {@link EntityCollection.collectionChangedEventCallback}.
+   * The generated event is a {@link EntityCollection.CollectionChangedEventCallback}.
    * @memberof CompositeEntityCollection.prototype
    * @readonly
    * @type {Event}

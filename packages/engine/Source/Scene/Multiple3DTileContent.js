@@ -306,8 +306,7 @@ class Multiple3DTileContent {
 
   /**
    * Request the inner contents of this <code>Multiple3DTileContent</code>. This must be called once a frame until
-   * {@link Multiple3DTileContent#contentsFetchedPromise} is defined. This promise
-   * becomes available as soon as all requests are scheduled.
+   * it returns a promise, which happens as soon as all requests are scheduled.
    * <p>
    * This method also updates the tile statistics' pending request count if the
    * requests are successfully scheduled.

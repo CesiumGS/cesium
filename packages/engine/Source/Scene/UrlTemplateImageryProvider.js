@@ -133,7 +133,7 @@ const pickFeaturesTags = combine(tags, {
  *        {@link UrlTemplateImageryProvider#pickFeatures} will immediately return undefined (indicating no pickable
  *        features) without communicating with the server.  Set this property to false if you know your data
  *        source does not support picking features or if you don't want this provider's features to be pickable. Note
- *        that this can be dynamically overridden by modifying the {@link UriTemplateImageryProvider#enablePickFeatures}
+ *        that this can be dynamically overridden by modifying the {@link UrlTemplateImageryProvider#enablePickFeatures}
  *        property.
  * @property {TileDiscardPolicy} [tileDiscardPolicy] A policy for discarding tile images according to some criteria
  * @property {object} [customTags] Allow to replace custom keywords in the URL template. The object must have strings as keys and functions as values.

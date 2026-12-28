@@ -41,7 +41,7 @@ import Credit from "../Core/Credit.js";
  * A {@link Panorama} that displays imagery in cube map format in a scene.
  * <p>
  * This is only supported in 3D.  The cube map panorama is faded out when morphing to 2D or Columbus view.  The size of
- * the cube map panorama must not exceed {@link Scene#maximumSkyBoxSize}.
+ * the cube map panorama must not exceed {@link Scene#maximumCubeMapSize}.
  * </p>
  *
  * @alias CubeMapPanorama
