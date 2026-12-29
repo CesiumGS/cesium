@@ -540,7 +540,11 @@ class VectorGltf3DTileContent {
   static fromBuffers(tileset, tile, resource, geometry) {
     const content = new VectorGltf3DTileContent(tileset, tile, resource);
     content._batchTables = [
-      new VectorPropertyTable(geometry.properties, geometry.propertyBytes),
+      new VectorPropertyTable(
+        geometry.properties,
+        geometry.propertyTypes,
+        geometry.propertyBytes,
+      ),
     ];
 
     const features = new Map();

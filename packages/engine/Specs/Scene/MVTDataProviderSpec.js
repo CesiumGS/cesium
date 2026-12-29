@@ -128,6 +128,50 @@ describe(
       expect(content.isDestroyed()).toBe(true);
     });
 
+    it("preserves MVT column types and missing values across sparse features", async function () {
+      const layer = [
+        ...encodeString(1, "places"),
+        ...encodeString(3, "label"),
+        ...encodeString(3, "population"),
+        ...encodeString(3, "visible"),
+        ...encodeString(3, "mixed"),
+        ...encodeBytes(4, encodeString(1, "town")),
+        ...encodeBytes(4, encodeUInt(5, 7)),
+        ...encodeBytes(4, encodeUInt(7, 1)),
+      ];
+      for (const tags of [
+        [0, 0, 1, 1, 2, 2, 3, 1],
+        [3, 0],
+      ]) {
+        layer.push(
+          ...encodeBytes(2, [
+            ...encodeBytes(2, tags),
+            ...encodeUInt(3, 1),
+            ...encodeBytes(4, [9, 2, 2]),
+          ]),
+        );
+      }
+      const codec = Object.create(MVTDataProvider.prototype)._createCodec();
+      const content = await codec.createContent(
+        { _featureLayers: new FeatureLayerCollection() },
+        {},
+        new Resource("https://example.invalid/1/0/0.pbf"),
+        encodeTile([layer]),
+      );
+      const first = content.getFeature(0, 0);
+      const second = content.getFeature(1, 0);
+      expect(first.getProperty("mixed")).toBe("7");
+      expect(second.getProperty("mixed")).toBe("town");
+      expect(second.getPropertyIds()).toEqual(first.getPropertyIds());
+      expect(second.hasProperty("population")).toBe(true);
+      expect(second.getProperty("population")).toBeNaN();
+      expect(second.getProperty("visible")).toBe(false);
+      expect(second.getProperty("label")).toBe("");
+      expect(second.hasProperty("unknown")).toBe(false);
+      expect(second.getProperty("unknown")).toBeUndefined();
+      content.destroy();
+    });
+
     it("distinguishes empty, undrawable and malformed worker results", async function () {
       const codec = Object.create(MVTDataProvider.prototype)._createCodec();
       const tileset = { _featureLayers: new FeatureLayerCollection() };

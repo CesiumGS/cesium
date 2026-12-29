@@ -14,7 +14,7 @@ import BufferPolygonCollection from "./BufferPolygonCollection.js";
 import BufferPoint from "./BufferPoint.js";
 import BufferPolyline from "./BufferPolyline.js";
 import BufferPolygon from "./BufferPolygon.js";
-import { estimatePropertiesByteLength } from "./VectorPropertyTable.js";
+import { analyzeVectorProperties } from "./VectorPropertyTable.js";
 import WebMercatorTilingScheme from "../Core/WebMercatorTilingScheme.js";
 
 /** @ignore */
@@ -92,6 +92,7 @@ const tilingScheme = new WebMercatorTilingScheme();
  * @property {Cartesian3} origin
  * @property {PackedLayerCollection[]} collections
  * @property {Array<Record<string, *>>} properties
+ * @property {Map<string, string>} propertyTypes
  * @property {number} propertyBytes
  * @property {string[]} layerNames
  * @ignore
@@ -324,7 +325,7 @@ function buildVectorTileBuffers(decoded, tileCoordinates, options) {
     collections,
     properties,
     layerNames,
-    propertyBytes: estimatePropertiesByteLength(properties),
+    ...analyzeVectorProperties(properties),
   };
 }
 

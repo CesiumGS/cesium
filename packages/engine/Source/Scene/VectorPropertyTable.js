@@ -13,11 +13,12 @@ import { defined } from "@cesium/core";
 class VectorPropertyTable {
   /**
    * @param {Array<Object.<string, *>|null>} properties Feature properties, indexed by feature ID.
-   * @param {number} [byteLength] Precomputed by the tile worker.
+   * @param {Map<string, string>} propertyTypes Tile-wide column types inferred by the worker.
+   * @param {number} byteLength Estimated binary property payload.
    */
-  constructor(properties, byteLength = undefined) {
+  constructor(properties, propertyTypes, byteLength) {
     this._properties = properties;
-    /** @type {number|undefined} */
+    this._propertyTypes = propertyTypes;
     this._byteLength = byteLength;
   }
 
@@ -30,9 +31,6 @@ class VectorPropertyTable {
    * @type {number}
    */
   get batchTableByteLength() {
-    if (!defined(this._byteLength)) {
-      this._byteLength = estimatePropertiesByteLength(this._properties);
-    }
     return this._byteLength;
   }
 
@@ -42,8 +40,7 @@ class VectorPropertyTable {
    * @returns {boolean}
    */
   hasProperty(featureId, name) {
-    const props = this._properties[featureId];
-    return defined(props) && name in props;
+    return this._propertyTypes.has(name);
   }
 
   /**
@@ -52,7 +49,21 @@ class VectorPropertyTable {
    * @returns {*}
    */
   getProperty(featureId, name) {
-    return this._properties[featureId]?.[name];
+    // Match the column defaults in buildVectorGltfFromMVT without expanding
+    // every sparse row or serializing the metadata to GLB.
+    const row = this._properties[featureId];
+    const value =
+      defined(row) && Object.hasOwn(row, name) ? row[name] : undefined;
+    switch (this._propertyTypes.get(name)) {
+      case "SCALAR":
+        return Number.isFinite(value) ? value : Number.NaN;
+      case "BOOLEAN":
+        return Boolean(value);
+      case "STRING":
+        return String(value ?? "");
+      default:
+        return undefined;
+    }
   }
 
   /**
@@ -82,11 +93,8 @@ class VectorPropertyTable {
   getPropertyIds(featureId, results) {
     results = results ?? [];
     results.length = 0;
-    const props = this._properties[featureId];
-    if (defined(props)) {
-      for (const name of Object.keys(props)) {
-        results.push(name);
-      }
+    for (const name of this._propertyTypes.keys()) {
+      results.push(name);
     }
     return results;
   }
@@ -123,10 +131,10 @@ class VectorPropertyTable {
  * string and offset encoding as the glTF metadata path.
  *
  * @param {Array<Object.<string, *>|null>} properties
- * @returns {number} The estimated byte length.
+ * @returns {{propertyTypes: Map<string, string>, propertyBytes: number}}
  * @private
  */
-function estimatePropertiesByteLength(properties) {
+function analyzeVectorProperties(properties) {
   /** @type {Map<string, string>} */
   const propertyTypes = new Map();
   for (const props of properties) {
@@ -184,8 +192,8 @@ function estimatePropertiesByteLength(properties) {
       byteLength += size;
     }
   }
-  return byteLength;
+  return { propertyTypes, propertyBytes: byteLength };
 }
 
 export default VectorPropertyTable;
-export { estimatePropertiesByteLength };
+export { analyzeVectorProperties };
