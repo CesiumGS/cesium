@@ -548,6 +548,124 @@ describe("Core/VectorProvider", function () {
     expect(provider.isTileDirty(xy.x, xy.y, level)).toBe(true);
   });
 
+  it("marks overlapping tiles dirty when a later tile request picks up a collection's change", function () {
+    const provider = new VectorProvider({ tilingScheme });
+    const collection = createPolylineCollection();
+    provider.markForFrame(collection, 0, collection.heightReference);
+
+    const xy = tilingScheme.positionToTileXY(lineMidpoint, level);
+    provider.requestTileData(
+      xy.x,
+      xy.y,
+      level,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+    provider.makeClean();
+
+    // Restyle the polyline, then bake another tile before the next update, as
+    // a terrain tile does when it is first drawn after styles were applied.
+    collection
+      .get(0, new BufferPolyline())
+      .setMaterial(new BufferPolylineMaterial({ width: 8.0 }));
+    const detailXY = tilingScheme.positionToTileXY(lineMidpoint, level + 1);
+    provider.requestTileData(
+      detailXY.x,
+      detailXY.y,
+      level + 1,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+
+    provider.update();
+    expect(provider.isTileDirty(xy.x, xy.y, level)).toBe(true);
+  });
+
+  it("reports only a tile baked before a collection's change as stale", function () {
+    const provider = new VectorProvider({ tilingScheme });
+    const collection = createPolylineCollection();
+    provider.markForFrame(collection, 0, collection.heightReference);
+
+    const xy = tilingScheme.positionToTileXY(lineMidpoint, level);
+    const bakedBefore = provider.requestTileData(
+      xy.x,
+      xy.y,
+      level,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+    provider.makeClean();
+
+    collection
+      .get(0, new BufferPolyline())
+      .setMaterial(new BufferPolylineMaterial({ width: 8.0 }));
+    const detailXY = tilingScheme.positionToTileXY(lineMidpoint, level + 1);
+    const bakedAfter = provider.requestTileData(
+      detailXY.x,
+      detailXY.y,
+      level + 1,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+
+    // Both tiles overlap the changed region.
+    provider.update();
+    expect(provider.isTileDirty(xy.x, xy.y, level)).toBe(true);
+    expect(provider.isTileDirty(detailXY.x, detailXY.y, level + 1)).toBe(true);
+
+    expect(
+      provider.isTileDataStale(bakedBefore, HeightReference.CLAMP_TO_TERRAIN),
+    ).toBe(true);
+    expect(
+      provider.isTileDataStale(bakedAfter, HeightReference.CLAMP_TO_TERRAIN),
+    ).toBe(false);
+  });
+
+  it("keeps data baked from only the collections marked this frame current once the others are pruned", function () {
+    const provider = new VectorProvider({ tilingScheme });
+    const outgoing = createPolylineCollection();
+    const incoming = createPolylineCollection();
+    provider.markForFrame(outgoing, 0, outgoing.heightReference);
+
+    // The outgoing collection is no longer marked, but is only pruned when the
+    // next frame begins.
+    provider.update(1);
+    provider.markForFrame(incoming, 1, incoming.heightReference);
+
+    const xy = tilingScheme.positionToTileXY(lineMidpoint, level);
+    const bakedFromAll = provider.requestTileData(
+      xy.x,
+      xy.y,
+      level,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+    );
+    const bakedFromMarked = provider.requestTileData(
+      xy.x,
+      xy.y,
+      level,
+      context,
+      HeightReference.CLAMP_TO_TERRAIN,
+      true,
+    );
+    expect(bakedFromAll.collectionVersions.has(outgoing)).toBe(true);
+    expect(bakedFromMarked.collectionVersions.has(outgoing)).toBe(false);
+    expect(bakedFromMarked.collectionVersions.has(incoming)).toBe(true);
+
+    provider.update(2);
+    expect(provider.has(outgoing)).toBe(false);
+    expect(provider.isTileDirty(xy.x, xy.y, level)).toBe(true);
+    expect(
+      provider.isTileDataStale(bakedFromAll, HeightReference.CLAMP_TO_TERRAIN),
+    ).toBe(true);
+    expect(
+      provider.isTileDataStale(
+        bakedFromMarked,
+        HeightReference.CLAMP_TO_TERRAIN,
+      ),
+    ).toBe(false);
+  });
+
   it("marks a tile only a widened stroke reaches dirty", function () {
     const detailLevel = 10;
     const provider = new VectorProvider({ tilingScheme });

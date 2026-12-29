@@ -124,7 +124,7 @@ class RequestHandle {
    * the given resource.
    *
    * @param {Resource} resource The resource
-   * @param {Function} priorityFunction The priority function that
+   * @param {Request.PriorityCallback} priorityFunction The priority function that
    * will be passed to the 'Request' objects that are created
    * internally.
    */
@@ -181,7 +181,7 @@ class RequestHandle {
      * The priority function that will be passed to the 'Request' objects
      * that are created internally.
      *
-     * @type {Function}
+     * @type {Request.PriorityCallback}
      * @readonly
      */
     this._priorityFunction = priorityFunction;
