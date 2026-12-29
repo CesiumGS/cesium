@@ -1,3 +1,5 @@
+// @ts-check
+
 import ComponentDatatype from "./ComponentDatatype.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
@@ -101,9 +103,9 @@ class ShowGeometryInstanceAttribute {
     //>>includeEnd('debug');
 
     if (!defined(result)) {
-      return new Uint8Array([show]);
+      return new Uint8Array([Number(show)]);
     }
-    result[0] = show;
+    result[0] = Number(show);
     return result;
   }
 }

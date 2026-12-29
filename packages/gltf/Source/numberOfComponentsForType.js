@@ -1,5 +1,3 @@
-// @ts-check
-
 /**
  * Utility function for retrieving the number of components in a given type.
  *

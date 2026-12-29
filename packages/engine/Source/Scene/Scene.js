@@ -3714,7 +3714,7 @@ function updateVectorProvider(scene, frameState) {
   markVectorCollections(scene._primitives, vectorProvider, frameNumber);
 
   if (frameState.passes.render) {
-    // Surfaces bake draped collections as a frame begins, so changes made during it show next frame.
+    // Surfaces baked before a change only re-bake next frame, so changes made during this one show then.
     frameState.afterRender.push(() =>
       vectorProvider.changedDuringFrame(frameNumber),
     );

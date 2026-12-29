@@ -1,5 +1,3 @@
-// @ts-check
-
 import { defined } from "@cesium/core";
 
 /** @import { ForEachElementHandler } from "./ForEachElementHandler.js"; */

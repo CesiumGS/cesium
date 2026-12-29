@@ -1,5 +1,3 @@
-// @ts-check
-
 export { default as addDefaults } from "./Source/addDefaults.js";
 export { default as addPipelineExtras } from "./Source/addPipelineExtras.js";
 export { default as constructBoundingVolumeJson } from "./Source/constructBoundingVolumeJson.js";

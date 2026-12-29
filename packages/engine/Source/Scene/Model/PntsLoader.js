@@ -166,44 +166,39 @@ class PntsLoader extends ResourceLoader {
   }
 }
 
-function decodeDraco(loader, context) {
+async function decodeDraco(loader, context) {
   const parsedContent = loader._parsedContent;
   const draco = parsedContent.draco;
 
-  let decodePromise;
-  if (!defined(draco)) {
-    // The draco extension wasn't present,
-    decodePromise = Promise.resolve();
-  } else {
-    decodePromise = DracoLoader.decodePointCloud(draco, context);
+  try {
+    let decodeDracoResult;
+    if (defined(draco)) {
+      decodeDracoResult = await DracoLoader.decodePointCloud(draco, () =>
+        loader.isDestroyed(),
+      );
+    }
+
+    if (loader.isDestroyed()) {
+      return;
+    }
+
+    if (defined(decodeDracoResult)) {
+      processDracoAttributes(loader, draco, decodeDracoResult);
+    }
+    makeComponents(loader, context);
+    loader._state = ResourceLoaderState.READY;
+    return loader;
+  } catch (error) {
+    if (loader.isDestroyed()) {
+      return;
+    }
+
+    loader.unload();
+    loader._state = ResourceLoaderState.FAILED;
+    const errorMessage = "Failed to load Draco pnts";
+    // This error will be thrown next time process is called;
+    loader._error = loader.getError(errorMessage, error);
   }
-
-  if (!defined(decodePromise)) {
-    // Could not schedule Draco decoding this frame.
-    return;
-  }
-
-  loader._decodePromise = decodePromise;
-  return decodePromise
-    .then(function (decodeDracoResult) {
-      if (loader.isDestroyed()) {
-        return;
-      }
-
-      if (defined(decodeDracoResult)) {
-        processDracoAttributes(loader, draco, decodeDracoResult);
-      }
-      makeComponents(loader, context);
-      loader._state = ResourceLoaderState.READY;
-      return loader;
-    })
-    .catch(function (error) {
-      loader.unload();
-      loader._state = ResourceLoaderState.FAILED;
-      const errorMessage = "Failed to load Draco pnts";
-      // This error will be thrown next time process is called;
-      loader._error = loader.getError(errorMessage, error);
-    });
 }
 
 function processDracoAttributes(loader, draco, result) {
