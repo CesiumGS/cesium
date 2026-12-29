@@ -8,6 +8,7 @@ import {
 import {
   Buffer,
   BufferUsage,
+  ModelGpuResources,
   ResourceCache,
   ShaderBuilder,
   VertexAttributeSemantic,
@@ -132,6 +133,9 @@ describe("Scene/Model/EdgeVisibilityPipelineStage", function () {
       },
       model: {
         _pipelineResources: [],
+        gpuResources: new ModelGpuResources({
+          modelSource: { components: {} },
+        }),
       },
     };
   }

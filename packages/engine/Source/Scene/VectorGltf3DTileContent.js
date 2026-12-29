@@ -748,7 +748,8 @@ function destroyStyledPrimitives(primitivesByCollection) {
  */
 function initializeVectorPrimitives(content) {
   // @ts-expect-error Requires Model conversion to ES6 class.
-  const components = content._model.sceneGraph.components;
+  const { gpuResources } = content._model;
+  const { components } = gpuResources;
 
   const axisCorrection = ModelUtility.getAxisCorrectionMatrix(
     components.upAxis,
@@ -764,7 +765,7 @@ function initializeVectorPrimitives(content) {
 
   const result = createVectorTileBuffersFromModelComponents(
     content,
-    components,
+    gpuResources,
   );
 
   content._collections = result.collections;

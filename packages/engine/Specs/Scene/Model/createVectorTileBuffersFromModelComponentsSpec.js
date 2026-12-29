@@ -9,6 +9,7 @@ import {
   BufferPolygon,
   BufferPolyline,
   ModelComponents,
+  ModelGpuResources,
   VertexAttributeSemantic,
   createVectorTileBuffersFromModelComponents,
 } from "../../../index.js";
@@ -75,11 +76,11 @@ function createPrimitive(options) {
   return primitive;
 }
 
-function createComponents(rootNode) {
+function createGpuResources(rootNode) {
   const components = new ModelComponents.Components();
   components.scene = new ModelComponents.Scene();
   components.scene.nodes.push(rootNode);
-  return components;
+  return new ModelGpuResources({ modelSource: { components: components } });
 }
 
 describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
@@ -115,7 +116,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections, collectionLocalMatrices } =
       createVectorTileBuffersFromModelComponents(
         mockTileContent,
-        createComponents(node),
+        createGpuResources(node),
       );
 
     expect(collections.length).toBe(2);
@@ -167,7 +168,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections, collectionLocalMatrices } =
       createVectorTileBuffersFromModelComponents(
         mockTileContent,
-        createComponents(node),
+        createGpuResources(node),
       );
 
     expect(collections.length).toBe(1);
@@ -214,7 +215,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
 
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
-      createComponents(node),
+      createGpuResources(node),
     );
 
     expect(collections.length).toBe(1);
@@ -284,7 +285,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
 
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
-      createComponents(node),
+      createGpuResources(node),
     );
 
     expect(collections.length).toBe(1);
@@ -343,7 +344,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
 
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
-      createComponents(node),
+      createGpuResources(node),
     );
 
     expect(collections.length).toBe(1);
@@ -385,7 +386,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
 
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
-      createComponents(node),
+      createGpuResources(node),
     );
 
     const polygon = new BufferPolygon();
@@ -444,7 +445,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
 
     const { collections } = createVectorTileBuffersFromModelComponents(
       mockTileContent,
-      createComponents(node),
+      createGpuResources(node),
     );
 
     expect(collections.length).toBe(1);
@@ -469,7 +470,7 @@ describe("Scene/Model/createVectorTileBuffersFromModelComponents", function () {
     const { collections, collectionLocalMatrices } =
       createVectorTileBuffersFromModelComponents(
         mockTileContent,
-        createComponents(node),
+        createGpuResources(node),
       );
 
     expect(collections).toEqual([]);

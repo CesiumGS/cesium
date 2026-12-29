@@ -23,7 +23,8 @@ import Cesium3DTileVectorFeature from "../Cesium3DTileVectorFeature.js";
 /** @import BufferPrimitive from "../BufferPrimitive.js"; */
 /** @import BufferPrimitiveCollection from "../BufferPrimitiveCollection.js"; */
 /** @import VectorGltf3DTileContent from "../VectorGltf3DTileContent.js"; */
-/** @import {Attribute, Components, Node, Polygon, Primitive, Vector} from "../ModelComponents.js"; */
+/** @import ModelGpuResources from "./ModelGpuResources.js"; */
+/** @import {Attribute, Node, Polygon, Primitive, Vector} from "../ModelComponents.js"; */
 
 /**
  * @typedef {object} VectorTileResult
@@ -44,13 +45,13 @@ const scratchPolygon = new BufferPolygon();
  * Creates vector buffers from model components.
  *
  * @param {VectorGltf3DTileContent} content
- * @param {Components} components
+ * @param {ModelGpuResources} gpuResources The GPU resources of the content's model, and its components.
  * @returns {VectorTileResult}
  *
  * @ignore
  */
-function createVectorTileBuffersFromModelComponents(content, components) {
-  const rootNodes = components.scene.nodes;
+function createVectorTileBuffersFromModelComponents(content, gpuResources) {
+  const rootNodes = gpuResources.components.scene.nodes;
 
   /** @type {VectorTileResult} */
   const result = {
@@ -62,7 +63,13 @@ function createVectorTileBuffersFromModelComponents(content, components) {
   };
 
   for (let i = 0; i < rootNodes.length; i++) {
-    appendNodeToBuffers(content, rootNodes[i], Matrix4.IDENTITY, result);
+    appendNodeToBuffers(
+      content,
+      rootNodes[i],
+      Matrix4.IDENTITY,
+      result,
+      gpuResources,
+    );
   }
 
   return result;
@@ -79,9 +86,10 @@ function getPrimitiveRestartIndex(indices) {
 
 /**
  * @param {Primitive} primitive
+ * @param {ModelGpuResources} gpuResources
  * @ignore
  */
-function gatherPrimitiveStats(primitive) {
+function gatherPrimitiveStats(primitive, gpuResources) {
   const stats = {
     pointPrimitiveCount: 0,
     pointVertexCount: 0,
@@ -103,7 +111,7 @@ function gatherPrimitiveStats(primitive) {
   const positionCount = positionAttribute.count;
 
   const indices = primitive.indices
-    ? ModelReader.readIndicesAsTypedArray(primitive.indices)
+    ? ModelReader.readIndicesAsTypedArray(primitive.indices, gpuResources)
     : undefined;
 
   if (primitiveType === PrimitiveType.POINTS) {
@@ -169,6 +177,7 @@ function getPrimitiveCount(indices) {
  * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
  * @param {number} collectionIndex
  * @param {Map<number, Cesium3DTileVectorFeature>} features
+ * @param {ModelGpuResources} gpuResources
  * @ignore
  */
 function appendPrimitiveToBuffers(
@@ -177,6 +186,7 @@ function appendPrimitiveToBuffers(
   collection,
   collectionIndex,
   features,
+  gpuResources,
 ) {
   const positionAttribute = ModelUtility.getAttributeBySemantic(
     primitive,
@@ -184,17 +194,25 @@ function appendPrimitiveToBuffers(
   );
   /** @type {TypedArray} */
   const collectionPositions =
-    positionAttribute.typedArray ??
+    gpuResources.getTypedArray(positionAttribute) ??
     (collection.positionNormalized
-      ? ModelReader.readAttributeAsRawCompactTypedArray(positionAttribute)
-      : ModelReader.readAttributeAsTypedArray(positionAttribute));
+      ? ModelReader.readAttributeAsRawCompactTypedArray(
+          positionAttribute,
+          gpuResources,
+        )
+      : ModelReader.readAttributeAsTypedArray(positionAttribute, gpuResources));
 
   /** @type {TypedArray} */
   const indices = primitive.indices
-    ? ModelReader.readIndicesAsTypedArray(primitive.indices)
+    ? ModelReader.readIndicesAsTypedArray(primitive.indices, gpuResources)
     : undefined;
 
-  const getFeature = createFeatureFactoryFn(content, primitive, features);
+  const getFeature = createFeatureFactoryFn(
+    content,
+    primitive,
+    features,
+    gpuResources,
+  );
 
   if (collection instanceof BufferPointCollection) {
     appendBufferPoints(
@@ -248,10 +266,11 @@ function appendPrimitiveToBuffers(
  * @param {VectorGltf3DTileContent} content
  * @param {Primitive} primitive
  * @param {Map<number, Cesium3DTileVectorFeature>} features
+ * @param {ModelGpuResources} gpuResources
  * @returns {FeatureFactoryFn}
  * @ignore
  */
-function createFeatureFactoryFn(content, primitive, features) {
+function createFeatureFactoryFn(content, primitive, features, gpuResources) {
   // @ts-expect-error Missing types.
   const label = content.tileset.featureIdLabel;
   const featureIdComponent = ModelUtility.getFeatureIdsByLabel(
@@ -271,8 +290,8 @@ function createFeatureFactoryFn(content, primitive, features) {
 
   /** @type {TypedArray} */
   const featureIdArray =
-    featureIdAttribute.typedArray ??
-    ModelReader.readAttributeAsTypedArray(featureIdAttribute);
+    gpuResources.getTypedArray(featureIdAttribute) ??
+    ModelReader.readAttributeAsTypedArray(featureIdAttribute, gpuResources);
 
   for (let i = 0; i < featureIdArray.length; i++) {
     const featureId = featureIdArray[i];
@@ -562,9 +581,16 @@ function appendBufferPolygons(
  * @param {Node} node
  * @param {Matrix4} parentTransform
  * @param {VectorTileResult} result
+ * @param {ModelGpuResources} gpuResources
  * @ignore
  */
-function appendNodeToBuffers(content, node, parentTransform, result) {
+function appendNodeToBuffers(
+  content,
+  node,
+  parentTransform,
+  result,
+  gpuResources,
+) {
   const localTransform = ModelUtility.getNodeTransform(node);
   const nodeTransform = Matrix4.multiplyTransformation(
     parentTransform,
@@ -580,7 +606,7 @@ function appendNodeToBuffers(content, node, parentTransform, result) {
     /** @type {BufferPrimitiveCollection<BufferPrimitive>} */
     let collection;
 
-    const stats = gatherPrimitiveStats(primitive);
+    const stats = gatherPrimitiveStats(primitive, gpuResources);
 
     const positionAttribute = ModelUtility.getAttributeBySemantic(
       primitive,
@@ -636,12 +662,19 @@ function appendNodeToBuffers(content, node, parentTransform, result) {
       collection,
       result.collections.length - 1,
       result.featuresByTableId.get(propertyTableId),
+      gpuResources,
     );
   }
 
   const children = node.children;
   for (let i = 0; i < children.length; i++) {
-    appendNodeToBuffers(content, children[i], nodeTransform, result);
+    appendNodeToBuffers(
+      content,
+      children[i],
+      nodeTransform,
+      result,
+      gpuResources,
+    );
   }
 }
 

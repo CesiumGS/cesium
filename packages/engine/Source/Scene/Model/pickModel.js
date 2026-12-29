@@ -76,6 +76,8 @@ export default function pickModel(
     return;
   }
 
+  const { gpuResources } = model;
+
   let minT = Number.MAX_VALUE;
 
   ellipsoid = ellipsoid ?? Ellipsoid.default;
@@ -122,12 +124,18 @@ export default function pickModel(
         numPosComponents = AttributeType.getNumberOfComponents(
           positionAttribute.type,
         );
-        vertices = ModelReader.readAttributeAsTypedArray(positionAttribute);
+        vertices = ModelReader.readAttributeAsTypedArray(
+          positionAttribute,
+          gpuResources,
+        );
       }
 
       let indices;
       if (defined(primitive.indices)) {
-        indices = ModelReader.readIndicesAsTypedArray(primitive.indices);
+        indices = ModelReader.readIndicesAsTypedArray(
+          primitive.indices,
+          gpuResources,
+        );
       }
 
       if (!defined(indices) || !defined(vertices)) {

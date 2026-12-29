@@ -9,6 +9,7 @@ import {
 } from "@cesium/core";
 import {
   Model,
+  ModelGpuResources,
   ResourceCache,
   GeographicTilingScheme,
   ImageryLayer,
@@ -590,12 +591,16 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
     const primitivePositionAttribute = undefined;
     const primitivePositionTransform = Matrix4.IDENTITY;
     const ellipsoid = Ellipsoid.WGS84;
+    const gpuResources = new ModelGpuResources({
+      modelSource: { components: {} },
+    });
 
     expect(function () {
       ModelImageryMapping.createCartographicPositions(
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        gpuResources,
       );
     }).toThrowDeveloperError();
   });
@@ -620,6 +625,7 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        model.gpuResources,
       );
     }).toThrowDeveloperError();
   });
@@ -644,6 +650,7 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        model.gpuResources,
       );
     }).toThrowDeveloperError();
   });
@@ -668,6 +675,7 @@ describe("Scene/Model/ModelPrimitiveImagery", function () {
         primitivePositionAttribute,
         primitivePositionTransform,
         ellipsoid,
+        model.gpuResources,
       );
     const actualCartographicPositions = [
       ...ModelImageryMapping.map(cartographicPositions, (c) =>

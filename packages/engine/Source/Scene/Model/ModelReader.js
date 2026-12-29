@@ -60,17 +60,21 @@ class ModelReader {
    * The result will be THE actual attribute data.
    *
    * @param {ModelComponents.Attribute} attribute The attribute
+   * @param {ModelGpuResources} gpuResources The GPU resources of the attribute's model
    * @returns {TypedArray} The attribute data
    */
-  static readAttributeAsTypedArray(attribute) {
+  static readAttributeAsTypedArray(attribute, gpuResources) {
     //>>includeStart('debug', pragmas.debug);
     Check.defined("attribute", attribute);
+    Check.defined("gpuResources", gpuResources);
     //>>includeEnd('debug');
 
     // Obtain a compact (non-interleaved) typed array that contains
     // the components.
-    const compactTypedArray =
-      ModelReader.readAttributeAsRawCompactTypedArray(attribute);
+    const compactTypedArray = ModelReader.readAttributeAsRawCompactTypedArray(
+      attribute,
+      gpuResources,
+    );
 
     // If the attribute is not normalized and the data is not quantized
     // and not normalized, then this can be returned directly
@@ -121,11 +125,13 @@ class ModelReader {
    * without applying normalization or dequantization.
    *
    * @param {ModelComponents.Attribute} attribute The attribute
+   * @param {ModelGpuResources} gpuResources The GPU resources of the attribute's model
    * @returns {TypedArray} The raw attribute data
    */
-  static readAttributeAsRawCompactTypedArray(attribute) {
+  static readAttributeAsRawCompactTypedArray(attribute, gpuResources) {
     //>>includeStart('debug', pragmas.debug);
     Check.defined("attribute", attribute);
+    Check.defined("gpuResources", gpuResources);
     //>>includeEnd('debug');
 
     const elementType = attribute.type;
@@ -141,7 +147,7 @@ class ModelReader {
     if (defined(quantization)) {
       componentType = quantization.componentDatatype;
     }
-    const buffer = attribute.buffer;
+    const buffer = gpuResources.getVertexBuffer(attribute);
 
     // If the byte stride is the default (i.e. the total element size),
     // then just fetch the whole buffer data into a typed array of the
@@ -153,13 +159,13 @@ class ModelReader {
 
     const isDefaultStride =
       !defined(byteStride) || byteStride === defaultByteStride;
-    const hasTypedArray = defined(attribute.typedArray);
+    const existingTypedArray = gpuResources.getTypedArray(attribute);
 
     // If in-memory — return as-is
     // Important: typedArray is already tightly-packed on creation (See: ModelComponents.typedArray and GltfLoader.getPackedTypedArray)
     //            byteOffset and byteStride should thus be ignored
-    if (hasTypedArray) {
-      return attribute.typedArray;
+    if (defined(existingTypedArray)) {
+      return existingTypedArray;
     }
 
     // Non-interleaved — copy from typedArray or read from GPU
@@ -697,27 +703,27 @@ class ModelReader {
    * Read the indices values from the given primitive indices, and
    * return them as a typed array.
    *
-   * If the given object already has a <code>typedArray/code> property, then it
-   * is assumed that this contains the proper indices, and they are returned.
+   * If the values are kept in memory, then they are returned.
    *
-   * Otherwise, this reads the data from the <code>buffer</code> of the given
+   * Otherwise, this reads the data from the index buffer of the given
    * primitive indices object, into a typed array with a type that matches the
    * <code>indexDataType</code>, and returns it.
    *
    * Clients may not modify the returned typed array.
    *
    * @param {ModelComponents.Indices} primitiveIndices The primitive indices
+   * @param {ModelGpuResources} gpuResources The GPU resources of the indices' model
    * @returns {TypedArray} The indices values
    * @throws {DeveloperError} If the <code>indexDataType</code> of the given
    * object is neither <code>UNSIGNED_BYTE</code>, nor <code>UNSIGNED_SHORT</code>,
    * nor <code>UNSIGNED_INT</code>
    */
-  static readIndicesAsTypedArray(primitiveIndices) {
-    const existingIndices = primitiveIndices.typedArray;
+  static readIndicesAsTypedArray(primitiveIndices, gpuResources) {
+    const existingIndices = gpuResources.getTypedArray(primitiveIndices);
     if (defined(existingIndices)) {
       return existingIndices;
     }
-    const indicesBuffer = primitiveIndices.buffer;
+    const indicesBuffer = gpuResources.getIndexBuffer(primitiveIndices);
     const indicesCount = primitiveIndices.count;
     const indexDatatype = primitiveIndices.indexDatatype;
     const indices = ModelReader.createIndexTypedArray(
@@ -746,6 +752,8 @@ class ModelReader {
    * Clients may not modify the returned typed array.
    *
    * @param {ModelComponents.Indices} primitiveIndices The primitive indices
+   * @param {PrimitiveType} primitiveType The primitive type
+   * @param {ModelGpuResources} gpuResources The GPU resources of the indices' model
    * @returns {TypedArray} The indices, converted to triangle indices if necessary
    * @throws {DeveloperError} If the <code>indexDataType</code> of the given
    * object is neither <code>UNSIGNED_BYTE</code>, nor <code>UNSIGNED_SHORT</code>,
@@ -756,9 +764,12 @@ class ModelReader {
   static readIndicesAsTriangleIndicesTypedArray(
     primitiveIndices,
     primitiveType,
+    gpuResources,
   ) {
-    const originalIndices =
-      ModelReader.readIndicesAsTypedArray(primitiveIndices);
+    const originalIndices = ModelReader.readIndicesAsTypedArray(
+      primitiveIndices,
+      gpuResources,
+    );
     if (primitiveType === PrimitiveType.TRIANGLES) {
       return originalIndices;
     }
@@ -895,7 +906,7 @@ class ModelReader {
   static forEachPrimitive(model, options, callback) {
     const mapProjection = options?.mapProjection;
     const instanceFeatureIdLabel = options?.instanceFeatureIdLabel;
-    const sceneGraph = model.sceneGraph;
+    const { sceneGraph, gpuResources } = model;
     if (!defined(sceneGraph)) {
       return;
     }
@@ -934,12 +945,14 @@ class ModelReader {
         computedModelMatrix,
         nodeTransforms.nodeComputedTransform,
         nodeTransforms.modelMatrix,
+        gpuResources,
       );
 
       const instanceFeatureIds = defined(instanceFeatureIdLabel)
         ? ModelReader.computeInstanceFeatureIds(
             runtimeNode,
             instanceFeatureIdLabel,
+            gpuResources,
           )
         : undefined;
 
@@ -1027,6 +1040,7 @@ class ModelReader {
    * @param {Matrix4} computedModelMatrix The computed model matrix.
    * @param {Matrix4} nodeComputedTransform The node computed transform.
    * @param {Matrix4} modelMatrix The model matrix.
+   * @param {ModelGpuResources} gpuResources The GPU resources of the node's model.
    * @returns {Matrix4[]}
    */
   static computeInstanceTransforms(
@@ -1034,6 +1048,7 @@ class ModelReader {
     computedModelMatrix,
     nodeComputedTransform,
     modelMatrix,
+    gpuResources,
   ) {
     const transforms = [];
     const node = runtimeNode.node;
@@ -1069,6 +1084,7 @@ class ModelReader {
           instances,
           transformsCount,
           transforms,
+          gpuResources,
         );
       }
 
@@ -1105,9 +1121,14 @@ class ModelReader {
    *
    * @param {object} runtimeNode The runtime node.
    * @param {string} instanceFeatureIdLabel The label used to select the feature ID set.
+   * @param {ModelGpuResources} gpuResources The GPU resources of the node's model.
    * @returns {number[]|undefined} The per-instance feature IDs, or undefined.
    */
-  static computeInstanceFeatureIds(runtimeNode, instanceFeatureIdLabel) {
+  static computeInstanceFeatureIds(
+    runtimeNode,
+    instanceFeatureIdLabel,
+    gpuResources,
+  ) {
     const node = runtimeNode.node;
     const instances = node.instances;
 
@@ -1134,7 +1155,10 @@ class ModelReader {
         featureIdSet.setIndex,
       );
       if (defined(attribute)) {
-        typedArray = ModelReader.readAttributeAsTypedArray(attribute);
+        typedArray = ModelReader.readAttributeAsTypedArray(
+          attribute,
+          gpuResources,
+        );
       }
     }
 
@@ -1204,8 +1228,14 @@ class ModelReader {
    * @param {object} instances The instances object.
    * @param {number} count The number of instances.
    * @param {Matrix4[]} transforms The output array to push transforms into.
+   * @param {ModelGpuResources} gpuResources The GPU resources of the instances' model.
    */
-  static computeInstanceTransformsFromAttributes(instances, count, transforms) {
+  static computeInstanceTransformsFromAttributes(
+    instances,
+    count,
+    transforms,
+    gpuResources,
+  ) {
     const translationAttribute = ModelUtility.getAttributeBySemantic(
       instances,
       InstanceAttributeSemantic.TRANSLATION,
@@ -1229,16 +1259,22 @@ class ModelReader {
 
     let translationTypedArray, rotationTypedArray, scaleTypedArray;
     if (hasTranslation) {
-      translationTypedArray =
-        ModelReader.readAttributeAsRawCompactTypedArray(translationAttribute);
+      translationTypedArray = ModelReader.readAttributeAsRawCompactTypedArray(
+        translationAttribute,
+        gpuResources,
+      );
     }
     if (hasRotation) {
-      rotationTypedArray =
-        ModelReader.readAttributeAsRawCompactTypedArray(rotationAttribute);
+      rotationTypedArray = ModelReader.readAttributeAsRawCompactTypedArray(
+        rotationAttribute,
+        gpuResources,
+      );
     }
     if (hasScale) {
-      scaleTypedArray =
-        ModelReader.readAttributeAsRawCompactTypedArray(scaleAttribute);
+      scaleTypedArray = ModelReader.readAttributeAsRawCompactTypedArray(
+        scaleAttribute,
+        gpuResources,
+      );
     }
 
     for (let i = 0; i < count; i++) {

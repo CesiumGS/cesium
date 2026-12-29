@@ -446,6 +446,7 @@ class ModelPrimitiveImagery {
           primitivePositionAttribute,
           primitivePositionTransform,
           ellipsoid,
+          model.gpuResources,
         );
       const cartographicBoundingRectangle =
         ModelImageryMapping.computeCartographicBoundingRectangle(

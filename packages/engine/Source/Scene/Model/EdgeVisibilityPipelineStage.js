@@ -68,7 +68,9 @@ EdgeVisibilityPipelineStage.process = function (
     return;
   }
 
-  const shaderBuilder = renderResources.shaderBuilder;
+  const { model, runtimePrimitive, shaderBuilder, uniformMap } =
+    renderResources;
+  const { gpuResources } = model;
 
   // Add shader defines and fragment code
   shaderBuilder.addDefine(
@@ -130,7 +132,7 @@ EdgeVisibilityPipelineStage.process = function (
   );
   shaderBuilder.addVarying("float", "v_edgeOffset");
 
-  const edgeResult = extractVisibleEdges(primitive);
+  const edgeResult = extractVisibleEdges(primitive, gpuResources);
 
   if (
     !defined(edgeResult) ||
@@ -140,8 +142,10 @@ EdgeVisibilityPipelineStage.process = function (
     return;
   }
 
-  const runtimePrimitive = renderResources.runtimePrimitive.primitive;
-  const vertexColorInfo = collectVertexColors(runtimePrimitive);
+  const vertexColorInfo = collectVertexColors(
+    runtimePrimitive.primitive,
+    gpuResources,
+  );
   const hasEdgeColorOverride = edgeResult.edgeData.some(function (edge) {
     return defined(edge.color);
   });
@@ -212,7 +216,7 @@ EdgeVisibilityPipelineStage.process = function (
   }
 
   // Register the vertex array for destruction on rebuild or model destroy.
-  renderResources.model._pipelineResources.push(edgeGeometry.vertexArray);
+  model._pipelineResources.push(edgeGeometry.vertexArray);
 
   if (edgeGeometry.hasEdgeFeatureIds) {
     shaderBuilder.addDefine(
@@ -223,20 +227,20 @@ EdgeVisibilityPipelineStage.process = function (
   }
 
   // Set default value for u_isEdgePass uniform (false for original geometry pass). A later pass overrides this.
-  renderResources.uniformMap.u_isEdgePass = function () {
+  uniformMap.u_isEdgePass = function () {
     return false;
   };
 
   // Provide a fallback line width when the material did not define one.
-  if (!defined(renderResources.uniformMap.u_lineWidth)) {
-    renderResources.uniformMap.u_lineWidth = function () {
+  if (!defined(uniformMap.u_lineWidth)) {
+    uniformMap.u_lineWidth = function () {
       return 1.0;
     };
   }
 
   if (defined(cumDistAttribute)) {
-    if (!defined(renderResources.uniformMap.u_pixelsPerWorld)) {
-      renderResources.uniformMap.u_pixelsPerWorld = function () {
+    if (!defined(uniformMap.u_pixelsPerWorld)) {
+      uniformMap.u_pixelsPerWorld = function () {
         return 1.0;
       };
     }
@@ -342,10 +346,11 @@ function generateEdgeFaceNormals(edgeIndices, edgeData, edgeVisibility) {
  * Deduplicates edges shared by adjacent triangles and records per-edge metadata.
  *
  * @param {ModelComponents.Primitive} primitive The primitive with EXT_mesh_primitive_edge_visibility data
+ * @param {ModelGpuResources} gpuResources The GPU resources of the primitive's model
  * @returns {{edgeIndices:number[], edgeData:object[], silhouetteEdgeCount:number}} Edge extraction result
  * @private
  */
-function extractVisibleEdges(primitive) {
+function extractVisibleEdges(primitive, gpuResources) {
   const edgeVisibility = primitive.edgeVisibility;
   if (!defined(edgeVisibility)) {
     return [];
@@ -359,18 +364,19 @@ function extractVisibleEdges(primitive) {
   const vertexCount =
     defined(attributes) && attributes.length > 0 ? attributes[0].count : 0;
 
+  const triangleIndexArray = defined(indices)
+    ? gpuResources.getTypedArray(indices)
+    : undefined;
   const hasVisibilityData =
     defined(visibility) &&
-    defined(indices) &&
-    defined(indices.typedArray) &&
-    indices.typedArray.length > 0;
+    defined(triangleIndexArray) &&
+    triangleIndexArray.length > 0;
   const hasLineStrings = defined(lineStrings) && lineStrings.length > 0;
 
   if (!hasVisibilityData && !hasLineStrings) {
     return [];
   }
 
-  const triangleIndexArray = hasVisibilityData ? indices.typedArray : undefined;
   const edgeIndices = [];
   const edgeData = [];
   const seenEdgeHashes = new Set();
@@ -515,13 +521,13 @@ function extractVisibleEdges(primitive) {
   return { edgeIndices, edgeData, silhouetteEdgeCount };
 }
 
-function collectVertexColors(runtimePrimitive) {
-  if (!defined(runtimePrimitive)) {
+function collectVertexColors(primitive, gpuResources) {
+  if (!defined(primitive)) {
     return undefined;
   }
 
   const colorAttribute = ModelUtility.getAttributeBySemantic(
-    runtimePrimitive,
+    primitive,
     VertexAttributeSemantic.COLOR,
   );
   if (!defined(colorAttribute)) {
@@ -533,10 +539,9 @@ function collectVertexColors(runtimePrimitive) {
     return undefined;
   }
 
-  let colorData = colorAttribute.typedArray;
-  if (!defined(colorData)) {
-    colorData = ModelReader.readAttributeAsTypedArray(colorAttribute);
-  }
+  const colorData =
+    gpuResources.getTypedArray(colorAttribute) ??
+    ModelReader.readAttributeAsTypedArray(colorAttribute, gpuResources);
   if (!defined(colorData)) {
     return undefined;
   }
@@ -642,6 +647,10 @@ function createQuadEdgeGeometry(
     return undefined;
   }
 
+  const { model, runtimePrimitive } = renderResources;
+  const { gpuResources } = model;
+  const { primitive } = runtimePrimitive;
+
   const numEdges = edgeData.length;
   const vertsPerEdge = 4; // Each edge becomes a quad (4 vertices)
   const totalVerts = numEdges * vertsPerEdge;
@@ -651,12 +660,12 @@ function createQuadEdgeGeometry(
 
   // Get original vertex positions
   const positionAttribute = ModelUtility.getAttributeBySemantic(
-    renderResources.runtimePrimitive.primitive,
+    primitive,
     VertexAttributeSemantic.POSITION,
   );
-  const srcPos = defined(positionAttribute.typedArray)
-    ? positionAttribute.typedArray
-    : ModelReader.readAttributeAsTypedArray(positionAttribute);
+  const srcPos =
+    gpuResources.getTypedArray(positionAttribute) ??
+    ModelReader.readAttributeAsTypedArray(positionAttribute, gpuResources);
 
   // Create arrays for quad vertices
   const edgePosArray = new Float32Array(totalVerts * 3);
@@ -672,9 +681,9 @@ function createQuadEdgeGeometry(
     : undefined;
   let srcCumDist;
   if (needsCumulativeDistance) {
-    srcCumDist = defined(cumDistAttribute.typedArray)
-      ? cumDistAttribute.typedArray
-      : ModelReader.readAttributeAsTypedArray(cumDistAttribute);
+    srcCumDist =
+      gpuResources.getTypedArray(cumDistAttribute) ??
+      ModelReader.readAttributeAsTypedArray(cumDistAttribute, gpuResources);
   }
 
   const needsEdgeColorAttribute = defined(edgeColorLocation);
@@ -983,7 +992,6 @@ function createQuadEdgeGeometry(
     });
   }
 
-  const primitive = renderResources.runtimePrimitive.primitive;
   if (defined(primitive.featureIds) && primitive.featureIds.length > 0) {
     const firstFeatureIdSet = primitive.featureIds[0];
 
@@ -995,9 +1003,12 @@ function createQuadEdgeGeometry(
       );
 
       if (defined(featureIdAttribute)) {
-        const featureIds = defined(featureIdAttribute.typedArray)
-          ? featureIdAttribute.typedArray
-          : ModelReader.readAttributeAsTypedArray(featureIdAttribute);
+        const featureIds =
+          gpuResources.getTypedArray(featureIdAttribute) ??
+          ModelReader.readAttributeAsTypedArray(
+            featureIdAttribute,
+            gpuResources,
+          );
 
         const edgeFeatureIds = new Float32Array(totalVerts);
         for (let i = 0; i < numEdges; i++) {
