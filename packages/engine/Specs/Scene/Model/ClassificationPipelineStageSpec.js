@@ -1,6 +1,7 @@
 import { PrimitiveType, RuntimeError, addAllToArray } from "@cesium/core";
 import {
   ClassificationPipelineStage,
+  ModelGpuResources,
   ShaderBuilder,
   VertexAttributeSemantic,
 } from "../../../index.js";
@@ -50,7 +51,11 @@ describe("Scene/Model/ClassificationPipelineStage", function () {
     return {
       shaderBuilder: new ShaderBuilder(),
       uniformMap: {},
-      model: {},
+      model: {
+        gpuResources: new ModelGpuResources({
+          modelSource: { components: {} },
+        }),
+      },
       primitive: primitive,
       runtimePrimitive: {
         batchLengths: undefined,

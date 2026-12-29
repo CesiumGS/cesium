@@ -38,7 +38,7 @@ ClassificationPipelineStage.process = function (
   primitive,
   frameState,
 ) {
-  const shaderBuilder = renderResources.shaderBuilder;
+  const { shaderBuilder, runtimePrimitive } = renderResources;
 
   shaderBuilder.addDefine(
     "HAS_CLASSIFICATION",
@@ -46,14 +46,16 @@ ClassificationPipelineStage.process = function (
     ShaderDestination.BOTH,
   );
 
-  const runtimePrimitive = renderResources.runtimePrimitive;
-
   if (!defined(runtimePrimitive.batchLengths)) {
-    createClassificationBatches(primitive, runtimePrimitive);
+    createClassificationBatches(primitive, renderResources);
   }
 };
 
-function createClassificationBatches(primitive, runtimePrimitive) {
+function createClassificationBatches(primitive, renderResources) {
+  const { model, runtimePrimitive } = renderResources;
+  const { gpuResources } = model;
+  const { indices } = primitive;
+
   const positionAttribute = ModelUtility.getAttributeBySemantic(
     primitive,
     VertexAttributeSemantic.POSITION,
@@ -66,13 +68,10 @@ function createClassificationBatches(primitive, runtimePrimitive) {
   }
 
   let indicesArray;
-  const indices = primitive.indices;
   const hasIndices = defined(indices);
   if (hasIndices) {
-    indicesArray = indices.typedArray;
-    // Unload the typed array. This is just a pointer to the array in
-    // the index data loader.
-    indices.typedArray = undefined;
+    indicesArray = gpuResources.getTypedArray(indices);
+    gpuResources.releaseTypedArray(indices);
   }
 
   const count = hasIndices ? indices.count : positionAttribute.count;
@@ -90,12 +89,8 @@ function createClassificationBatches(primitive, runtimePrimitive) {
     return;
   }
 
-  const featureIds = featureIdAttribute.typedArray;
-  // Unload the typed array. This is just a pointer to the array in
-  // the vertex data loader, so if the typed array is shared by
-  // multiple primitives (i.e. multiple instances of the same mesh),
-  // this will not affect the other primitives.
-  featureIdAttribute.typedArray = undefined;
+  const featureIds = gpuResources.getTypedArray(featureIdAttribute);
+  gpuResources.releaseTypedArray(featureIdAttribute);
 
   const batchLengths = [];
   const batchOffsets = [0];

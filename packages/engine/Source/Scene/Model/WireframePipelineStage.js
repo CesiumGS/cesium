@@ -34,20 +34,20 @@ WireframePipelineStage.process = function (
   primitive,
   frameState,
 ) {
+  const { model, shaderBuilder } = renderResources;
+
   // Applying normal mapping to the lines will result in rendering
   // errors on Linux. This define is added to disable normal
   // mapping in the shader.
-  const shaderBuilder = renderResources.shaderBuilder;
   shaderBuilder.addDefine(
     "HAS_WIREFRAME",
     undefined,
     ShaderDestination.FRAGMENT,
   );
 
-  const model = renderResources.model;
   const wireframeIndexBuffer = createWireframeIndexBuffer(
     primitive,
-    renderResources.indices,
+    renderResources,
     frameState,
   );
   model._pipelineResources.push(wireframeIndexBuffer);
@@ -71,19 +71,23 @@ WireframePipelineStage.process = function (
   );
 };
 
-function createWireframeIndexBuffer(primitive, indices, frameState) {
+function createWireframeIndexBuffer(primitive, renderResources, frameState) {
+  const { model, indices } = renderResources;
+  const { gpuResources } = model;
+  const { context } = frameState;
+  const { primitiveType } = primitive;
+
   const positionAttribute = ModelUtility.getAttributeBySemantic(
     primitive,
     VertexAttributeSemantic.POSITION,
   );
   const vertexCount = positionAttribute.count;
-  const webgl2 = frameState.context.webgl2;
 
   let originalIndices;
   if (defined(indices)) {
-    const indicesBuffer = indices.buffer;
+    const indicesBuffer = gpuResources.getIndexBuffer(indices);
     const indicesCount = indices.count;
-    if (defined(indicesBuffer) && webgl2) {
+    if (defined(indicesBuffer) && context.webgl2) {
       const useUint8Array = indicesBuffer.sizeInBytes === indicesCount;
       originalIndices = useUint8Array
         ? new Uint8Array(indicesCount)
@@ -91,11 +95,10 @@ function createWireframeIndexBuffer(primitive, indices, frameState) {
 
       indicesBuffer.getBufferData(originalIndices);
     } else {
-      originalIndices = indices.typedArray;
+      originalIndices = gpuResources.getTypedArray(indices);
     }
   }
 
-  const primitiveType = primitive.primitiveType;
   const wireframeIndices = WireframeIndexGenerator.createWireframeIndices(
     primitiveType,
     vertexCount,
@@ -106,7 +109,7 @@ function createWireframeIndexBuffer(primitive, indices, frameState) {
   );
 
   return Buffer.createIndexBuffer({
-    context: frameState.context,
+    context: context,
     typedArray: wireframeIndices,
     usage: BufferUsage.STATIC_DRAW,
     indexDatatype: indexDatatype,

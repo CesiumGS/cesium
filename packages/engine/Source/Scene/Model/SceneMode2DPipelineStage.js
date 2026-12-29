@@ -61,10 +61,12 @@ SceneMode2DPipelineStage.process = function (
     VertexAttributeSemantic.POSITION,
   );
 
-  const shaderBuilder = renderResources.shaderBuilder;
-  const model = renderResources.model;
+  const { model, shaderBuilder, runtimeNode, runtimePrimitive } =
+    renderResources;
+  const { gpuResources } = model;
+
   const modelMatrix = model.sceneGraph.computedModelMatrix;
-  const nodeComputedTransform = renderResources.runtimeNode.computedTransform;
+  const nodeComputedTransform = runtimeNode.computedTransform;
   const computedModelMatrix = Matrix4.multiplyTransformation(
     modelMatrix,
     nodeComputedTransform,
@@ -77,21 +79,21 @@ SceneMode2DPipelineStage.process = function (
     frameState,
   );
 
-  const runtimePrimitive = renderResources.runtimePrimitive;
   runtimePrimitive.boundingSphere2D = boundingSphere2D;
 
   // If the model is instanced, 2D projection will be handled in the
   // InstancingPipelineStage.
-  const instances = renderResources.runtimeNode.node.instances;
+  const { instances } = runtimeNode.node;
   if (defined(instances)) {
     return;
   }
 
   // If the typed array of the position attribute exists, then
   // the positions haven't been projected to 2D yet.
-  if (defined(positionAttribute.typedArray)) {
+  if (defined(gpuResources.getTypedArray(positionAttribute))) {
     const buffer2D = createPositionBufferFor2D(
       positionAttribute,
+      gpuResources,
       computedModelMatrix,
       boundingSphere2D,
       frameState,
@@ -102,11 +104,7 @@ SceneMode2DPipelineStage.process = function (
     runtimePrimitive.positionBuffer2D = buffer2D;
     model._modelResources.push(buffer2D);
 
-    // Unload the typed array. This is just a pointer to the array in
-    // the vertex data loader, so if the typed array is shared by
-    // multiple primitives (i.e. multiple instances of the same mesh),
-    // this will not affect the other primitives.
-    positionAttribute.typedArray = undefined;
+    gpuResources.releaseTypedArray(positionAttribute);
   }
 
   shaderBuilder.addDefine(
@@ -122,7 +120,7 @@ SceneMode2DPipelineStage.process = function (
     new Matrix4(),
   );
 
-  const context = frameState.context;
+  const { context } = frameState;
   const uniformMap = {
     u_modelView2D: function () {
       return Matrix4.multiplyTransformation(
@@ -209,25 +207,26 @@ function dequantizePositionsTypedArray(typedArray, quantization) {
 
 function createPositionsTypedArrayFor2D(
   attribute,
+  gpuResources,
   modelMatrix,
   referencePoint,
   frameState,
 ) {
+  const { quantization, byteOffset, byteStride } = attribute;
+  const typedArray = gpuResources.getTypedArray(attribute);
+
   let result;
-  if (defined(attribute.quantization)) {
+  if (defined(quantization)) {
     // Dequantize the positions if necessary.
-    result = dequantizePositionsTypedArray(
-      attribute.typedArray,
-      attribute.quantization,
-    );
+    result = dequantizePositionsTypedArray(typedArray, quantization);
   } else {
-    result = attribute.typedArray.slice();
+    result = typedArray.slice();
   }
 
-  const startIndex = attribute.byteOffset / Float32Array.BYTES_PER_ELEMENT;
+  const startIndex = byteOffset / Float32Array.BYTES_PER_ELEMENT;
   const length = result.length;
-  const stride = defined(attribute.byteStride)
-    ? attribute.byteStride / Float32Array.BYTES_PER_ELEMENT
+  const stride = defined(byteStride)
+    ? byteStride / Float32Array.BYTES_PER_ELEMENT
     : 3;
 
   for (let i = startIndex; i < length; i += stride) {
@@ -268,6 +267,7 @@ function createPositionsTypedArrayFor2D(
 
 function createPositionBufferFor2D(
   positionAttribute,
+  gpuResources,
   modelMatrix,
   boundingSphere2D,
   frameState,
@@ -284,6 +284,7 @@ function createPositionBufferFor2D(
   const referencePoint = boundingSphere2D.center;
   const projectedPositions = createPositionsTypedArrayFor2D(
     positionAttribute,
+    gpuResources,
     modelMatrix,
     referencePoint,
     frameStateCV,

@@ -11,8 +11,8 @@ import {
   VertexAttributeSemantic,
 } from "../../../index.js";
 import createScene from "../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../Specs/waitForLoaderProcess.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
+import loadModelGpuResources from "./loadModelGpuResources.js";
 
 describe(
   "Scene/Model/SceneMode2DPipelineStage",
@@ -65,9 +65,7 @@ describe(
     async function loadGltf(gltfPath, options) {
       const gltfLoader = new GltfLoader(getOptions(gltfPath, options));
       gltfLoaders.push(gltfLoader);
-      await gltfLoader.load();
-      await waitForLoaderProcess(gltfLoader, scene);
-      return gltfLoader;
+      return loadModelGpuResources(gltfLoader, scene);
     }
 
     function mockRenderResources() {
@@ -97,8 +95,9 @@ describe(
 
       return loadGltf(boxTexturedUrl, {
         loadAttributesFor2D: true,
-      }).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      }).then(function (gpuResources) {
+        const components = gpuResources.components;
+        renderResources.model.gpuResources = gpuResources;
         const node = components.nodes[1];
         renderResources.runtimeNode.node = node;
         const primitive = node.primitives[0];
@@ -123,7 +122,7 @@ describe(
           primitive,
           VertexAttributeSemantic.POSITION,
         );
-        expect(positionAttribute.typedArray).toBeUndefined();
+        expect(gpuResources.getTypedArray(positionAttribute)).toBeUndefined();
 
         const shaderBuilder = renderResources.shaderBuilder;
 
@@ -149,8 +148,9 @@ describe(
 
       return loadGltf(dracoBoxWithTangentsUrl, {
         loadAttributesFor2D: true,
-      }).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      }).then(function (gpuResources) {
+        const components = gpuResources.components;
+        renderResources.model.gpuResources = gpuResources;
         const node = components.nodes[0];
         renderResources.runtimeNode.node = node;
         const primitive = node.primitives[0];
@@ -175,7 +175,7 @@ describe(
           primitive,
           VertexAttributeSemantic.POSITION,
         );
-        expect(positionAttribute.typedArray).toBeUndefined();
+        expect(gpuResources.getTypedArray(positionAttribute)).toBeUndefined();
 
         const shaderBuilder = renderResources.shaderBuilder;
         ShaderBuilderTester.expectHasVertexDefines(shaderBuilder, [
@@ -200,8 +200,9 @@ describe(
 
       return loadGltf(boxInstancedTranslationUrl, {
         loadAttributesFor2D: true,
-      }).then(function (gltfLoader) {
-        const components = gltfLoader.components;
+      }).then(function (gpuResources) {
+        const components = gpuResources.components;
+        renderResources.model.gpuResources = gpuResources;
         const node = components.nodes[0];
         renderResources.runtimeNode.node = node;
         const primitive = node.primitives[0];
@@ -222,7 +223,7 @@ describe(
           primitive,
           VertexAttributeSemantic.POSITION,
         );
-        expect(positionAttribute.typedArray).toBeUndefined();
+        expect(gpuResources.getTypedArray(positionAttribute)).toBeUndefined();
 
         // The 2D instancing flag will be added in InstancingPipelineStage
         const shaderBuilder = renderResources.shaderBuilder;

@@ -202,23 +202,24 @@ function buildDrawCommandForModel(
  * @private
  */
 function getIndexBuffer(primitiveRenderResources) {
-  const wireframeIndexBuffer = primitiveRenderResources.wireframeIndexBuffer;
+  const { wireframeIndexBuffer, indices, model } = primitiveRenderResources;
   if (defined(wireframeIndexBuffer)) {
     return wireframeIndexBuffer;
   }
 
-  const indices = primitiveRenderResources.indices;
   if (!defined(indices)) {
     return undefined;
   }
 
+  const indexBuffer = model.gpuResources.getIndexBuffer(indices);
+
   //>>includeStart('debug', pragmas.debug);
-  if (!defined(indices.buffer)) {
+  if (!defined(indexBuffer)) {
     throw new DeveloperError("Indices must be provided as a Buffer");
   }
   //>>includeEnd('debug');
 
-  return indices.buffer;
+  return indexBuffer;
 }
 
 export default ModelDrawCommands;

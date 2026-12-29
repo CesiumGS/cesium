@@ -34,8 +34,9 @@ PrimitiveOutlinePipelineStage.process = function (
   primitive,
   frameState,
 ) {
-  const shaderBuilder = renderResources.shaderBuilder;
-  const uniformMap = renderResources.uniformMap;
+  const { model, shaderBuilder, uniformMap } = renderResources;
+  const { gpuResources } = model;
+  const { outlineCoordinates } = primitive;
 
   shaderBuilder.addDefine(
     "HAS_PRIMITIVE_OUTLINE",
@@ -46,10 +47,9 @@ PrimitiveOutlinePipelineStage.process = function (
   shaderBuilder.addAttribute("vec3", "a_outlineCoordinates");
   shaderBuilder.addVarying("vec3", "v_outlineCoordinates");
 
-  const outlineCoordinates = primitive.outlineCoordinates;
   const vertexAttribute = {
     index: renderResources.attributeIndex++,
-    vertexBuffer: outlineCoordinates.buffer,
+    vertexBuffer: gpuResources.getVertexBuffer(outlineCoordinates),
     componentsPerAttribute: AttributeType.getNumberOfComponents(
       outlineCoordinates.type,
     ),
@@ -74,7 +74,6 @@ PrimitiveOutlinePipelineStage.process = function (
     return outlineTexture;
   };
 
-  const model = renderResources.model;
   shaderBuilder.addUniform(
     "vec4",
     "model_outlineColor",
