@@ -1,14 +1,10 @@
-import { RuntimeError, defined } from "@cesium/core";
+import { defined } from "@cesium/core";
 import {
   GltfImageLoader,
-  GltfLoader,
   Resource,
   ResourceCache,
   GltfMeshPrimitiveGpmLoader,
 } from "../../../../../index.js";
-import createScene from "../../../../../../../Specs/createScene.js";
-import waitForLoaderProcess from "../../../../../../../Specs/waitForLoaderProcess.js";
-import loadAndZoomToModelAsync from "../../loadAndZoomToModelAsync.js";
 
 /**
  * The JSON representation of the NGA_gpm_local extension object
@@ -178,236 +174,179 @@ function createEmbeddedGltf(gpmExtension) {
 // I don't know how much of the 'Resource'-specific testing belongs here.
 // I don't know what 'resolveAfterDestroy' is actually testing.
 // Otherwise, I would have added comments...
-describe(
-  "Scene/Model/Extensions/Gpm/GltfMeshPrimitiveGpmLoader",
-  function () {
-    const gltfUri = "https://example.com/model.glb";
-    const gltfResource = new Resource({
-      url: gltfUri,
-    });
+describe("Scene/Model/Extensions/Gpm/GltfMeshPrimitiveGpmLoader", function () {
+  const gltfUri = "https://example.com/model.glb";
+  const gltfResource = new Resource({
+    url: gltfUri,
+  });
 
-    let scene;
+  afterEach(function () {
+    ResourceCache.clearForSpecs();
+  });
 
-    beforeAll(function () {
-      scene = createScene();
-    });
+  it("throws if gltf is undefined", function () {
+    const extension = undefined;
+    const gltf = undefined;
 
-    afterAll(function () {
-      scene.destroyForSpecs();
-    });
-
-    afterEach(function () {
-      // Ensure anything that might still reference ResourceCache entries is destroyed before we clear the cache for the next test.
-      if (defined(scene)) {
-        scene.primitives.removeAll();
-      }
-
-      ResourceCache.clearForSpecs();
-    });
-
-    it("throws if gltf is undefined", function () {
-      const extension = undefined;
-      const gltf = undefined;
-
-      expect(function () {
-        return new GltfMeshPrimitiveGpmLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if gltfResource is undefined", function () {
-      const extension = undefined;
-      const gltf = undefined;
-
-      expect(function () {
-        return new GltfMeshPrimitiveGpmLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: undefined,
-          baseResource: gltfResource,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if baseResource is undefined", function () {
-      const extension = undefined;
-      const gltf = undefined;
-
-      expect(function () {
-        return new GltfMeshPrimitiveGpmLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: gltfResource,
-          baseResource: undefined,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("loads mesh primitive GPM extension data", async function () {
-      const extension = ngaGpmLocalExtension;
-      const gltf = createEmbeddedGltf(extension);
-
-      const loader = new GltfMeshPrimitiveGpmLoader({
+    expect(function () {
+      return new GltfMeshPrimitiveGpmLoader({
         gltf: gltf,
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
       });
+    }).toThrowDeveloperError();
+  });
 
-      await loader.load();
+  it("throws if gltfResource is undefined", function () {
+    const extension = undefined;
+    const gltf = undefined;
 
-      const gpmData = loader.meshPrimitiveGpmLocal;
-      expect(gpmData).toBeDefined();
+    expect(function () {
+      return new GltfMeshPrimitiveGpmLoader({
+        gltf: gltf,
+        extension: extension,
+        gltfResource: undefined,
+        baseResource: gltfResource,
+      });
+    }).toThrowDeveloperError();
+  });
 
-      const ppeTextures = gpmData.ppeTextures;
-      expect(ppeTextures).toBeDefined();
-      expect(ppeTextures.length).toBe(1);
+  it("throws if baseResource is undefined", function () {
+    const extension = undefined;
+    const gltf = undefined;
 
-      const ppeTexture = ppeTextures[0];
-      expect(ppeTexture.index).toBe(0);
-      expect(ppeTexture.texCoord).toBe(0);
-      expect(ppeTexture.noData).toBe(255);
-      expect(ppeTexture.offset).toBe(0.0);
-      expect(ppeTexture.scale).toBe(0.06274509803921569);
-
-      expect(ppeTexture.traits).toBeDefined();
-
-      const traits = ppeTexture.traits;
-      expect(traits.min).toBe(0);
-      expect(traits.max).toBe(16);
-      expect(traits.source).toBe("SIGZ");
-    });
-
-    it("converts mesh primitive GPM extension data into structural metadata", async function () {
-      const extension = ngaGpmLocalExtension;
-      const gltf = createEmbeddedGltf(extension);
-
-      const loader = new GltfMeshPrimitiveGpmLoader({
+    expect(function () {
+      return new GltfMeshPrimitiveGpmLoader({
         gltf: gltf,
         extension: extension,
         gltfResource: gltfResource,
-        baseResource: gltfResource,
+        baseResource: undefined,
       });
+    }).toThrowDeveloperError();
+  });
 
-      await loader.load();
+  it("loads mesh primitive GPM extension data", async function () {
+    const extension = ngaGpmLocalExtension;
+    const gltf = createEmbeddedGltf(extension);
 
-      const structuralMetadata = loader.structuralMetadata;
-      expect(structuralMetadata).toBeDefined();
-
-      const ppePropertyTexture = structuralMetadata.getPropertyTexture(0);
-      expect(ppePropertyTexture.id).toBe(0);
-
-      const sigzProperty = ppePropertyTexture.getProperty("SIGZ");
-
-      expect(sigzProperty.textureReader.imageLoader).toBeInstanceOf(
-        GltfImageLoader,
-      );
+    const loader = new GltfMeshPrimitiveGpmLoader({
+      gltf: gltf,
+      extension: extension,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
     });
 
-    it("GltfLoader throws if a GPM texture fails to load", async function () {
-      spyOn(Resource.prototype, "fetchImage").and.callFake(() =>
-        Promise.reject(new Error("404 Not Found")),
-      );
+    await loader.load();
 
-      const gltfLoader = new GltfLoader({
-        gltfResource: gltfResource,
-        gltfJson: createEmbeddedGltf(ngaGpmLocalExtension),
-      });
+    const gpmData = loader.meshPrimitiveGpmLocal;
+    expect(gpmData).toBeDefined();
 
-      await gltfLoader.load();
-      await expectAsync(
-        waitForLoaderProcess(gltfLoader, scene),
-      ).toBeRejectedWithError(
-        RuntimeError,
-        /^Failed to load glTF\nFailed to load GPM data\nFailed to load texture\n/,
-      );
+    const ppeTextures = gpmData.ppeTextures;
+    expect(ppeTextures).toBeDefined();
+    expect(ppeTextures.length).toBe(1);
+
+    const ppeTexture = ppeTextures[0];
+    expect(ppeTexture.index).toBe(0);
+    expect(ppeTexture.texCoord).toBe(0);
+    expect(ppeTexture.noData).toBe(255);
+    expect(ppeTexture.offset).toBe(0.0);
+    expect(ppeTexture.scale).toBe(0.06274509803921569);
+
+    expect(ppeTexture.traits).toBeDefined();
+
+    const traits = ppeTexture.traits;
+    expect(traits.min).toBe(0);
+    expect(traits.max).toBe(16);
+    expect(traits.source).toBe("SIGZ");
+  });
+
+  it("converts mesh primitive GPM extension data into structural metadata", async function () {
+    const extension = ngaGpmLocalExtension;
+    const gltf = createEmbeddedGltf(extension);
+
+    const loader = new GltfMeshPrimitiveGpmLoader({
+      gltf: gltf,
+      extension: extension,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
     });
 
-    it("destroys structural metadata", async function () {
-      const extension = ngaGpmLocalExtension;
-      const gltf = createEmbeddedGltf(extension);
+    await loader.load();
 
-      const destroyImage = spyOn(
-        GltfImageLoader.prototype,
-        "destroy",
-      ).and.callThrough();
+    const structuralMetadata = loader.structuralMetadata;
+    expect(structuralMetadata).toBeDefined();
 
-      const loader = new GltfMeshPrimitiveGpmLoader({
-        gltf: gltf,
-        extension: extension,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-      });
+    const ppePropertyTexture = structuralMetadata.getPropertyTexture(0);
+    expect(ppePropertyTexture.id).toBe(0);
 
-      await loader.load();
+    const sigzProperty = ppePropertyTexture.getProperty("SIGZ");
 
-      expect(loader.structuralMetadata).toBeDefined();
-      expect(loader.isDestroyed()).toBe(false);
+    expect(sigzProperty.textureReader.imageLoader).toBeInstanceOf(
+      GltfImageLoader,
+    );
+  });
 
-      loader.destroy();
+  it("destroys structural metadata", async function () {
+    const extension = ngaGpmLocalExtension;
+    const gltf = createEmbeddedGltf(extension);
 
-      expect(loader.structuralMetadata).not.toBeDefined();
-      expect(loader.isDestroyed()).toBe(true);
+    const destroyImage = spyOn(
+      GltfImageLoader.prototype,
+      "destroy",
+    ).and.callThrough();
 
-      expect(destroyImage.calls.count()).toBe(1);
+    const loader = new GltfMeshPrimitiveGpmLoader({
+      gltf: gltf,
+      extension: extension,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
     });
 
-    async function resolveAfterDestroy(rejectPromise) {
-      const extension = ngaGpmLocalExtension;
-      const gltf = createEmbeddedGltf(extension);
+    await loader.load();
 
-      const destroyImage = spyOn(
-        GltfImageLoader.prototype,
-        "destroy",
-      ).and.callThrough();
+    expect(loader.structuralMetadata).toBeDefined();
+    expect(loader.isDestroyed()).toBe(false);
 
-      const loader = new GltfMeshPrimitiveGpmLoader({
-        gltf: gltf,
-        extension: extension,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-      });
-      expect(loader.structuralMetadata).not.toBeDefined();
-      const promise = loader.load();
-      loader.destroy();
+    loader.destroy();
 
-      expect(loader.structuralMetadata).not.toBeDefined();
-      expect(loader.isDestroyed()).toBe(true);
+    expect(loader.structuralMetadata).not.toBeDefined();
+    expect(loader.isDestroyed()).toBe(true);
 
-      expect(destroyImage.calls.count()).toBe(1);
-      await expectAsync(promise).toBeResolved();
-    }
+    expect(destroyImage.calls.count()).toBe(1);
+  });
 
-    it("handles resolving resources after destroy", function () {
-      return resolveAfterDestroy(false);
+  async function resolveAfterDestroy(rejectPromise) {
+    const extension = ngaGpmLocalExtension;
+    const gltf = createEmbeddedGltf(extension);
+
+    const destroyImage = spyOn(
+      GltfImageLoader.prototype,
+      "destroy",
+    ).and.callThrough();
+
+    const loader = new GltfMeshPrimitiveGpmLoader({
+      gltf: gltf,
+      extension: extension,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
     });
+    expect(loader.structuralMetadata).not.toBeDefined();
+    const promise = loader.load();
+    loader.destroy();
 
-    it("handles rejecting resources after destroy", function () {
-      return resolveAfterDestroy(true);
-    });
+    expect(loader.structuralMetadata).not.toBeDefined();
+    expect(loader.isDestroyed()).toBe(true);
 
-    it("updates glTF structures when converting mesh primitive GPM extension data into structural metadata", async function () {
-      const extension = ngaGpmLocalExtension;
-      const gltf = createEmbeddedGltf(extension);
-      const model = await loadAndZoomToModelAsync(
-        {
-          url: gltf,
-        },
-        scene,
-      );
-      const sceneGraph = model._sceneGraph;
-      const components = sceneGraph._components;
-      const sceneComponent = components.scene;
-      const rootNode = sceneComponent.nodes[0];
-      const primitive = rootNode.primitives[0];
-      const structuralMetadata = components.structuralMetadata;
-      expect(structuralMetadata).toBeDefined();
-      expect(primitive.propertyTextureIds).toEqual([0]);
-    });
-  },
-  "WebGL",
-);
+    expect(destroyImage.calls.count()).toBe(1);
+    await expectAsync(promise).toBeResolved();
+  }
+
+  it("handles resolving resources after destroy", function () {
+    return resolveAfterDestroy(false);
+  });
+
+  it("handles rejecting resources after destroy", function () {
+    return resolveAfterDestroy(true);
+  });
+});

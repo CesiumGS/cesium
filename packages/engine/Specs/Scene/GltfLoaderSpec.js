@@ -43,6 +43,7 @@ import generateJsonBuffer from "../../../../Specs/generateJsonBuffer.js";
 import loaderProcess from "../../../../Specs/loaderProcess.js";
 import pollToPromise from "../../../../Specs/pollToPromise.js";
 import waitForLoaderProcess from "../../../../Specs/waitForLoaderProcess.js";
+import loadAndZoomToModelAsync from "./Model/loadAndZoomToModelAsync.js";
 
 describe(
   "Scene/GltfLoader",
@@ -169,6 +170,8 @@ describe(
         }
       }
       gltfLoaders.length = 0;
+      // Models must release their resources before the cache is cleared
+      scene.primitives.removeAll();
       ResourceCache.clearForSpecs();
     });
 
@@ -3710,6 +3713,60 @@ describe(
       await loadModifiedGltfAndTest(boxTextured, undefined, addGpmExtension);
 
       expect(GltfLoader._oneTimeWarning).not.toHaveBeenCalled();
+    });
+
+    it("updates glTF structures when converting mesh primitive GPM extension data into structural metadata", async function () {
+      const gltf = await Resource.fetchJson({
+        url: boxTextured,
+      });
+      addGpmExtension(gltf);
+      const model = await loadAndZoomToModelAsync(
+        {
+          gltf: gltf,
+          basePath: boxTextured,
+        },
+        scene,
+      );
+      const sceneGraph = model._sceneGraph;
+      const components = sceneGraph._components;
+      const sceneComponent = components.scene;
+      const rootNode = sceneComponent.nodes[0];
+      const primitive = rootNode.children[0].primitives[0];
+      const structuralMetadata = components.structuralMetadata;
+      expect(structuralMetadata).toBeDefined();
+      expect(primitive.propertyTextureIds).toEqual([0]);
+    });
+
+    it("creates GPM textures and releases them when destroyed", async function () {
+      const gltfLoader = await loadModifiedGltfAndTest(
+        boxTextured,
+        undefined,
+        addGpmExtension,
+      );
+
+      const { structuralMetadata } = gltfLoader.components;
+      const property = structuralMetadata
+        .getPropertyTexture(0)
+        .getProperty("SIGZ");
+      const texture = property.textureReader.texture;
+      expect(texture.width).toBe(256);
+      expect(texture.height).toBe(256);
+
+      gltfLoader.destroy();
+      expect(texture.isDestroyed()).toBe(true);
+    });
+
+    it("process throws if a GPM texture fails to load", async function () {
+      spyOn(Resource.prototype, "fetchImage").and.callFake(() =>
+        Promise.reject(new Error("404 Not Found")),
+      );
+
+      await expectAsync(
+        loadModifiedGltfAndTest(boxTextured, undefined, addGpmExtension),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        "Failed to load glTF\nFailed to load GPM data\nFailed to load texture\nFailed to load image: CesiumLogoFlat.png\n404 Not Found",
+      );
     });
 
     it("process throws one TextureError for textures that fail to load together with incrementallyLoadTextures", async function () {
