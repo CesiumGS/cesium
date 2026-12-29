@@ -171,10 +171,6 @@ function treeNodeFromResponse(response) {
  * An entry in the root-first path returned by
  * {@link IonAssetElementService#getElementTreeParents}. Entries include the
  * target element as well as its ancestors.
- *
- * @typedef {object} IonAssetElementService.ElementTreePathEntry
- * @property {"subject"|"model"|"category"|"element"} kind The kind of path entry.
- * @property {string} id The integer instance id for this subject, model, category, or element, as a decimal string.
  */
 
 /**
@@ -611,7 +607,7 @@ class IonAssetElementService extends ElementService {
    * root down to the element, using ion's <code>tree/parents</code> endpoint.
    *
    * @param {string} elementId The element id as a decimal string, e.g. <code>"3298534886898"</code>.  
-   * @returns {Promise<{path: IonAssetElementService.ElementTreePathEntry[]}>} A promise that resolves to the root-first path. The promise rejects with a {@link RequestErrorEvent} if the request fails or no path exists.
+   * @returns {Promise<{path: IonAssetElementService.ElementTreeNode[]}>} A promise that resolves to the root-first path of nodes. The promise rejects with a {@link RequestErrorEvent} if the request fails or no path exists.
    * @exception {DeveloperError} <code>elementId</code> must be a string.
    *
    * @example
@@ -635,9 +631,7 @@ class IonAssetElementService extends ElementService {
       })
       .fetchJson();
     return {
-      path: response.path.map(function (entry) {
-        return { kind: entry.kind, id: toIdString(entry.id) };
-      }),
+      path: response.path.map(treeNodeFromResponse),
     };
   }
 

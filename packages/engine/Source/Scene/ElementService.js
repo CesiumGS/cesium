@@ -63,13 +63,6 @@ import { DeveloperError } from "@cesium/core";
  */
 
 /**
- * An entry in a root-first element tree path.
- *
- * @typedef {object} ElementService.ElementTreePathEntry
- * @property {string} id The identifier represented by this entry.
- */
-
-/**
  * An indexed property key and the type of its values, as returned
  * by {@link ElementService#listProperties}.
  *
@@ -155,7 +148,7 @@ class ElementService {
    * Retrieves the path from the root of the element tree to an element.
    *
    * @param {string} elementId The element identifier.
-   * @returns {Promise<{path: ElementService.ElementTreePathEntry[]}>} A promise that resolves to the root-first path.
+   * @returns {Promise<{path: ElementService.ElementTreeNode[]}>} A promise that resolves to the root-first path of nodes.
    */
   async getElementTreeParents(elementId) {
     DeveloperError.throwInstantiationError();
