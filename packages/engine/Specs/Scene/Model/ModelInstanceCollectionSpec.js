@@ -164,6 +164,91 @@ describe(
       expect({ scene, time }).toRender(background);
     });
 
+    it("moves an instance with setModelMatrix", async function () {
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+          },
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionB),
+          },
+        ],
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      const moved =
+        FixedFrameTransforms.eastNorthUpToFixedFrame(positionBetween);
+      collection.setModelMatrix(0, moved);
+
+      expect(collection.getModelMatrix(0)).toEqual(moved);
+      scene.camera.lookAt(
+        positionBetween,
+        new HeadingPitchRange(0.0, 0.0, 4.0),
+      );
+      expect({ scene, time }).notToRender(background);
+
+      scene.camera.lookAt(positionA, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).toRender(background);
+
+      scene.camera.lookAt(positionB, new HeadingPitchRange(0.0, 0.0, 4.0));
+      expect({ scene, time }).notToRender(background);
+    });
+
+    it("updates the bounding sphere with setModelMatrix", async function () {
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [
+          {
+            modelMatrix:
+              FixedFrameTransforms.eastNorthUpToFixedFrame(positionA),
+          },
+        ],
+      });
+      scene.primitives.add(collection);
+      await pollToPromise(function () {
+        scene.renderForSpecs();
+        return collection.ready;
+      });
+
+      collection.setModelMatrix(
+        0,
+        FixedFrameTransforms.eastNorthUpToFixedFrame(positionB),
+      );
+      scene.renderForSpecs();
+
+      expect(collection.boundingSphere.center).toEqualEpsilon(
+        positionB,
+        CesiumMath.EPSILON2,
+      );
+    });
+
+    it("throws when setModelMatrix is given an invalid index or matrix", async function () {
+      const collection = await ModelInstanceCollection.fromGltfAsync({
+        url: boxUrl,
+        instances: [{ modelMatrix: Matrix4.IDENTITY }],
+      });
+
+      expect(function () {
+        collection.setModelMatrix(1, Matrix4.IDENTITY);
+      }).toThrowDeveloperError();
+      expect(function () {
+        collection.setModelMatrix(
+          0,
+          Matrix4.fromScale(new Cartesian3(-1.0, 1.0, 1.0)),
+        );
+      }).toThrowDeveloperError();
+
+      collection.destroy();
+    });
+
     it("applies instance scale", async function () {
       const enu = FixedFrameTransforms.eastNorthUpToFixedFrame(positionA);
       const eastOfInstance = Matrix4.multiplyByPoint(
