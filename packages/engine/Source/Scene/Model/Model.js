@@ -789,6 +789,22 @@ Object.defineProperties(Model.prototype, {
   },
 
   /**
+   * The GPU resources of the model, and the component tree that describes them.
+   *
+   * @memberof Model.prototype
+   *
+   * @type {ModelGpuResources}
+   * @readonly
+   *
+   * @private
+   */
+  gpuResources: {
+    get: function () {
+      return this._gpuResources;
+    },
+  },
+
+  /**
    * Get the estimated memory usage statistics for this model.
    *
    * @memberof Model.prototype

@@ -686,7 +686,8 @@ function processTexture(
   defaultTexture,
   constantLod,
 ) {
-  const { uniformMap, shaderBuilder } = renderResources;
+  const { model, uniformMap, shaderBuilder } = renderResources;
+  const { gpuResources } = model;
 
   // Add a uniform for the texture itself
   shaderBuilder.addUniform(
@@ -695,7 +696,7 @@ function processTexture(
     ShaderDestination.FRAGMENT,
   );
   uniformMap[uniformName] = function () {
-    return textureReader.texture ?? defaultTexture;
+    return gpuResources.getTexture(textureReader) ?? defaultTexture;
   };
 
   // Add a #define directive to enable using the texture in the shader

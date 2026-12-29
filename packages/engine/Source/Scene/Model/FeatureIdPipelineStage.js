@@ -350,16 +350,20 @@ function processTexture(
   index,
   frameState,
 ) {
+  const { model, uniformMap, shaderBuilder } = renderResources;
+  const { gpuResources } = model;
+  const { textureReader } = featureIdTexture;
+  const { channels, texCoord, transform } = textureReader;
+
   // Create the feature ID texture uniform. The index matches the index from
   // the featureIds array, even if this is not consecutive.
   const uniformName = `u_featureIdTexture_${index}`;
-  const uniformMap = renderResources.uniformMap;
-  const textureReader = featureIdTexture.textureReader;
   uniformMap[uniformName] = function () {
-    return textureReader.texture ?? frameState.context.defaultTexture;
+    return (
+      gpuResources.getTexture(textureReader) ??
+      frameState.context.defaultTexture
+    );
   };
-
-  const channels = textureReader.channels;
 
   // Add a field to the FeatureIds struct in the fragment shader only
   // Example:
@@ -368,7 +372,6 @@ function processTexture(
   //   int featureId_n;
   //   ...
   // }
-  const shaderBuilder = renderResources.shaderBuilder;
   shaderBuilder.addStructField(
     FeatureIdPipelineStage.STRUCT_ID_FEATURE_IDS_FS,
     "int",
@@ -383,12 +386,10 @@ function processTexture(
   );
 
   // Get a GLSL expression for the texture coordinates
-  const texCoord = textureReader.texCoord;
   const texCoordVariable = `v_texCoord_${texCoord}`;
   let texCoordVariableExpression = texCoordVariable;
 
   // Check if the texture defines a `transform` from a `KHR_texture_transform`
-  const transform = textureReader.transform;
   if (defined(transform) && !Matrix3.equals(transform, Matrix3.IDENTITY)) {
     // Add a uniform for the transformation matrix
     const transformUniformName = `${uniformName}Transform`;
