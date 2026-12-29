@@ -1387,6 +1387,9 @@ describe(
         expect(propertyTable.getProperty(255, "color")).toEqual(
           new Cartesian3(194, 194, 194),
         );
+        // One row for the color property. Strings can't be packed into a texture.
+        expect(propertyTable.texture.width).toBe(256);
+        expect(propertyTable.texture.height).toBe(1);
 
         const propertyTexture = structuralMetadata.getPropertyTexture(0);
         expect(propertyTexture.id).toEqual(0);
@@ -3524,6 +3527,83 @@ describe(
       expect(destroyVertexBufferLoader.calls.count()).toBe(2);
       expect(destroyIndexBufferLoader.calls.count()).toBe(1);
       expect(destroyTextureLoader.calls.count()).toBe(1);
+    });
+
+    it("shares a texture between structural metadata properties that use the same glTF texture", async function () {
+      function addStructuralMetadata(gltf) {
+        gltf.images.push({
+          uri: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+        });
+        gltf.textures.push({ source: 1, sampler: 0 });
+
+        const classProperty = { type: "SCALAR", componentType: "UINT8" };
+        gltf.extensionsUsed = ["EXT_structural_metadata"];
+        gltf.extensions = {
+          EXT_structural_metadata: {
+            schema: {
+              classes: {
+                map: {
+                  properties: {
+                    height: classProperty,
+                    intensity: classProperty,
+                    vegetation: classProperty,
+                  },
+                },
+              },
+            },
+            propertyTextures: [
+              {
+                class: "map",
+                properties: {
+                  height: { index: 0, channels: [0] },
+                  intensity: { index: 0, channels: [1] },
+                  vegetation: { index: 1, channels: [0] },
+                },
+              },
+            ],
+          },
+        };
+      }
+
+      const gltfLoader = await loadModifiedGltfAndTest(
+        boxTextured,
+        undefined,
+        addStructuralMetadata,
+      );
+
+      const { structuralMetadata } = gltfLoader.components;
+      const propertyTexture = structuralMetadata.getPropertyTexture(0);
+      const height = propertyTexture.getProperty("height");
+      const intensity = propertyTexture.getProperty("intensity");
+      const vegetation = propertyTexture.getProperty("vegetation");
+
+      expect(height.textureReader.texture.width).toBe(256);
+      expect(intensity.textureReader.texture).toBe(
+        height.textureReader.texture,
+      );
+      expect(vegetation.textureReader.texture.width).toBe(1);
+    });
+
+    it("process throws if a structural metadata texture fails to load", async function () {
+      const fetchImage = Resource.prototype.fetchImage;
+      spyOn(Resource.prototype, "fetchImage").and.callFake(function (options) {
+        // Only the property texture uses this image
+        if (this.url.includes("vegetation.png")) {
+          return Promise.reject(new Error("404 Not Found"));
+        }
+        return fetchImage.call(this, options);
+      });
+
+      const gltfLoader = new GltfLoader(getOptions(microcosm));
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      await expectAsync(
+        waitForLoaderProcess(gltfLoader, scene),
+      ).toBeRejectedWithError(
+        RuntimeError,
+        "Failed to load glTF\nFailed to load structural metadata\nFailed to load texture\nFailed to load image: vegetation.png\n404 Not Found",
+      );
     });
 
     it("process throws one TextureError for textures that fail to load together with incrementallyLoadTextures", async function () {

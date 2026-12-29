@@ -24,6 +24,7 @@ import Credit from "../Core/Credit.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
 import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js";
 import GltfStructuralMetadataLoader from "./GltfStructuralMetadataLoader.js";
+import createTextureForPropertyTable from "./createTextureForPropertyTable.js";
 import { isSpzSemantic } from "./GltfSpzLoader.js";
 import Axis from "./Axis.js";
 import GltfLoaderUtil from "./GltfLoaderUtil.js";
@@ -275,6 +276,8 @@ class GltfLoader extends ResourceLoader {
     this._geometryCallbacks = [];
     this._structuralMetadataLoader = undefined;
     this._meshPrimitiveGpmLoader = undefined;
+    // The texture readers of the model's property textures, with their texture loaders
+    this._metadataTextures = [];
     this._loadResourcesPromise = undefined;
     this._resourcesLoaded = false;
     this._texturesLoaded = false;
@@ -549,6 +552,7 @@ class GltfLoader extends ResourceLoader {
     unloadBufferViewLoaders(this);
     unloadGeometry(this);
     unloadGeneratedAttributes(this);
+    unloadMetadataTextures(this);
     unloadStructuralMetadata(this);
     unloadMeshPrimitiveGpm(this);
 
@@ -666,38 +670,99 @@ function processLoaders(loader, frameState) {
     ready = ready && geometryReady;
   }
 
+  // GPM data replaces the structural metadata when a model has both
   const structuralMetadataLoader = loader._structuralMetadataLoader;
-  if (defined(structuralMetadataLoader)) {
-    const metadataReady = structuralMetadataLoader.process(frameState);
-    if (metadataReady) {
-      loader._components.structuralMetadata =
-        structuralMetadataLoader.structuralMetadata;
-    }
-    ready = ready && metadataReady;
-  }
-
   const meshPrimitiveGpmLoader = loader._meshPrimitiveGpmLoader;
   if (defined(meshPrimitiveGpmLoader)) {
     const metadataReady = meshPrimitiveGpmLoader.process(frameState);
     if (metadataReady) {
-      if (defined(loader._components.structuralMetadata)) {
-        oneTimeWarning(
-          "structural-metadata-gpm",
-          "The model defines both the 'EXT_structural_metadata' extension and the " +
-            "'NGA_gpm_local' extension. The data from the 'EXT_structural_metadata' " +
-            "extension will be replaced with the data from the 'NGA_gpm_local' extension, " +
-            "and will no longer be available for styling and picking.",
-        );
-      }
       loader._components.structuralMetadata =
         meshPrimitiveGpmLoader.structuralMetadata;
     }
+    ready = ready && metadataReady;
+  } else if (defined(structuralMetadataLoader)) {
+    const metadataReady = processMetadata(
+      loader,
+      structuralMetadataLoader,
+      frameState,
+    );
     ready = ready && metadataReady;
   }
 
   if (ready) {
     // Geometry requires further processing
     loader._state = GltfLoaderState.POST_PROCESSING;
+  }
+}
+
+/**
+ * Sets the model's structural metadata once it has loaded, and creates its textures.
+ *
+ * @param {GltfLoader} loader
+ * @param {GltfStructuralMetadataLoader} metadataLoader The loader of the metadata that the model uses.
+ * @param {FrameState} frameState
+ * @returns {boolean} <code>true</code> once the metadata and its textures are ready.
+ * @private
+ */
+function processMetadata(loader, metadataLoader, frameState) {
+  const { structuralMetadata, errorMessage } = metadataLoader;
+  if (!defined(structuralMetadata)) {
+    // The metadata is still loading
+    return false;
+  }
+
+  const components = loader._components;
+  if (!defined(components.structuralMetadata)) {
+    components.structuralMetadata = structuralMetadata;
+    createMetadataTextures(loader, structuralMetadata, frameState);
+  }
+
+  let ready = true;
+  for (const { textureReader, textureLoader } of loader._metadataTextures) {
+    let textureReady;
+    try {
+      textureReady = textureLoader.process(frameState);
+    } catch (error) {
+      throw metadataLoader.getError(errorMessage, error);
+    }
+
+    if (textureReady) {
+      textureReader.texture = textureLoader.texture;
+    }
+    ready = ready && textureReady;
+  }
+
+  return ready;
+}
+
+/**
+ * Creates the textures of property tables, and the texture loaders of property textures.
+ *
+ * @param {GltfLoader} loader
+ * @param {StructuralMetadata} structuralMetadata
+ * @param {FrameState} frameState
+ * @private
+ */
+function createMetadataTextures(loader, structuralMetadata, frameState) {
+  const { propertyTables, propertyTextures } = structuralMetadata;
+  for (const propertyTable of propertyTables) {
+    propertyTable.texture = createTextureForPropertyTable(
+      propertyTable,
+      frameState.context,
+    );
+  }
+
+  for (const propertyTexture of propertyTextures) {
+    for (const property of Object.values(propertyTexture.properties)) {
+      const textureReader = property.textureReader;
+      const textureLoader = ResourceCache.getTextureLoader({
+        imageLoader: textureReader.imageLoader,
+        textureReader: textureReader,
+        frameState: frameState,
+        asynchronous: loader._asynchronous,
+      });
+      loader._metadataTextures.push({ textureReader, textureLoader });
+    }
   }
 }
 
@@ -3005,20 +3070,13 @@ function loadSkins(loader, nodes) {
   return loadedSkins;
 }
 
-async function loadStructuralMetadata(
-  loader,
-  extension,
-  extensionLegacy,
-  frameState,
-) {
+async function loadStructuralMetadata(loader, extension, extensionLegacy) {
   const structuralMetadataLoader = new GltfStructuralMetadataLoader({
     gltf: loader.gltfJson,
     extension: extension,
     extensionLegacy: extensionLegacy,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
   });
   loader._structuralMetadataLoader = structuralMetadataLoader;
   return structuralMetadataLoader.load();
@@ -3258,7 +3316,6 @@ function parse(loader, frameState) {
       loader,
       structuralMetadataExtension,
       featureMetadataExtensionLegacy,
-      frameState,
     );
     loader._loaderPromises.push(promise);
   }
@@ -3293,6 +3350,19 @@ function parse(loader, frameState) {
         }
       }
     }
+  }
+
+  if (
+    defined(loader._structuralMetadataLoader) &&
+    defined(loader._meshPrimitiveGpmLoader)
+  ) {
+    oneTimeWarning(
+      "structural-metadata-gpm",
+      "The model defines both the 'EXT_structural_metadata' extension and the " +
+        "'NGA_gpm_local' extension. The data from the 'EXT_structural_metadata' " +
+        "extension will be replaced with the data from the 'NGA_gpm_local' extension, " +
+        "and will no longer be available for styling and picking.",
+    );
   }
 
   return Promise.all(loader._loaderPromises);
@@ -3346,6 +3416,15 @@ function unloadGeneratedAttributes(loader) {
     }
   }
   buffers.length = 0;
+}
+
+function unloadMetadataTextures(loader) {
+  for (const { textureLoader } of loader._metadataTextures) {
+    if (!textureLoader.isDestroyed()) {
+      ResourceCache.unload(textureLoader);
+    }
+  }
+  loader._metadataTextures.length = 0;
 }
 
 function unloadStructuralMetadata(loader) {

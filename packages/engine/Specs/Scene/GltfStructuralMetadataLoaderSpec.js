@@ -1,16 +1,13 @@
 import { RuntimeError, clone } from "@cesium/core";
 import {
   GltfBufferViewLoader,
+  GltfImageLoader,
   GltfStructuralMetadataLoader,
-  GltfTextureLoader,
   MetadataSchemaLoader,
   Resource,
   ResourceCache,
 } from "../../index.js";
-import createScene from "../../../../Specs/createScene.js";
-import loaderProcess from "../../../../Specs/loaderProcess.js";
 import MetadataTester from "../../../../Specs/MetadataTester.js";
-import waitForLoaderProcess from "../../../../Specs/waitForLoaderProcess.js";
 
 describe(
   "Scene/GltfStructuralMetadataLoader",
@@ -18,10 +15,6 @@ describe(
     if (!MetadataTester.isSupported()) {
       return;
     }
-
-    const image = new Image();
-    image.src =
-      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=";
 
     const gltfUri = "https://example.com/model.glb";
     const gltfResource = new Resource({
@@ -150,22 +143,6 @@ describe(
     extensionSchemaUri.schemaUri = "schema.json";
     delete extensionSchemaUri.schema;
 
-    const mockFrameState = {
-      context: {
-        id: "01234",
-      },
-    };
-
-    let scene;
-
-    beforeAll(function () {
-      scene = createScene();
-    });
-
-    afterAll(function () {
-      scene.destroyForSpecs();
-    });
-
     afterEach(function () {
       ResourceCache.clearForSpecs();
     });
@@ -177,7 +154,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
     });
@@ -190,7 +166,6 @@ describe(
           extensionLegacy: undefined,
           gltfResource: gltfResource,
           baseResource: gltfResource,
-          frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
     });
@@ -202,7 +177,6 @@ describe(
           extension: extension,
           gltfResource: undefined,
           baseResource: gltfResource,
-          frameState: mockFrameState,
         });
       }).toThrowDeveloperError();
     });
@@ -214,19 +188,6 @@ describe(
           extension: extension,
           gltfResource: gltfResource,
           baseResource: undefined,
-          frameState: mockFrameState,
-        });
-      }).toThrowDeveloperError();
-    });
-
-    it("throws if frameState is undefined", function () {
-      expect(function () {
-        return new GltfStructuralMetadataLoader({
-          gltf: gltf,
-          extension: extension,
-          gltfResource: gltfResource,
-          baseResource: gltfResource,
-          frameState: undefined,
         });
       }).toThrowDeveloperError();
     });
@@ -237,16 +198,11 @@ describe(
         return Promise.reject(error);
       });
 
-      spyOn(Resource.prototype, "fetchImage").and.returnValue(
-        Promise.resolve(image),
-      );
-
       const structuralMetadataLoader = new GltfStructuralMetadataLoader({
         gltf: gltf,
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await expectAsync(structuralMetadataLoader.load()).toBeRejectedWithError(
@@ -255,40 +211,9 @@ describe(
       );
     });
 
-    it("process throws if texture fails to load", async function () {
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
-        Promise.resolve(buffer),
-      );
-
-      spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
-        const error = new Error("404 Not Found");
-        return Promise.reject(error);
-      });
-
-      const structuralMetadataLoader = new GltfStructuralMetadataLoader({
-        gltf: gltf,
-        extension: extension,
-        gltfResource: gltfResource,
-        baseResource: gltfResource,
-        frameState: mockFrameState,
-      });
-
-      await structuralMetadataLoader.load();
-      await expectAsync(
-        waitForLoaderProcess(structuralMetadataLoader, scene),
-      ).toBeRejectedWithError(
-        RuntimeError,
-        "Failed to load structural metadata\nFailed to load texture\nFailed to load image: map.png\n404 Not Found",
-      );
-    });
-
     it("load throws if external schema fails to load", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(buffer),
-      );
-
-      spyOn(Resource.prototype, "fetchImage").and.returnValue(
-        Promise.resolve(image),
       );
 
       spyOn(Resource.prototype, "fetchJson").and.callFake(function () {
@@ -301,7 +226,6 @@ describe(
         extension: extensionSchemaUri,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await expectAsync(structuralMetadataLoader.load()).toBeRejectedWithError(
@@ -315,23 +239,14 @@ describe(
         Promise.resolve(buffer),
       );
 
-      spyOn(Resource.prototype, "fetchImage").and.returnValue(
-        Promise.resolve(image),
-      );
-
       const structuralMetadataLoader = new GltfStructuralMetadataLoader({
         gltf: gltf,
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await structuralMetadataLoader.load();
-      await waitForLoaderProcess(structuralMetadataLoader, scene);
-      expect(() =>
-        loaderProcess(structuralMetadataLoader, scene),
-      ).not.toThrow();
 
       const structuralMetadata = structuralMetadataLoader.structuralMetadata;
       const buildingsTable = structuralMetadata.getPropertyTable(0);
@@ -352,26 +267,17 @@ describe(
       ]);
       expect(treesTable.getProperty(1, "species")).toEqual(["Crow"]);
 
-      // One row for the height property. Strings can't be packed into a texture.
-      expect(buildingsTable.texture.width).toBe(2);
-      expect(buildingsTable.texture.height).toBe(1);
-      expect(treesTable.texture).toBeUndefined();
-
       const colorProperty = mapTexture.getProperty("color");
       const intensityProperty = mapTexture.getProperty("intensity");
       const vegetationProperty = orthoTexture.getProperty("vegetation");
 
-      expect(colorProperty.textureReader.texture.width).toBe(1);
-      expect(colorProperty.textureReader.texture.height).toBe(1);
-      expect(colorProperty.textureReader.texture).toBe(
-        intensityProperty.textureReader.texture,
-      );
+      const mapImageLoader = colorProperty.textureReader.imageLoader;
+      expect(mapImageLoader).toBeInstanceOf(GltfImageLoader);
+      expect(intensityProperty.textureReader.imageLoader).toBe(mapImageLoader);
 
-      expect(vegetationProperty.textureReader.texture.width).toBe(1);
-      expect(vegetationProperty.textureReader.texture.height).toBe(1);
-      expect(vegetationProperty.textureReader.texture).not.toBe(
-        colorProperty.textureReader.texture,
-      );
+      const orthoImageLoader = vegetationProperty.textureReader.imageLoader;
+      expect(orthoImageLoader).toBeInstanceOf(GltfImageLoader);
+      expect(orthoImageLoader).not.toBe(mapImageLoader);
 
       expect(Object.keys(structuralMetadata.schema.classes).sort()).toEqual([
         "building",
@@ -386,10 +292,6 @@ describe(
         Promise.resolve(buffer),
       );
 
-      spyOn(Resource.prototype, "fetchImage").and.returnValue(
-        Promise.resolve(image),
-      );
-
       spyOn(Resource.prototype, "fetchJson").and.returnValue(
         Promise.resolve(schemaJson),
       );
@@ -399,11 +301,9 @@ describe(
         extension: extensionSchemaUri,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await structuralMetadataLoader.load();
-      await waitForLoaderProcess(structuralMetadataLoader, scene);
 
       const structuralMetadata = structuralMetadataLoader.structuralMetadata;
       expect(Object.keys(structuralMetadata.schema.classes).sort()).toEqual([
@@ -419,10 +319,6 @@ describe(
         Promise.resolve(buffer),
       );
 
-      spyOn(Resource.prototype, "fetchImage").and.returnValue(
-        Promise.resolve(image),
-      );
-
       spyOn(Resource.prototype, "fetchJson").and.returnValue(
         Promise.resolve(schemaJson),
       );
@@ -432,8 +328,8 @@ describe(
         "destroy",
       ).and.callThrough();
 
-      const destroyTexture = spyOn(
-        GltfTextureLoader.prototype,
+      const destroyImage = spyOn(
+        GltfImageLoader.prototype,
         "destroy",
       ).and.callThrough();
 
@@ -447,12 +343,10 @@ describe(
         extension: extension,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
 
       await structuralMetadataLoader.load();
 
-      await waitForLoaderProcess(structuralMetadataLoader, scene);
       expect(structuralMetadataLoader.structuralMetadata).toBeDefined();
       expect(structuralMetadataLoader.isDestroyed()).toBe(false);
 
@@ -462,16 +356,13 @@ describe(
       expect(structuralMetadataLoader.isDestroyed()).toBe(true);
 
       expect(destroyBufferView.calls.count()).toBe(6);
-      expect(destroyTexture.calls.count()).toBe(2);
+      expect(destroyImage.calls.count()).toBe(2);
       expect(destroySchema.calls.count()).toBe(1);
     });
 
     async function resolveAfterDestroy(rejectPromise) {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(buffer),
-      );
-      spyOn(Resource.prototype, "fetchImage").and.returnValue(
-        Promise.resolve(image),
       );
       spyOn(Resource.prototype, "fetchJson").and.callFake(() =>
         rejectPromise
@@ -483,8 +374,8 @@ describe(
         GltfBufferViewLoader.prototype,
         "destroy",
       ).and.callThrough();
-      const destroyTexture = spyOn(
-        GltfTextureLoader.prototype,
+      const destroyImage = spyOn(
+        GltfImageLoader.prototype,
         "destroy",
       ).and.callThrough();
       const destroySchema = spyOn(
@@ -497,7 +388,6 @@ describe(
         extension: extensionSchemaUri,
         gltfResource: gltfResource,
         baseResource: gltfResource,
-        frameState: mockFrameState,
       });
       expect(structuralMetadataLoader.structuralMetadata).not.toBeDefined();
       const promise = structuralMetadataLoader.load();
@@ -507,7 +397,7 @@ describe(
       expect(structuralMetadataLoader.isDestroyed()).toBe(true);
 
       expect(destroyBufferView.calls.count()).toBe(6);
-      expect(destroyTexture.calls.count()).toBe(2);
+      expect(destroyImage.calls.count()).toBe(2);
       expect(destroySchema.calls.count()).toBe(1);
       await expectAsync(promise).toBeResolved();
     }

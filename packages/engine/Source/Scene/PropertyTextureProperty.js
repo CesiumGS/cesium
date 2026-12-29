@@ -35,11 +35,19 @@ function PropertyTextureProperty(options) {
   // in EXT_structural_metadata, the property is a valid glTF textureInfo
   const channels = defined(property.channels) ? property.channels : [0];
   const textureInfo = property;
+  const sourceTextureReader = textureReaders[textureInfo.index];
   const textureReader = GltfLoaderUtil.createModelTextureReader({
     textureInfo: textureInfo,
     channels: reformatChannels(channels),
-    texture: textureReaders[textureInfo.index]?.texture,
+    texture: sourceTextureReader?.texture,
   });
+  if (defined(sourceTextureReader)) {
+    textureReader.imageLoader = sourceTextureReader.imageLoader;
+    textureReader.wrapS = sourceTextureReader.wrapS;
+    textureReader.wrapT = sourceTextureReader.wrapT;
+    textureReader.minFilter = sourceTextureReader.minFilter;
+    textureReader.magFilter = sourceTextureReader.magFilter;
+  }
 
   this._min = property.min;
   this._max = property.max;

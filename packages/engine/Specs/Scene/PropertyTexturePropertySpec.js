@@ -3,11 +3,15 @@ import {
   ModelComponents,
   PropertyTextureProperty,
   MetadataClassProperty,
+  TextureMagnificationFilter,
+  TextureMinificationFilter,
+  TextureWrap,
 } from "../../index.js";
 
 describe("Scene/PropertyTextureProperty", function () {
   let classProperty;
   let texture;
+  let imageLoader;
   let textureReaders;
   let extras;
   let extensions;
@@ -24,11 +28,17 @@ describe("Scene/PropertyTextureProperty", function () {
       },
     });
 
-    // Properties only pass the texture along, so any object will do
+    // Properties only pass these along, so any objects will do
     texture = {};
+    imageLoader = {};
 
     const textureReader = new ModelComponents.TextureReader();
     textureReader.texture = texture;
+    textureReader.imageLoader = imageLoader;
+    textureReader.wrapS = TextureWrap.CLAMP_TO_EDGE;
+    textureReader.wrapT = TextureWrap.MIRRORED_REPEAT;
+    textureReader.minFilter = TextureMinificationFilter.NEAREST;
+    textureReader.magFilter = TextureMagnificationFilter.LINEAR;
     textureReaders = {
       0: textureReader,
     };
@@ -90,6 +100,15 @@ describe("Scene/PropertyTextureProperty", function () {
 
     const modelTextureReader = propertyTextureProperty.textureReader;
     expect(modelTextureReader.texture).toBe(texture);
+    expect(modelTextureReader.imageLoader).toBe(imageLoader);
+    expect(modelTextureReader.wrapS).toBe(TextureWrap.CLAMP_TO_EDGE);
+    expect(modelTextureReader.wrapT).toBe(TextureWrap.MIRRORED_REPEAT);
+    expect(modelTextureReader.minFilter).toBe(
+      TextureMinificationFilter.NEAREST,
+    );
+    expect(modelTextureReader.magFilter).toBe(
+      TextureMagnificationFilter.LINEAR,
+    );
     expect(modelTextureReader.texCoord).toBe(1);
     expect(modelTextureReader.transform).toEqual(expectedTransform);
     expect(modelTextureReader.channels).toBe("rgb");
