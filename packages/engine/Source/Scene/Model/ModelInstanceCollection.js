@@ -29,7 +29,7 @@ const scratchRotationScale = new Matrix3();
  * Draws many copies of one glTF model with GPU instancing. The model's
  * geometry and textures are loaded once and shared by every instance.
  * <p>
- * Only {@link SceneMode.SCENE3D} is supported. In 2D and Columbus view, instances are not positioned accurately.
+ * In 2D and Columbus view, instances are positioned accurately only when <code>projectTo2D</code> is true.
  * </p>
  *
  * @internalConstructor
@@ -192,6 +192,7 @@ class ModelInstanceCollection {
    * @param {boolean} [options.asynchronous=true] Determines if WebGL resource creation will be spread out over several frames or block until completion once all glTF files are loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.Z] The forward-axis of the glTF model.
+   * @param {boolean} [options.projectTo2D=false] Whether to accurately project the instances to 2D and Columbus view. This uses more memory, and cannot be changed after the collection loads.
    *
    * @returns {Promise<ModelInstanceCollection>} A promise that resolves to the created collection.
    *
@@ -277,6 +278,7 @@ class ModelInstanceCollection {
       show: options.show,
       allowPicking: options.allowPicking,
       instancePickObjects,
+      projectTo2D: options.projectTo2D,
     });
 
     // @ts-expect-error The 'credits' property is private

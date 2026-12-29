@@ -171,6 +171,16 @@ function ModelRuntimeNode(options) {
   this.instancingTransformsBuffer = undefined;
 
   /**
+   * The instanced transforms, kept so they can be projected to 2D when the
+   * model is projected to 2D. This value is set by InstancingPipelineStage.
+   *
+   * @type {Matrix4[]}
+   *
+   * @private
+   */
+  this.instancingTransforms = undefined;
+
+  /**
    * A buffer containing the instanced transforms projected to 2D world
    * coordinates. Used for rendering in 2D / CV mode. The memory is managed
    * by Model; this is just a reference.
@@ -180,6 +190,16 @@ function ModelRuntimeNode(options) {
    * @private
    */
   this.instancingTransformsBuffer2D = undefined;
+
+  /**
+   * The bounding sphere of the instances projected to 2D world coordinates.
+   * This value is set by InstancingPipelineStage.
+   *
+   * @type {BoundingSphere}
+   *
+   * @private
+   */
+  this.instancingBoundingSphere2D = undefined;
 
   /**
    * A buffer containing the instanced translation values for the node if

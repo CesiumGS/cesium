@@ -71,11 +71,11 @@ SceneMode2DPipelineStage.process = function (
     scratchModelMatrix,
   );
 
-  const boundingSphere2D = computeBoundingSphere2D(
-    renderResources,
-    computedModelMatrix,
-    frameState,
-  );
+  const instancingBoundingSphere2D =
+    renderResources.runtimeNode.instancingBoundingSphere2D;
+  const boundingSphere2D = defined(instancingBoundingSphere2D)
+    ? BoundingSphere.clone(instancingBoundingSphere2D)
+    : computeBoundingSphere2D(renderResources, computedModelMatrix, frameState);
 
   const runtimePrimitive = renderResources.runtimePrimitive;
   runtimePrimitive.boundingSphere2D = boundingSphere2D;
