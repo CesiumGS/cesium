@@ -8,6 +8,8 @@ import {
 } from "@cesium/core";
 import JsonMetadataTable from "./JsonMetadataTable.js";
 
+/** @import MetadataClassProperty from "./MetadataClassProperty.js"; */
+
 /**
  * A property that can be packed into a texture.
  *

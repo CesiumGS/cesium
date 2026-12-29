@@ -1,3 +1,5 @@
+// @ts-check
+
 import { PixelDatatype, PixelFormat, oneTimeWarning } from "@cesium/core";
 import Sampler from "../Renderer/Sampler.js";
 import Texture from "../Renderer/Texture.js";
@@ -7,6 +9,10 @@ import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js"
 import ContextLimits from "../Renderer/ContextLimits.js";
 import MetadataComponentType from "./MetadataComponentType.js";
 import MetadataType from "./MetadataType.js";
+
+/** @import Context from "../Renderer/Context.js"; */
+/** @import MetadataClassProperty from "./MetadataClassProperty.js"; */
+/** @import PropertyTable, { GpuCompatibleProperty } from "./PropertyTable.js"; */
 
 // Always use four channels for property table textures.
 const NUM_CHANNELS = 4;
@@ -22,6 +28,7 @@ const NUM_CHANNELS = 4;
  * @private
  */
 function createTextureForPropertyTable(propertyTable, context) {
+  // @ts-expect-error Requires PropertyTable conversion to ES6 class.
   const { name, count: numFeatures, gpuCompatibleProperties } = propertyTable;
 
   const numGpuCompatibleProperties = gpuCompatibleProperties.length;
@@ -34,6 +41,7 @@ function createTextureForPropertyTable(propertyTable, context) {
     return undefined;
   }
 
+  // @ts-expect-error Missing types.
   const maxTextureSize = ContextLimits.maximumTextureSize;
   const textureWidth = Math.min(numFeatures, maxTextureSize);
   const totalTexels = numGpuCompatibleProperties * numFeatures;
@@ -42,7 +50,7 @@ function createTextureForPropertyTable(propertyTable, context) {
   if (textureHeight > maxTextureSize) {
     createTextureForPropertyTable._oneTimeWarning(
       "PropertyTableTextureExceedsMaximumSize",
-      `Cannot create a texture for the property table "${name}" because it exceeds the maximum texture size of ${ContextLimits.maximumTextureSize}.`,
+      `Cannot create a texture for the property table "${name}" because it exceeds the maximum texture size of ${maxTextureSize}.`,
     );
     return undefined;
   }
@@ -96,19 +104,18 @@ function createTextureForPropertyTable(propertyTable, context) {
  * @private
  */
 function createNoDataBufferView(classProperty, numFeatures) {
+  // @ts-expect-error Requires MetadataClassProperty conversion to ES6 class.
+  const { type, isArray, arrayLength, enumType, valueType } = classProperty;
   // noData can be a number, an array of numbers (e.g. for vecN types), or a nested array of numbers (e.g. for arrays of vecN types).
+  // @ts-expect-error Requires MetadataClassProperty conversion to ES6 class.
   let noData = classProperty.noData;
-  const metadataComponentCount = MetadataType.getComponentCount(
-    classProperty.type,
-  );
-  const metadataArrayLength = classProperty.isArray
-    ? classProperty.arrayLength
-    : 1;
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+  const metadataComponentCount = MetadataType.getComponentCount(type);
+  const metadataArrayLength = isArray ? arrayLength : 1;
 
   // Special case: noData enum values are specified as strings, so we need to convert them to numbers here.
-  if (classProperty.type === MetadataType.ENUM) {
-    const enumDefinition = classProperty.enumType;
-    noData = enumDefinition.valuesByName[noData];
+  if (type === MetadataType.ENUM) {
+    noData = enumType.valuesByName[noData];
   }
 
   // Wrap noData in an array (up to two times) so we can treat it uniformly in the loop below.
@@ -121,15 +128,12 @@ function createNoDataBufferView(classProperty, numFeatures) {
   }
 
   const bytesPerElement = classProperty.cpuBytesPerElement();
-  const bytesPerComponent = MetadataComponentType.getSizeInBytes(
-    classProperty.valueType,
-  );
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+  const bytesPerComponent = MetadataComponentType.getSizeInBytes(valueType);
   const buffer = new ArrayBuffer(bytesPerElement * numFeatures);
   const view = new DataView(buffer);
-  const accessors = MetadataComponentType.getDataViewAccessors(
-    view,
-    classProperty.valueType,
-  );
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+  const accessors = MetadataComponentType.getDataViewAccessors(view, valueType);
 
   for (let i = 0; i < numFeatures; i++) {
     for (let j = 0; j < metadataArrayLength; j++) {
@@ -146,9 +150,20 @@ function createNoDataBufferView(classProperty, numFeatures) {
   return new Uint8Array(buffer);
 }
 
-// Make one big buffer view to load into the texture
-// Since each texel is always 4 bytes (RGBA8 format), elements less than 4 bytes need to be padded (respecting little-endian order).
-// Exception: single-component 64-bit types can be downcast to 32-bit for GPU compatibility (with potential loss of precision / range).
+/**
+ * Makes one big buffer view to load into the texture.
+ * <p>
+ * Since each texel is always 4 bytes (RGBA8 format), elements less than 4 bytes need to be padded (respecting little-endian order).
+ * Exception: single-component 64-bit types can be downcast to 32-bit for GPU compatibility (with potential loss of precision / range).
+ * </p>
+ *
+ * @param {GpuCompatibleProperty[]} propertyInfos The properties to pack.
+ * @param {number} numFeatures The number of features in the property table.
+ * @param {number} textureWidth The width of the texture, in texels.
+ * @param {number} textureHeight The height of the texture, in texels.
+ * @returns {Uint8Array} The packed texels.
+ * @private
+ */
 function packPropertyTablePropertiesIntoRGBA8(
   propertyInfos,
   numFeatures,
@@ -176,7 +191,9 @@ function packPropertyTablePropertiesIntoRGBA8(
       classProperty: classProperty,
     };
     const propertyLinearTexelOffset = propertyIndex * numFeatures;
+    // @ts-expect-error Requires MetadataClassProperty conversion to ES6 class.
     const sourceType = classProperty.valueType;
+    // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
     const packedType = MetadataComponentType.gpuComponentType(sourceType);
 
     // E.g. When the source component type is INT64, we first downcast each element to INT32 before packing into the GPU buffer.
@@ -195,6 +212,14 @@ function packPropertyTablePropertiesIntoRGBA8(
   return packedBufferView;
 }
 
+/**
+ * Packs a property by copying the bytes of each element into its texel.
+ *
+ * @param {GpuCompatibleProperty} propertyInfo The property to pack.
+ * @param {Uint8Array} packedBufferView The texels to write to.
+ * @param {number} propertyLinearTexelOffset The index of the property's first texel.
+ * @private
+ */
 function packProperty(
   propertyInfo,
   packedBufferView,
@@ -216,9 +241,19 @@ function packProperty(
   }
 }
 
-// This is the slow path - rather than doing a straight copy, we need to interpret and downcast each element before packing it into the GPU buffer.
-// Note: this function does not handle properties with multiple components per element (or arrays). While not complete, this is OK because
-// multi-component properties with 64-bit types - even when downcast to 32 bits - cannot fit into a single RGBA8 texel.
+/**
+ * Packs a property whose components need to be downcast. This is the slow path: rather than doing a straight copy,
+ * we need to interpret and downcast each element before packing it into the GPU buffer.
+ * <p>
+ * This function does not handle properties with multiple components per element (or arrays). While not complete, this is OK because
+ * multi-component properties with 64-bit types - even when downcast to 32 bits - cannot fit into a single RGBA8 texel.
+ * </p>
+ *
+ * @param {GpuCompatibleProperty} propertyInfo The property to pack.
+ * @param {DataView} packedDataView The texels to write to.
+ * @param {number} propertyLinearTexelOffset The index of the property's first texel.
+ * @private
+ */
 function downcastAndPackProperty(
   propertyInfo,
   packedDataView,
@@ -226,7 +261,9 @@ function downcastAndPackProperty(
 ) {
   const classProperty = propertyInfo.classProperty;
   const bufferView = propertyInfo.view;
+  // @ts-expect-error Requires MetadataClassProperty conversion to ES6 class.
   const sourceType = classProperty.valueType;
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const packedType = MetadataComponentType.gpuComponentType(sourceType);
 
   const bytesPerElement = classProperty.cpuBytesPerElement();
@@ -237,15 +274,18 @@ function downcastAndPackProperty(
     bufferView.byteOffset,
     bufferView.byteLength,
   );
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const sourceAccessors = MetadataComponentType.getDataViewAccessors(
     sourceDataView,
     sourceType,
   );
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const packedAccessors = MetadataComponentType.getDataViewAccessors(
     packedDataView,
     packedType,
   );
 
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
   const downcastFunction = MetadataComponentType.downcastFunction(sourceType);
 
   for (let elementIndex = 0; elementIndex < numElements; elementIndex++) {
