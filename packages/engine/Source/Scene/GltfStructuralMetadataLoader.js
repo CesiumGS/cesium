@@ -150,20 +150,6 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
       return false;
     }
 
-    const schema = this._schemaLoader.schema;
-    const bufferViews = {};
-    for (let i = 0; i < this._bufferViewIds.length; ++i) {
-      const bufferViewId = this._bufferViewIds[i];
-      const bufferViewLoader = this._bufferViewLoaders[i];
-      if (!bufferViewLoader.isDestroyed()) {
-        // Copy the typed array and let the underlying ArrayBuffer be freed
-        const bufferViewTypedArray = new Uint8Array(
-          bufferViewLoader.typedArray,
-        );
-        bufferViews[bufferViewId] = bufferViewTypedArray;
-      }
-    }
-
     // The readers are in the same order as their texture loaders
     const textureReaders = Object.values(this._textureReaders);
     for (let i = 0; i < textureLoadersLength; ++i) {
@@ -172,27 +158,16 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
         textureReaders[i].texture = textureLoader.texture;
       }
     }
-    if (defined(this._extension)) {
-      this._structuralMetadata = parseStructuralMetadata({
-        extension: this._extension,
-        schema: schema,
-        bufferViews: bufferViews,
-        textureReaders: this._textureReaders,
-      });
 
+    parse(this);
+
+    if (defined(this._extension)) {
       for (const propertyTable of this._structuralMetadata.propertyTables) {
         propertyTable.texture = createTextureForPropertyTable(
           propertyTable,
           frameState.context,
         );
       }
-    } else {
-      this._structuralMetadata = parseFeatureMetadataLegacy({
-        extension: this._extensionLegacy,
-        schema: schema,
-        bufferViews: bufferViews,
-        textureReaders: this._textureReaders,
-      });
     }
 
     // Buffer views can be unloaded after the data has been copied
@@ -245,6 +220,36 @@ async function loadResources(loader) {
     }
 
     handleError(loader, error);
+  }
+}
+
+function parse(structuralMetadataLoader) {
+  const schema = structuralMetadataLoader._schemaLoader.schema;
+  const bufferViews = {};
+  for (let i = 0; i < structuralMetadataLoader._bufferViewIds.length; ++i) {
+    const bufferViewId = structuralMetadataLoader._bufferViewIds[i];
+    const bufferViewLoader = structuralMetadataLoader._bufferViewLoaders[i];
+    if (!bufferViewLoader.isDestroyed()) {
+      // Copy the typed array and let the underlying ArrayBuffer be freed
+      const bufferViewTypedArray = new Uint8Array(bufferViewLoader.typedArray);
+      bufferViews[bufferViewId] = bufferViewTypedArray;
+    }
+  }
+
+  if (defined(structuralMetadataLoader._extension)) {
+    structuralMetadataLoader._structuralMetadata = parseStructuralMetadata({
+      extension: structuralMetadataLoader._extension,
+      schema: schema,
+      bufferViews: bufferViews,
+      textureReaders: structuralMetadataLoader._textureReaders,
+    });
+  } else {
+    structuralMetadataLoader._structuralMetadata = parseFeatureMetadataLegacy({
+      extension: structuralMetadataLoader._extensionLegacy,
+      schema: schema,
+      bufferViews: bufferViews,
+      textureReaders: structuralMetadataLoader._textureReaders,
+    });
   }
 }
 

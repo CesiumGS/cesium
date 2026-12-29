@@ -487,10 +487,17 @@ GltfMeshPrimitiveGpmLoader.prototype.process = function (frameState) {
     }
   }
 
+  parse(this);
+
+  this._state = ResourceLoaderState.READY;
+  return true;
+};
+
+function parse(meshPrimitiveGpmLoader) {
   // Convert the JSON representation of the `ppeTextures` that
   // are found in the extensjon JSON into `PpeTexture` objects
   const ppeTextures = [];
-  const extension = this._extension;
+  const extension = meshPrimitiveGpmLoader._extension;
   if (defined(extension.ppeTextures)) {
     const ppeTexturesJson = extension.ppeTextures;
     for (const ppeTextureJson of ppeTexturesJson) {
@@ -512,18 +519,15 @@ GltfMeshPrimitiveGpmLoader.prototype.process = function (frameState) {
     }
   }
   const meshPrimitiveGpmLocal = new MeshPrimitiveGpmLocal(ppeTextures);
-  this._meshPrimitiveGpmLocal = meshPrimitiveGpmLocal;
+  meshPrimitiveGpmLoader._meshPrimitiveGpmLocal = meshPrimitiveGpmLocal;
 
   const structuralMetadata =
     GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata(
       meshPrimitiveGpmLocal,
-      this._textureReaders,
+      meshPrimitiveGpmLoader._textureReaders,
     );
-  this._structuralMetadata = structuralMetadata;
-
-  this._state = ResourceLoaderState.READY;
-  return true;
-};
+  meshPrimitiveGpmLoader._structuralMetadata = structuralMetadata;
+}
 
 GltfMeshPrimitiveGpmLoader.prototype._unloadTextures = function () {
   const textureLoaders = this._textureLoaders;
