@@ -39,7 +39,6 @@ function PropertyTextureProperty(options) {
   const textureReader = GltfLoaderUtil.createModelTextureReader({
     textureInfo: textureInfo,
     channels: reformatChannels(channels),
-    texture: sourceTextureReader?.texture,
   });
   if (defined(sourceTextureReader)) {
     textureReader.imageLoader = sourceTextureReader.imageLoader;

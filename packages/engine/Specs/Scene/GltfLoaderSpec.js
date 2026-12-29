@@ -3606,6 +3606,112 @@ describe(
       );
     });
 
+    function addGpmExtension(gltf) {
+      const primitive = gltf.meshes[0].primitives[0];
+      primitive.extensions = {
+        NGA_gpm_local: {
+          ppeTextures: [
+            {
+              traits: {
+                source: "SIGZ",
+                min: 0.0,
+                max: 16.0,
+              },
+              index: 0,
+              noData: 255,
+              offset: 0.0,
+              scale: 0.06274509803921569,
+              texCoord: 0,
+            },
+          ],
+        },
+      };
+      gltf.extensionsUsed = ["NGA_gpm_local"];
+
+      // The GPM data has the only texture
+      delete primitive.material;
+    }
+
+    it("uses GPM data in place of structural metadata when a model has both", async function () {
+      function addBothExtensions(gltf) {
+        addGpmExtension(gltf);
+
+        gltf.textures.push({ source: 0 });
+        gltf.extensionsUsed.push("EXT_structural_metadata");
+        gltf.extensions = {
+          EXT_structural_metadata: {
+            schema: {
+              classes: {
+                map: {
+                  properties: {
+                    height: { type: "SCALAR", componentType: "UINT8" },
+                  },
+                },
+              },
+            },
+            propertyTextures: [
+              {
+                class: "map",
+                properties: {
+                  height: { index: 1, channels: [0] },
+                },
+              },
+            ],
+          },
+        };
+      }
+
+      spyOn(GltfLoader, "_oneTimeWarning");
+      const getTextureLoader = spyOn(
+        ResourceCache,
+        "getTextureLoader",
+      ).and.callThrough();
+
+      const gltfLoader = await loadModifiedGltfAndTest(
+        boxTextured,
+        undefined,
+        addBothExtensions,
+      );
+
+      const { structuralMetadata } = gltfLoader.components;
+      const propertyTexture = structuralMetadata.getPropertyTexture(0);
+      expect(propertyTexture.getProperty("SIGZ")).toBeDefined();
+      expect(propertyTexture.getProperty("height")).toBeUndefined();
+
+      expect(GltfLoader._oneTimeWarning).toHaveBeenCalledTimes(1);
+      // Only the GPM texture is created
+      expect(getTextureLoader).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't warn about structural metadata when a model only has GPM data", async function () {
+      spyOn(GltfLoader, "_oneTimeWarning");
+
+      // Make the geometry take longer than the GPM texture
+      let textureReadyCount = 0;
+      const processTexture = GltfTextureLoader.prototype.process;
+      spyOn(GltfTextureLoader.prototype, "process").and.callFake(
+        function (frameState) {
+          const ready = processTexture.call(this, frameState);
+          if (ready) {
+            textureReadyCount++;
+          }
+          return ready;
+        },
+      );
+      const processVertexBuffer = GltfVertexBufferLoader.prototype.process;
+      spyOn(GltfVertexBufferLoader.prototype, "process").and.callFake(
+        function (frameState) {
+          return (
+            textureReadyCount > 1 && processVertexBuffer.call(this, frameState)
+          );
+        },
+      );
+
+      await loadModifiedGltfAndTest(boxTextured, undefined, addGpmExtension);
+
+      expect(GltfLoader._oneTimeWarning).not.toHaveBeenCalled();
+    });
+
     it("process throws one TextureError for textures that fail to load together with incrementallyLoadTextures", async function () {
       spyOn(Resource.prototype, "fetchImage").and.callFake(function () {
         const error = new Error("404 Not Found");

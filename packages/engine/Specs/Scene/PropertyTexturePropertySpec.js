@@ -10,7 +10,6 @@ import {
 
 describe("Scene/PropertyTextureProperty", function () {
   let classProperty;
-  let texture;
   let imageLoader;
   let textureReaders;
   let extras;
@@ -28,12 +27,10 @@ describe("Scene/PropertyTextureProperty", function () {
       },
     });
 
-    // Properties only pass these along, so any objects will do
-    texture = {};
+    // Properties only pass the image loader along, so any object will do
     imageLoader = {};
 
     const textureReader = new ModelComponents.TextureReader();
-    textureReader.texture = texture;
     textureReader.imageLoader = imageLoader;
     textureReader.wrapS = TextureWrap.CLAMP_TO_EDGE;
     textureReader.wrapT = TextureWrap.MIRRORED_REPEAT;
@@ -99,7 +96,6 @@ describe("Scene/PropertyTextureProperty", function () {
     );
 
     const modelTextureReader = propertyTextureProperty.textureReader;
-    expect(modelTextureReader.texture).toBe(texture);
     expect(modelTextureReader.imageLoader).toBe(imageLoader);
     expect(modelTextureReader.wrapS).toBe(TextureWrap.CLAMP_TO_EDGE);
     expect(modelTextureReader.wrapT).toBe(TextureWrap.MIRRORED_REPEAT);

@@ -228,9 +228,9 @@ describe("Scene/parseStructuralMetadata", function () {
 
   it("parses extension with property textures", function () {
     const textureReader0 = new ModelComponents.TextureReader();
-    textureReader0.texture = {};
+    textureReader0.imageLoader = {};
     const textureReader1 = new ModelComponents.TextureReader();
-    textureReader1.texture = {};
+    textureReader1.imageLoader = {};
 
     const textureReaders = {
       0: textureReader0,
@@ -294,8 +294,10 @@ describe("Scene/parseStructuralMetadata", function () {
 
     const color = mapTexture.getProperty("color");
     const vegetation = orthoTexture.getProperty("vegetation");
-    expect(color.textureReader.texture).toBe(textureReader0.texture);
-    expect(vegetation.textureReader.texture).toBe(textureReader1.texture);
+    expect(color.textureReader.imageLoader).toBe(textureReader0.imageLoader);
+    expect(vegetation.textureReader.imageLoader).toBe(
+      textureReader1.imageLoader,
+    );
   });
 
   it("parses extension with property attributes", function () {

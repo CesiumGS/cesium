@@ -671,21 +671,10 @@ function processLoaders(loader, frameState) {
   }
 
   // GPM data replaces the structural metadata when a model has both
-  const structuralMetadataLoader = loader._structuralMetadataLoader;
-  const meshPrimitiveGpmLoader = loader._meshPrimitiveGpmLoader;
-  if (defined(meshPrimitiveGpmLoader)) {
-    const metadataReady = meshPrimitiveGpmLoader.process(frameState);
-    if (metadataReady) {
-      loader._components.structuralMetadata =
-        meshPrimitiveGpmLoader.structuralMetadata;
-    }
-    ready = ready && metadataReady;
-  } else if (defined(structuralMetadataLoader)) {
-    const metadataReady = processMetadata(
-      loader,
-      structuralMetadataLoader,
-      frameState,
-    );
+  const metadataLoader =
+    loader._meshPrimitiveGpmLoader ?? loader._structuralMetadataLoader;
+  if (defined(metadataLoader)) {
+    const metadataReady = processMetadata(loader, metadataLoader, frameState);
     ready = ready && metadataReady;
   }
 
@@ -699,7 +688,7 @@ function processLoaders(loader, frameState) {
  * Sets the model's structural metadata once it has loaded, and creates its textures.
  *
  * @param {GltfLoader} loader
- * @param {GltfStructuralMetadataLoader} metadataLoader The loader of the metadata that the model uses.
+ * @param {GltfStructuralMetadataLoader|GltfMeshPrimitiveGpmLoader} metadataLoader The loader of the metadata that the model uses.
  * @param {FrameState} frameState
  * @returns {boolean} <code>true</code> once the metadata and its textures are ready.
  * @private
@@ -3082,14 +3071,12 @@ async function loadStructuralMetadata(loader, extension, extensionLegacy) {
   return structuralMetadataLoader.load();
 }
 
-async function loadMeshPrimitiveGpm(loader, gltf, extension, frameState) {
+async function loadMeshPrimitiveGpm(loader, gltf, extension) {
   const meshPrimitiveGpmLoader = new GltfMeshPrimitiveGpmLoader({
     gltf: gltf,
     extension: extension,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
   });
   loader._meshPrimitiveGpmLoader = meshPrimitiveGpmLoader;
   return meshPrimitiveGpmLoader.load();
@@ -3342,7 +3329,6 @@ function parse(loader, frameState) {
                 loader,
                 gltf,
                 meshPrimitiveGpmExtension,
-                frameState,
               );
               loader._loaderPromises.push(promise);
             }
@@ -3356,7 +3342,7 @@ function parse(loader, frameState) {
     defined(loader._structuralMetadataLoader) &&
     defined(loader._meshPrimitiveGpmLoader)
   ) {
-    oneTimeWarning(
+    GltfLoader._oneTimeWarning(
       "structural-metadata-gpm",
       "The model defines both the 'EXT_structural_metadata' extension and the " +
         "'NGA_gpm_local' extension. The data from the 'EXT_structural_metadata' " +
@@ -3446,5 +3432,8 @@ function unloadMeshPrimitiveGpm(loader) {
     loader._meshPrimitiveGpmLoader = undefined;
   }
 }
+
+// Exposed for testing
+GltfLoader._oneTimeWarning = oneTimeWarning;
 
 export default GltfLoader;
