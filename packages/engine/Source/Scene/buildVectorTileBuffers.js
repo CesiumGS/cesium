@@ -1,12 +1,14 @@
 // @ts-check
 
-import Cartesian2 from "../Core/Cartesian2.js";
-import Cartesian3 from "../Core/Cartesian3.js";
-import PolygonPipeline from "../Core/PolygonPipeline.js";
-import Rectangle from "../Core/Rectangle.js";
+import {
+  Cartesian2,
+  Cartesian3,
+  PolygonPipeline,
+  Rectangle,
+  defined,
+  oneTimeWarning,
+} from "@cesium/core";
 import WebMercatorTilingScheme from "../Core/WebMercatorTilingScheme.js";
-import defined from "../Core/defined.js";
-import oneTimeWarning from "../Core/oneTimeWarning.js";
 
 /** @ignore */
 const DEFAULT_HEIGHT = 0;
@@ -40,7 +42,6 @@ const tilingScheme = new WebMercatorTilingScheme();
  * @property {string} [name]
  * @property {number} extent
  * @property {VectorTileFeature[]} features
- * @property {PreTessellatedPolygons} [preTessellated] Pre-tessellated polygon data (e.g. from MLT GpuVector).
  * @ignore
  */
 
@@ -57,20 +58,6 @@ const tilingScheme = new WebMercatorTilingScheme();
  * @typedef {object} PolygonRingGroup
  * @property {Array.<VectorTilePoint>} outerRing
  * @property {Array.<Array.<VectorTilePoint>>} holes
- * @ignore
- */
-
-/**
- * Pre-tessellated polygon data from MLT GpuVector. Contains triangle indices
- * and vertex positions already suitable for direct GPU upload, skipping runtime
- * triangulation.
- *
- * @typedef {object} PreTessellatedPolygons
- * @property {Uint32Array} triangleOffsets Per-feature offset in triangle count (length = numFeatures + 1).
- * @property {Uint32Array} indexBuffer Triangle indices into the vertex buffer.
- * @property {Int32Array|Uint32Array} vertexBuffer Interleaved x,y tile-local coordinates.
- * @property {number} numFeatures Number of polygon features.
- * @property {Uint32Array} [vertexOffsets] Exact per-feature vertex start offsets (length = numFeatures + 1).
  * @ignore
  */
 
@@ -219,124 +206,6 @@ function buildVectorTileBuffers(decoded, tileCoordinates, options) {
     const polygonHoleOffsets = [];
     let polygonCount = 0;
 
-    // --- Pre-tessellated polygon path (e.g. from MLT GpuVector) ---
-    // When a layer has pre-tessellated data, populate polygon buffers directly
-    // from the index/vertex buffers without runtime triangulation.
-    if (defined(layer.preTessellated)) {
-      const pt = layer.preTessellated;
-      const vb = pt.vertexBuffer;
-      const ib = pt.indexBuffer;
-      const triOffsets = pt.triangleOffsets;
-      const numVerts = vb.length / 2;
-
-      // First, assign feature IDs and collect properties from features (in order).
-      // This ensures the property table aligns with the triangle offsets.
-      const preTessFeatureIds = [];
-      for (let fi = 0; fi < pt.numFeatures; fi++) {
-        const feature = layer.features[fi];
-        let featureId;
-        if (defined(feature)) {
-          featureId = defined(featureIdProperty)
-            ? (mapFeatureIdFromProperty(
-                feature,
-                featureIdProperty,
-                featureIdLookup,
-              ) ?? nullFeatureId)
-            : getOrAssignAutoFeatureId(feature, featureIdLookup);
-
-          // Collect properties for the property table.
-          if (
-            featureId !== nullFeatureId &&
-            !featureProperties.has(featureId)
-          ) {
-            /** @type {Object<string, *>} */
-            const props = Object.assign({}, feature.properties);
-            props["_layer"] = layer.name ?? "";
-            featureProperties.set(featureId, props);
-          }
-        } else {
-          featureId = nullFeatureId;
-        }
-        preTessFeatureIds.push(featureId);
-      }
-
-      // Convert all vertices from tile-local coords to local 3D positions.
-      for (let vi = 0; vi < numVerts; vi++) {
-        const px = vb[vi * 2];
-        const py = vb[vi * 2 + 1];
-        appendTilePointAsLocalPosition(
-          { x: px, y: py },
-          tileX,
-          tileY,
-          tileZ,
-          extent,
-          DEFAULT_HEIGHT,
-          origin,
-          polygonPositions,
-        );
-      }
-
-      // The index buffer uses per-feature LOCAL indices (starting from 0 for
-      // each feature). We need vertex offsets per feature to convert local
-      // indices to global positions in the vertex buffer. Prefer the exact
-      // offsets derived from the MLT topology vector; fall back to inferring
-      // them from the maximum referenced index. The fallback undercounts when
-      // the tessellation does not reference every ring vertex (e.g. collinear
-      // vertices dropped by earcut), which corrupts all subsequent features.
-      let featureVertexOffsets = pt.vertexOffsets;
-      if (!defined(featureVertexOffsets)) {
-        featureVertexOffsets = new Uint32Array(pt.numFeatures + 1);
-        for (let fi = 0; fi < pt.numFeatures; fi++) {
-          const triStart = triOffsets[fi];
-          const triEnd = triOffsets[fi + 1];
-          let maxLocalIdx = 0;
-          for (let ti = triStart * 3; ti < triEnd * 3; ti++) {
-            if (ib[ti] > maxLocalIdx) {
-              maxLocalIdx = ib[ti];
-            }
-          }
-          featureVertexOffsets[fi + 1] =
-            featureVertexOffsets[fi] + maxLocalIdx + 1;
-        }
-      }
-
-      if (featureVertexOffsets[pt.numFeatures] !== numVerts) {
-        oneTimeWarning(
-          "buildVectorTileBuffers-pretess-vertex-mismatch",
-          `Pre-tessellated vertex count mismatch: offsets cover ` +
-            `${featureVertexOffsets[pt.numFeatures]} vertices but the vertex ` +
-            `buffer has ${numVerts}. Geometry may render incorrectly.`,
-        );
-      }
-
-      // Copy indices, converting from per-feature local to global.
-      const vertexFeatureIds = new Array(numVerts).fill(nullFeatureId);
-      for (let fi = 0; fi < pt.numFeatures; fi++) {
-        const triStart = triOffsets[fi];
-        const triEnd = triOffsets[fi + 1];
-        const vertOffset = featureVertexOffsets[fi];
-        const vertEnd = featureVertexOffsets[fi + 1];
-        const featureId = preTessFeatureIds[fi];
-
-        // Mark all vertices belonging to this feature.
-        for (let vi = vertOffset; vi < vertEnd; vi++) {
-          vertexFeatureIds[vi] = featureId;
-        }
-
-        polygonAttributeOffsets.push(vertOffset);
-        polygonIndicesOffsets.push(polygonIndices.length);
-        polygonHoleCounts.push(0);
-        for (let ti = triStart * 3; ti < triEnd * 3; ti++) {
-          polygonIndices.push(ib[ti] + vertOffset);
-        }
-        polygonCount++;
-      }
-
-      for (let vi = 0; vi < numVerts; vi++) {
-        polygonFeatureIds.push(vertexFeatureIds[vi]);
-      }
-    }
-
     for (const feature of layer.features) {
       const currentFeatureId = defined(featureIdProperty)
         ? (mapFeatureIdFromProperty(
@@ -403,10 +272,6 @@ function buildVectorTileBuffers(decoded, tileCoordinates, options) {
       }
 
       if (feature.type === "Polygon") {
-        // Skip polygon features when pre-tessellated data was already processed.
-        if (defined(layer.preTessellated)) {
-          continue;
-        }
         const rawRings = /** @type {VectorTilePoint[][]} */ (feature.geometry);
         const groups = groupPolygonRings(rawRings);
 
@@ -632,7 +497,7 @@ function collectVectorBufferTransferables(buffers, result) {
   return result;
 }
 
-/** @import { TypedArray } from "../Core/typedArrayTypes.js"; */
+/** @import { TypedArray } from "@cesium/core"; */
 
 /**
  * Assigns a stable auto-incrementing integer ID to each unique feature.

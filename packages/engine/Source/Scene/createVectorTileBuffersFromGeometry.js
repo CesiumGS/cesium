@@ -1,9 +1,6 @@
 // @ts-check
 
-import Cartesian3 from "../Core/Cartesian3.js";
-import ComponentDatatype from "../Core/ComponentDatatype.js";
-import Matrix4 from "../Core/Matrix4.js";
-import defined from "../Core/defined.js";
+import { Cartesian3, ComponentDatatype, Matrix4, defined } from "@cesium/core";
 import BufferPoint from "./BufferPoint.js";
 import BufferPointCollection from "./BufferPointCollection.js";
 import BufferPolygon from "./BufferPolygon.js";
@@ -43,6 +40,7 @@ function createVectorTileBuffersFromGeometry(content, geometry) {
     collections: [],
     collectionLocalMatrices: [],
     collectionFeatureTableIds: new Map(),
+    collectionNodeNames: new Map(),
     featuresByTableId: new Map(),
   };
 
@@ -88,6 +86,7 @@ function createVectorTileBuffersFromGeometry(content, geometry) {
   }
 
   for (const layer of geometry.layers) {
+    const start = result.collections.length;
     if (defined(layer.points)) {
       appendPoints(layer.points, registerCollection, getFeature);
     }
@@ -96,6 +95,11 @@ function createVectorTileBuffersFromGeometry(content, geometry) {
     }
     if (defined(layer.polygons)) {
       appendPolygons(layer.polygons, registerCollection, getFeature);
+    }
+    if (defined(layer.name)) {
+      for (let i = start; i < result.collections.length; i++) {
+        result.collectionNodeNames.set(result.collections[i], layer.name);
+      }
     }
   }
 

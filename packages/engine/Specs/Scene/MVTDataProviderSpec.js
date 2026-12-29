@@ -101,6 +101,15 @@ describe(
       scene.primitives.add(provider);
       await Cesium3DTilesTester.waitForTilesLoaded(scene, provider.tileset);
 
+      const content = provider.tileset.root.children[0].content;
+      expect(content.ready).toBe(true);
+      expect(content._model).toBeUndefined();
+      expect(content.pointsLength).toBe(3);
+      expect(
+        content._collections.map(
+          (collection) => content._collectionFeatureLayers.get(collection).name,
+        ),
+      ).toEqual(["roads", "water"]);
       expect(added).toEqual(["roads", "water"]);
       expect(provider.featureLayers.length).toBe(2);
       expect(provider.featureLayers.getByName("roads").length).toBe(1);

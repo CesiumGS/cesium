@@ -1,6 +1,6 @@
 // @ts-check
 
-import defined from "../Core/defined.js";
+import { defined } from "@cesium/core";
 
 /**
  * Minimal batch-table-compatible wrapper over a plain feature property array,
@@ -118,29 +118,63 @@ class VectorPropertyTable {
 }
 
 /**
- * Estimates the memory used by an array of feature property objects.
- * Strings are counted at two bytes per character; numbers and booleans
- * at eight bytes each.
+ * Estimates the binary property-table payload using the same scalar, boolean,
+ * string and offset encoding as the glTF metadata path.
  *
  * @param {Array<Object.<string, *>|null>} properties
  * @returns {number} The estimated byte length.
  * @private
  */
 function estimatePropertiesByteLength(properties) {
-  let byteLength = 0;
-  for (let i = 0; i < properties.length; i++) {
-    const props = properties[i];
+  /** @type {Map<string, string>} */
+  const propertyTypes = new Map();
+  for (const props of properties) {
     if (!defined(props)) {
       continue;
     }
-    for (const name of Object.keys(props)) {
-      byteLength += 2 * name.length;
-      const value = props[name];
-      if (typeof value === "string") {
-        byteLength += 2 * value.length;
-      } else {
-        byteLength += 8;
+    for (const [name, value] of Object.entries(props)) {
+      if (!defined(value)) {
+        continue;
       }
+      const jsType = typeof value;
+      const type =
+        jsType === "string"
+          ? "STRING"
+          : jsType === "number"
+            ? "SCALAR"
+            : jsType === "boolean"
+              ? "BOOLEAN"
+              : "STRING";
+      const existing = propertyTypes.get(name);
+      if (!defined(existing)) {
+        propertyTypes.set(name, type);
+      } else if (existing !== type) {
+        propertyTypes.set(name, "STRING");
+      }
+    }
+  }
+
+  const count = properties.length;
+  const encoder = new TextEncoder();
+  let byteLength = 0;
+  for (const [name, type] of propertyTypes) {
+    if (type === "SCALAR") {
+      byteLength += 8 * count;
+      continue;
+    }
+    if (type === "BOOLEAN") {
+      byteLength += Math.ceil(count / 8);
+      continue;
+    }
+    byteLength += 4 * (count + 1);
+    for (const props of properties) {
+      const raw = props?.[name];
+      const value = !defined(raw)
+        ? ""
+        : typeof raw === "string"
+          ? raw
+          : String(raw);
+      byteLength += encoder.encode(value).byteLength;
     }
   }
   return byteLength;

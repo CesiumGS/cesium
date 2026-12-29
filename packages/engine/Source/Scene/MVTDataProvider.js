@@ -5,7 +5,7 @@ import Axis from "./Axis.js";
 import Empty3DTileContent from "./Empty3DTileContent.js";
 import UrlTemplate3DTilesDataProvider from "./UrlTemplate3DTilesDataProvider.js";
 import VectorGltf3DTileContent from "./VectorGltf3DTileContent.js";
-import buildVectorGltfFromMVT from "./buildVectorGltfFromMVT.js";
+import buildVectorTileBuffers from "./buildVectorTileBuffers.js";
 import decodeMVT from "./decodeMVT.js";
 
 /** @import Cesium3DTile from "./Cesium3DTile.js"; */
@@ -118,18 +118,23 @@ class MVTDataProvider extends UrlTemplate3DTilesDataProvider {
         const tileCoordinates = parseTileCoordinates(
           resource.getUrlComponent(true),
         );
-        const glb = buildVectorGltfFromMVT(decodedTile, tileCoordinates, {
+        const geometry = buildVectorTileBuffers(decodedTile, tileCoordinates, {
           featureIdProperty: featureIdProperty,
         });
-        if (!defined(glb)) {
+        if (!defined(geometry)) {
           if (!hasAnyDecodedFeatures(decodedTile)) {
             return new Empty3DTileContent(tileset, tile);
           }
           throw new RuntimeError(
-            "Decoded MVT tile did not produce vector glTF content.",
+            "Decoded MVT tile did not produce vector buffer content.",
           );
         }
-        return VectorGltf3DTileContent.fromGltf(tileset, tile, resource, glb);
+        return VectorGltf3DTileContent.fromBuffers(
+          tileset,
+          tile,
+          resource,
+          geometry,
+        );
       },
     };
   }
