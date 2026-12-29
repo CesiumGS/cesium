@@ -190,6 +190,56 @@ describe(
       context.destroyForSpecs();
     });
 
+    it("doesn't keep noData values for class properties that a property table doesn't use", function () {
+      const schemaJson = {
+        classes: {
+          feature: {
+            properties: {
+              a: { type: "SCALAR", componentType: "UINT8" },
+              unused: { type: "SCALAR", componentType: "UINT8", noData: 255 },
+            },
+          },
+        },
+      };
+
+      const extension = {
+        propertyTables: [
+          {
+            name: "Features",
+            class: "feature",
+            count: 2,
+            properties: {
+              a: { values: 0 },
+            },
+          },
+        ],
+      };
+
+      const bufferViews = {
+        0: new Uint8Array([1, 2]),
+      };
+
+      const context = createContext();
+      const schema = MetadataSchema.fromJson(schemaJson);
+      const metadata = parseStructuralMetadata({
+        extension: extension,
+        schema: schema,
+        bufferViews: bufferViews,
+        context: context,
+      });
+
+      const { a, unused } = schema.classes.feature.properties;
+      const [used, notUsed] =
+        metadata.getPropertyTable(0).gpuCompatibleProperties;
+      expect(used.classProperty).toBe(a);
+      expect(used.view).toBe(bufferViews[0]);
+      expect(notUsed.classProperty).toBe(unused);
+      expect(notUsed.view).toBeUndefined();
+
+      metadata.destroy();
+      context.destroyForSpecs();
+    });
+
     it("parses extension with property textures", function () {
       const context = createContext();
       const texture0 = new Texture({
@@ -534,6 +584,62 @@ describe(
           0x02, 0x01, 0, 0, 0x04, 0x03, 0, 0, 0x06, 0x05, 0, 0,
         ];
 
+        expect(Array.from(packed)).toEqual(expected);
+      });
+
+      it("packs class properties that the property table doesn't use with their noData value", function () {
+        const schemaJson = {
+          classes: {
+            feature: {
+              properties: {
+                a: { type: "SCALAR", componentType: "UINT8" },
+                unused: {
+                  type: "SCALAR",
+                  componentType: "UINT16",
+                  noData: 0x0102,
+                },
+              },
+            },
+          },
+        };
+
+        const extension = {
+          propertyTables: [
+            {
+              name: "Features",
+              class: "feature",
+              count: 2,
+              properties: {
+                a: { values: 0 },
+              },
+            },
+          ],
+        };
+
+        const bufferViews = {
+          0: new Uint8Array([1, 2]),
+        };
+
+        let createdTextureOptions;
+        spyOn(Texture, "create").and.callFake(function (options) {
+          createdTextureOptions = options;
+          return new Texture(options);
+        });
+
+        structuralMetadata = parseStructuralMetadata({
+          extension: extension,
+          schema: MetadataSchema.fromJson(schemaJson),
+          bufferViews: bufferViews,
+          context: context,
+        });
+
+        const packed = createdTextureOptions.source.arrayBufferView;
+        const expected = [
+          // Row 0 (a: UINT8)
+          1, 0, 0, 0, 2, 0, 0, 0,
+          // Row 1 (unused: UINT16, little-endian)
+          0x02, 0x01, 0, 0, 0x02, 0x01, 0, 0,
+        ];
         expect(Array.from(packed)).toEqual(expected);
       });
 

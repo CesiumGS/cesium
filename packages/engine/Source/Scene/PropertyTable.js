@@ -9,6 +9,15 @@ import {
 import JsonMetadataTable from "./JsonMetadataTable.js";
 
 /**
+ * A property that can be packed into a texture.
+ *
+ * @typedef {object} GpuCompatibleProperty
+ * @property {Uint8Array|undefined} view The property's values. Undefined if the property is defined by the class but not used in the table, in which case it's packed with its noData value.
+ * @property {MetadataClassProperty} classProperty The class property.
+ * @private
+ */
+
+/**
  * A property table for use with the <code>EXT_structural_metadata</code> extension or
  * legacy <code>EXT_feature_metadata</code> glTF extension. It also includes some
  * options to be compatible with the 3D Tiles 1.0 batch table.
@@ -34,6 +43,7 @@ import JsonMetadataTable from "./JsonMetadataTable.js";
  * @param {BatchTableHierarchy} [options.batchTableHierarchy] For compatibility with the <code>3DTILES_batch_table_hierarchy</code> extension, a hierarchy can be provided.
  * @param {object} [options.extras] Extra user-defined properties
  * @param {object} [options.extensions] An object containing extensions
+ * @param {GpuCompatibleProperty[]} [options.gpuCompatibleProperties=[]] The properties to pack into the table's texture.
  *
  * @alias PropertyTable
  * @constructor
@@ -56,7 +66,8 @@ function PropertyTable(options) {
   this._metadataTable = options.metadataTable;
   this._jsonMetadataTable = options.jsonMetadataTable;
   this._batchTableHierarchy = options.batchTableHierarchy;
-  this._texture = options.texture; // Property table buffer data packed into a GPU texture
+  this._gpuCompatibleProperties = options.gpuCompatibleProperties ?? [];
+  this._texture = undefined; // Property table buffer data packed into a GPU texture
 }
 
 Object.defineProperties(PropertyTable.prototype, {
@@ -187,16 +198,32 @@ Object.defineProperties(PropertyTable.prototype, {
   },
 
   /**
+   * The properties to pack into the table's texture.
+   *
+   * @memberof PropertyTable.prototype
+   * @type {GpuCompatibleProperty[]}
+   * @readonly
+   * @private
+   */
+  gpuCompatibleProperties: {
+    get: function () {
+      return this._gpuCompatibleProperties;
+    },
+  },
+
+  /**
    * The texture containing the property table data, if any.
    *
    * @memberof PropertyTable.prototype
    * @type {Texture | undefined}
-   * @readonly
    * @private
    */
   texture: {
     get: function () {
       return this._texture;
+    },
+    set: function (value) {
+      this._texture = value;
     },
   },
 });

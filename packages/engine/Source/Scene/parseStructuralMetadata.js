@@ -53,11 +53,10 @@ function parseStructuralMetadata(options) {
     for (let i = 0; i < extension.propertyTables.length; i++) {
       const propertyTable = extension.propertyTables[i];
       const classDefinition = schema.classes[propertyTable.class];
-      const propertyTableTexture = createTextureForPropertyTable(
+      const gpuCompatibleProperties = getGpuCompatibleProperties(
         propertyTable,
         options.bufferViews,
         classDefinition,
-        options.context,
       );
 
       const metadataTable = new MetadataTable({
@@ -75,8 +74,15 @@ function parseStructuralMetadata(options) {
           metadataTable: metadataTable,
           extras: propertyTable.extras,
           extensions: propertyTable.extensions,
-          texture: propertyTableTexture,
+          gpuCompatibleProperties: gpuCompatibleProperties,
         }),
+      );
+    }
+
+    for (const propertyTable of propertyTables) {
+      propertyTable.texture = createTextureForPropertyTable(
+        propertyTable,
+        options.context,
       );
     }
   }
@@ -127,46 +133,54 @@ function parseStructuralMetadata(options) {
 const NUM_CHANNELS = 4;
 
 /**
+ * Gets the properties of a property table that can be packed into a texture.
+ *
+ * @param {object} propertyTable The property table JSON.
+ * @param {Object<string, Uint8Array>} bufferViews An object mapping bufferView IDs to Uint8Array objects for the given property table.
+ * @param {MetadataClass} classDefinition Class defined in the schema
+ * @returns {GpuCompatibleProperty[]} The GPU-compatible properties. Empty if there are none, or if the values of one are invalid.
+ *
+ * @private
+ */
+function getGpuCompatibleProperties(
+  propertyTable,
+  bufferViews,
+  classDefinition,
+) {
+  const { name, count, properties } = propertyTable;
+  if (!defined(properties)) {
+    return [];
+  }
+
+  try {
+    return collectGpuCompatiblePropertyInfo(
+      properties,
+      bufferViews,
+      classDefinition,
+      count,
+    );
+  } catch (error) {
+    console.warn(
+      `Failed to create texture for property table "${name}": ${error.message}`,
+    );
+    return [];
+  }
+}
+
+/**
  * Creates a texture from a set of property table properties (those which are GPU compatible).
  * Property values are packed linearly in a 2D RGBA8 texture.
  *
  * @param {PropertyTable} propertyTable The property table.
- * @param {Object<string, Uint8Array>} bufferViews An object mapping bufferView IDs to Uint8Array objects for the given property table.
- * @param {MetadataClass} classDefinition Class defined in the schema
  * @param {Context} context The rendering context.
  * @returns {Texture|undefined} The created texture, or <code>undefined</code> if no properties are GPU compatible.
  *
  * @private
  */
-function createTextureForPropertyTable(
-  propertyTable,
-  bufferViews,
-  classDefinition,
-  context,
-) {
-  const properties = propertyTable.properties;
-  if (!defined(properties)) {
-    return undefined;
-  }
+function createTextureForPropertyTable(propertyTable, context) {
+  const { name, count: numFeatures, gpuCompatibleProperties } = propertyTable;
 
-  const numFeatures = propertyTable.count;
-
-  let gpuCompatiblePropertyInfo;
-  try {
-    gpuCompatiblePropertyInfo = collectGpuCompatiblePropertyInfo(
-      properties,
-      bufferViews,
-      classDefinition,
-      numFeatures,
-    );
-  } catch (error) {
-    console.warn(
-      `Failed to create texture for property table "${propertyTable.name}": ${error.message}`,
-    );
-    return undefined;
-  }
-
-  const numGpuCompatibleProperties = gpuCompatiblePropertyInfo.length;
+  const numGpuCompatibleProperties = gpuCompatibleProperties.length;
 
   if (numGpuCompatibleProperties === 0) {
     return undefined;
@@ -184,17 +198,25 @@ function createTextureForPropertyTable(
   if (textureHeight > maxTextureSize) {
     parseStructuralMetadata._oneTimeWarning(
       "PropertyTableTextureExceedsMaximumSize",
-      `Cannot create a texture for the property table "${propertyTable.name}" because it exceeds the maximum texture size of ${ContextLimits.maximumTextureSize}.`,
+      `Cannot create a texture for the property table "${name}" because it exceeds the maximum texture size of ${ContextLimits.maximumTextureSize}.`,
     );
     return undefined;
   }
 
-  const packedBufferView = packPropertyTablePropertiesIntoRGBA8(
-    gpuCompatiblePropertyInfo,
-    numFeatures,
-    textureWidth,
-    textureHeight,
-  );
+  let packedBufferView;
+  try {
+    packedBufferView = packPropertyTablePropertiesIntoRGBA8(
+      gpuCompatibleProperties,
+      numFeatures,
+      textureWidth,
+      textureHeight,
+    );
+  } catch (error) {
+    console.warn(
+      `Failed to create texture for property table "${name}": ${error.message}`,
+    );
+    return undefined;
+  }
 
   // Create a sampler fit for sampling raw data without mipmapping / filtering etc.
   const sampler = new Sampler({
@@ -238,9 +260,16 @@ function collectGpuCompatiblePropertyInfo(
     }
 
     const property = properties[propertyId];
-    let bufferView = defined(property)
-      ? bufferViews[property.values]
-      : createNoDataBufferView(classProperty, numFeatures);
+    if (!defined(property)) {
+      // The property is packed with its noData value
+      propertyInfos.push({
+        view: undefined,
+        classProperty: classProperty,
+      });
+      continue;
+    }
+
+    let bufferView = bufferViews[property.values];
 
     const bytesPerElement = classProperty.cpuBytesPerElement();
     const requiredByteLength = numFeatures * bytesPerElement;
@@ -353,8 +382,11 @@ function packPropertyTablePropertiesIntoRGBA8(
     propertyIndex < numGpuCompatibleProperties;
     propertyIndex++
   ) {
-    const propertyInfo = propertyInfos[propertyIndex];
-    const classProperty = propertyInfo.classProperty;
+    const { view, classProperty } = propertyInfos[propertyIndex];
+    const propertyInfo = {
+      view: view ?? createNoDataBufferView(classProperty, numFeatures),
+      classProperty: classProperty,
+    };
     const propertyLinearTexelOffset = propertyIndex * numFeatures;
     const sourceType = classProperty.valueType;
     const packedType = MetadataComponentType.gpuComponentType(sourceType);
