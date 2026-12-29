@@ -148,9 +148,9 @@ MetadataPipelineStage.process = function (
 };
 
 /**
- * Collect info about all properties of all propertyAttributes, and
+ * Collect info about all properties of the propertyAttributes that the primitive lists, and
  * return as a flattened Array
- * @param {PropertyAttribute[]} propertyAttributes The PropertyAttributes with properties to be described
+ * @param {PropertyAttribute[]} propertyAttributes The PropertyAttributes of the model
  * @param {ModelComponents.Primitive} primitive The primitive to be rendered
  * @param {object} [statistics] Statistics about the properties (if the model is from a 3DTiles tileset)
  * @param {object} usedMetadataProperties Metadata properties used in the primitive's shader by other stages
@@ -161,9 +161,11 @@ function getPropertyAttributesInfo(propertyAttributes, primitive, statistics) {
   if (!defined(propertyAttributes)) {
     return [];
   }
-  return propertyAttributes.flatMap((propertyAttribute) =>
-    getPropertyAttributeInfo(propertyAttribute, primitive, statistics),
-  );
+  return propertyAttributes
+    .filter((_, index) => primitive.propertyAttributeIds.includes(index))
+    .flatMap((propertyAttribute) =>
+      getPropertyAttributeInfo(propertyAttribute, primitive, statistics),
+    );
 }
 
 /**

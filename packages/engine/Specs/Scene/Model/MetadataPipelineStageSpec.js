@@ -3,6 +3,7 @@ import {
   Cartesian3,
   FixedFrameTransforms,
   HeadingPitchRange,
+  clone,
   defined,
 } from "@cesium/core";
 import {
@@ -398,6 +399,70 @@ describe(
           expect(uniformMap.u_poloidalAngle_scale()).toBe(0.3306939635357677);
         },
       );
+    });
+
+    it("Only adds the property attributes that the primitive lists", async function () {
+      const resource = new Resource({ url: pointCloudWithPropertyAttributes });
+      const gltf = await resource.fetchJson();
+      const { propertyAttributes } = gltf.extensions.EXT_structural_metadata;
+      const { circleT } = propertyAttributes[0].properties;
+      propertyAttributes.push({
+        class: propertyAttributes[0].class,
+        properties: { circleT },
+      });
+
+      const { primitives } = gltf.meshes[0];
+      const secondPrimitive = clone(primitives[0], true);
+      secondPrimitive.extensions.EXT_structural_metadata.propertyAttributes = [
+        1,
+      ];
+      const primitiveWithoutMetadata = clone(primitives[0], true);
+      delete primitiveWithoutMetadata.extensions.EXT_structural_metadata;
+      primitives.push(secondPrimitive, primitiveWithoutMetadata);
+
+      const gltfLoader = new GltfLoader({
+        gltfResource: resource,
+        gltfJson: gltf,
+      });
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+      await waitForLoaderProcess(gltfLoader, scene);
+
+      const components = gltfLoader.components;
+      const expectedFields = [
+        [
+          "    float circleT;",
+          "    float iteration;",
+          "    float pointId;",
+          "    float toroidalNormalized;",
+          "    float poloidalNormalized;",
+          "    float toroidalAngle;",
+          "    float poloidalAngle;",
+        ],
+        ["    float circleT;"],
+        [],
+      ];
+      for (let i = 0; i < expectedFields.length; i++) {
+        const renderResources = mockRenderResources(components);
+        MetadataPipelineStage.process(
+          renderResources,
+          components.nodes[0].primitives[i],
+          scene.frameState,
+        );
+
+        ShaderBuilderTester.expectHasVertexStruct(
+          renderResources.shaderBuilder,
+          MetadataPipelineStage.STRUCT_ID_METADATA_VS,
+          MetadataPipelineStage.STRUCT_NAME_METADATA,
+          expectedFields[i],
+        );
+        ShaderBuilderTester.expectHasFragmentStruct(
+          renderResources.shaderBuilder,
+          MetadataPipelineStage.STRUCT_ID_METADATA_FS,
+          MetadataPipelineStage.STRUCT_NAME_METADATA,
+          expectedFields[i],
+        );
+      }
     });
 
     it("Adds property textures to the shader", function () {
