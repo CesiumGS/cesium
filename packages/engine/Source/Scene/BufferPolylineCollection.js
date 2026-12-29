@@ -8,7 +8,7 @@ import BufferPolylineMaterial from "./BufferPolylineMaterial.js";
 
 /** @import { Intersection, TypedArray } from "@cesium/core"; */
 /** @import FrameState from "./FrameState.js" */
-/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
+/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions, PackedBufferPrimitiveCollection } from "./BufferPrimitiveCollection.js"; */
 
 const { DirtyFlags } = BufferPrimitiveCollection;
 
@@ -68,9 +68,10 @@ const polylineScratch = new BufferPolyline();
 class BufferPolylineCollection extends BufferPrimitiveCollection {
   /**
    * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolylineCollectionOptions>} [options]
+   * @param {PackedBufferPrimitiveCollection} [packed] Internal use only.
    */
-  constructor(options = Frozen.EMPTY_OBJECT) {
-    super(options);
+  constructor(options = Frozen.EMPTY_OBJECT, packed) {
+    super(options, packed);
 
     const widthUnits = options.widthUnits ?? "pixels";
 
@@ -100,6 +101,20 @@ class BufferPolylineCollection extends BufferPrimitiveCollection {
     return this._widthUnits;
   }
 
+  /////////////////////////////////////////////////////////////////////////////
+  // PACKING
+
+  /**
+   * @param {PackedBufferPrimitiveCollection} packed
+   * @returns {BufferPolylineCollection}
+   */
+  static unpack(packed) {
+    return new BufferPolylineCollection(
+      { ...packed.constructorOptions },
+      packed,
+    );
+  }
+
   _getCollectionClass() {
     return BufferPolylineCollection;
   }
@@ -116,16 +131,29 @@ class BufferPolylineCollection extends BufferPrimitiveCollection {
   // COLLECTION LIFECYCLE
 
   /**
+   * See {@link BufferPrimitiveCollection#_cloneEmptyBaseArgs}.
+   *
+   * @param {BufferPrimitiveCollectionOptions} [options]
+   * @returns {object}
+   * @protected
+   * @ignore
+   */
+  _cloneEmptyBaseArgs(options = Frozen.EMPTY_OBJECT) {
+    return {
+      ...super._cloneEmptyBaseArgs(options),
+      widthUnits: this._widthUnits,
+      ...options,
+    };
+  }
+
+  /**
    * @param {BufferPrimitiveCollectionOptions} [options]
    * @returns {BufferPolylineCollection}
    * @override
    * @ignore
    */
   _cloneEmpty(options = Frozen.EMPTY_OBJECT) {
-    return new BufferPolylineCollection({
-      widthUnits: this._widthUnits,
-      ...this._cloneEmptyBaseArgs(options),
-    });
+    return new BufferPolylineCollection(this._cloneEmptyBaseArgs(options));
   }
 
   /////////////////////////////////////////////////////////////////////////////

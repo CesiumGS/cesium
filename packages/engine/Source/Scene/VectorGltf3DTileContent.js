@@ -25,6 +25,10 @@ import HeightReference, { isHeightReferenceClamp } from "./HeightReference.js";
 import Model from "./Model/Model.js";
 import ModelUtility from "./Model/ModelUtility.js";
 import Pass from "../Renderer/Pass.js";
+
+import VectorPropertyTable from "./VectorPropertyTable.js";
+/** @import { PackedVectorTile } from "./buildVectorTileBuffers.js"; */
+/** @import { VectorTileResult } from "./Model/createVectorTileBuffersFromModelComponents.js"; */
 import VectorProvider from "../Core/VectorProvider.js";
 import createVectorTileBuffersFromModelComponents from "./Model/createVectorTileBuffersFromModelComponents.js";
 
@@ -122,9 +126,9 @@ class VectorGltf3DTileContent {
     this._featuresByTableId = new Map();
 
     /**
-     * Batch tables of GeoJSON content. Content loaded from glTF uses the
+     * Batch tables of GeoJSON and direct MVT content. Content loaded from glTF uses the
      * model's feature tables instead.
-     * @type {GeoJsonBatchTable[]}
+     * @type {Array<GeoJsonBatchTable | VectorPropertyTable>}
      */
     this._batchTables = [];
 
@@ -186,9 +190,15 @@ class VectorGltf3DTileContent {
   }
 
   get batchTableByteLength() {
-    // GeoJSON content has no model; its properties stay in the parsed JSON.
     if (!defined(this._model)) {
-      return 0;
+      return this._batchTables.reduce(
+        (sum, table) =>
+          sum +
+          (table instanceof VectorPropertyTable
+            ? table.batchTableByteLength
+            : 0),
+        0,
+      );
     }
     // @ts-expect-error Requires Model conversion to ES6 class.
     const statistics = this._model.statistics;
@@ -223,7 +233,7 @@ class VectorGltf3DTileContent {
     if (defined(this._model)) {
       return this._model._featureTables;
     }
-    // GeoJsonBatchTable implements the batch table methods that features read.
+    // Both lightweight tables implement the methods that features read.
     return /** @type {*} */ (this._batchTables);
   }
 
@@ -516,6 +526,68 @@ class VectorGltf3DTileContent {
   }
 
   /**
+   * Creates content directly from vector geometry buffers produced by
+   * buildVectorTileBuffers, skipping the glTF/Model round-trip entirely.
+   * Synchronous; the content is ready immediately.
+   *
+   * @param {Cesium3DTileset} tileset
+   * @param {Cesium3DTile} tile
+   * @param {Resource} resource
+   * @param {PackedVectorTile} geometry Transferable vector geometry buffers
+   *   (see buildVectorTileBuffers.js).
+   * @returns {VectorGltf3DTileContent}
+   */
+  static fromBuffers(tileset, tile, resource, geometry) {
+    const content = new VectorGltf3DTileContent(tileset, tile, resource);
+    content._batchTables = [
+      new VectorPropertyTable(
+        geometry.properties,
+        geometry.propertyTypes,
+        geometry.propertyBytes,
+      ),
+    ];
+
+    const features = new Map();
+    content._featuresByTableId.set(0, features);
+    const transform = Matrix4.fromTranslation(geometry.origin);
+    for (const { type, packed, name } of geometry.collections) {
+      const collection =
+        type === "point"
+          ? BufferPointCollection.unpack(packed)
+          : type === "line"
+            ? BufferPolylineCollection.unpack(packed)
+            : BufferPolygonCollection.unpack(packed);
+      const index = content._collections.length;
+      content._collections.push(collection);
+      content._collectionLocalMatrices.push(transform);
+      content._collectionFeatureTableIds.set(collection, 0);
+      const layer = tileset._featureLayers._getByName(name);
+      if (defined(layer)) {
+        content._collectionFeatureLayers.set(collection, layer);
+      }
+      // Pick objects and live styles reference this content and its scene.
+      // Reuse one feature per ID, including multi-part features.
+      const primitive = new (collection._getPrimitiveClass())();
+      for (let i = 0; i < collection.primitiveCount; i++) {
+        collection.get(i, primitive);
+        const id = primitive.featureId;
+        if (id === 0xffffffff) {
+          continue;
+        }
+        let feature = features.get(id);
+        if (!defined(feature)) {
+          feature = new Cesium3DTileVectorFeature(content, id, 0);
+          features.set(id, feature);
+        }
+        feature.addPrimitiveByCollection(index, i);
+        primitive.pickObject = feature;
+      }
+    }
+    content._ready = true;
+    return content;
+  }
+
+  /**
    * @param {Cesium3DTileset} tileset
    * @param {Cesium3DTile} tile
    * @param {Resource} resource
@@ -767,6 +839,15 @@ function initializeVectorPrimitives(content) {
     components,
   );
 
+  attachVectorCollections(content, result);
+}
+
+/**
+ * @param {VectorGltf3DTileContent} content
+ * @param {VectorTileResult} result
+ * @ignore
+ */
+function attachVectorCollections(content, result) {
   content._collections = result.collections;
   content._collectionLocalMatrices = result.collectionLocalMatrices;
   content._collectionFeatureTableIds = result.collectionFeatureTableIds;

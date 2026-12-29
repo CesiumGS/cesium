@@ -7,7 +7,7 @@ import renderPoints from "./renderBufferPointCollection.js";
 import BufferPointMaterial from "./BufferPointMaterial.js";
 
 /** @import FrameState from "./FrameState.js"; */
-/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
+/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions, PackedBufferPrimitiveCollection } from "./BufferPrimitiveCollection.js"; */
 /** @import { Intersection, TypedArray } from "@cesium/core"; */
 
 const { DirtyFlags } = BufferPrimitiveCollection;
@@ -57,9 +57,21 @@ const { DirtyFlags } = BufferPrimitiveCollection;
 class BufferPointCollection extends BufferPrimitiveCollection {
   /**
    * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPointCollectionOptions>} [options]
+   * @param {PackedBufferPrimitiveCollection} [packed] Internal use only.
    */
-  constructor(options = Frozen.EMPTY_OBJECT) {
-    super({ ...options, vertexCountMax: options.primitiveCountMax });
+  constructor(options = Frozen.EMPTY_OBJECT, packed) {
+    super({ ...options, vertexCountMax: options.primitiveCountMax }, packed);
+  }
+
+  /////////////////////////////////////////////////////////////////////////////
+  // PACKING
+
+  /**
+   * @param {PackedBufferPrimitiveCollection} packed
+   * @returns {BufferPointCollection}
+   */
+  static unpack(packed) {
+    return new BufferPointCollection({ ...packed.constructorOptions }, packed);
   }
 
   _getCollectionClass() {
