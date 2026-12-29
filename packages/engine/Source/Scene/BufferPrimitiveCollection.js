@@ -1218,6 +1218,17 @@ class BufferPrimitiveCollection {
    * corrupt the original collection; it is up to the caller to copy the views
    * or dispose the collection if required.
    *
+   * @example
+   * // In a worker, transfer the buffers and stop using the source collection.
+   * const packed = Cesium.BufferPolygonCollection.pack(polygons);
+   * self.postMessage(packed, packed.transfer);
+   *
+   * // On the main thread, recreate the collection from the transferred views.
+   * worker.onmessage = (event) => {
+   *   const collection = Cesium.BufferPolygonCollection.unpack(event.data);
+   *   scene.primitives.add(collection);
+   * };
+   *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
    * @returns {PackedBufferPrimitiveCollection}
    */
