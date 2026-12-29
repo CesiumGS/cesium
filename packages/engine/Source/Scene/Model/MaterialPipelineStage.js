@@ -70,13 +70,14 @@ MaterialPipelineStage.process = function (
 ) {
   // gltf-pipeline automatically creates a default material so this will always
   // be defined.
-  const material = primitive.material;
-  const { model, uniformMap, shaderBuilder } = renderResources;
+  const { material } = primitive;
+  const { model, uniformMap, shaderBuilder, lightingOptions, alphaOptions } =
+    renderResources;
 
   if (!defined(uniformMap.u_constantLodDistance)) {
     uniformMap.u_constantLodDistance = function () {
-      const boundingSphere = model.boundingSphere;
-      const camera = frameState.camera;
+      const { boundingSphere } = model;
+      const { camera } = frameState;
 
       if (defined(boundingSphere) && defined(camera)) {
         const distance = Cartesian3.distance(
@@ -103,23 +104,19 @@ MaterialPipelineStage.process = function (
 
   processMaterialUniforms(
     material,
-    uniformMap,
-    shaderBuilder,
+    renderResources,
     defaultTexture,
     defaultNormalTexture,
     defaultEmissiveTexture,
     disableTextures,
-    renderResources,
   );
 
   if (defined(material.specularGlossiness)) {
     processSpecularGlossinessUniforms(
       material.specularGlossiness,
-      uniformMap,
-      shaderBuilder,
+      renderResources,
       defaultTexture,
       disableTextures,
-      renderResources,
     );
   } else {
     if (
@@ -128,8 +125,7 @@ MaterialPipelineStage.process = function (
     ) {
       processSpecularUniforms(
         material.specular,
-        uniformMap,
-        shaderBuilder,
+        renderResources,
         defaultTexture,
         disableTextures,
       );
@@ -140,8 +136,7 @@ MaterialPipelineStage.process = function (
     ) {
       processAnisotropyUniforms(
         material.anisotropy,
-        uniformMap,
-        shaderBuilder,
+        renderResources,
         defaultTexture,
         disableTextures,
       );
@@ -152,8 +147,7 @@ MaterialPipelineStage.process = function (
     ) {
       processClearcoatUniforms(
         material.clearcoat,
-        uniformMap,
-        shaderBuilder,
+        renderResources,
         defaultTexture,
         disableTextures,
       );
@@ -164,17 +158,14 @@ MaterialPipelineStage.process = function (
     ) {
       processEmissiveStrengthUniforms(
         material.emissiveStrength,
-        uniformMap,
-        shaderBuilder,
+        renderResources,
       );
     }
     processMetallicRoughnessUniforms(
       material.metallicRoughness,
-      uniformMap,
-      shaderBuilder,
+      renderResources,
       defaultTexture,
       disableTextures,
-      renderResources,
     );
   }
 
@@ -203,7 +194,6 @@ MaterialPipelineStage.process = function (
     defined(material.planarFill) && material.planarFill.backgroundFill;
 
   // Classification models will be rendered as unlit.
-  const lightingOptions = renderResources.lightingOptions;
   if (
     material.unlit ||
     !hasNormals ||
@@ -220,7 +210,6 @@ MaterialPipelineStage.process = function (
   const cull = model.backFaceCulling && !material.doubleSided;
   renderResources.renderStateOptions.cull.enabled = cull;
 
-  const alphaOptions = renderResources.alphaOptions;
   if (material.alphaMode === AlphaMode.BLEND) {
     alphaOptions.pass = Pass.TRANSLUCENT;
   } else if (material.alphaMode === AlphaMode.MASK) {
@@ -248,9 +237,8 @@ MaterialPipelineStage.process = function (
     processLineStyleUniforms(
       material.lineStyle,
       primitive,
+      renderResources,
       frameState,
-      uniformMap,
-      shaderBuilder,
     );
   }
 
@@ -376,32 +364,19 @@ function processPlanarFill(planarFill, primitive, renderResources, frameState) {
 /**
  * Process constant LOD extension for a texture
  *
- * @param {ShaderBuilder} shaderBuilder The shader builder to modify
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
- * @param {ModelComponents.TextureReader} textureReader The texture to add to the shader
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
+ * @param {ModelComponents.ConstantLod} constantLod The constant LOD properties to use for the texture
  * @param {string} uniformName The name of the sampler uniform
  * @param {string} defineName The name of the texture for use in the defines
- * @param {PrimitiveRenderResources|undefined} renderResources The render resources
  * @private
  */
 function processConstantLod(
-  shaderBuilder,
-  uniformMap,
-  textureReader,
+  renderResources,
+  constantLod,
   uniformName,
   defineName,
-  renderResources,
 ) {
-  const constantLod = textureReader.constantLod;
-
-  if (!defined(constantLod)) {
-    return;
-  }
-
-  // renderResources is required for constant LOD to transform from ECEF/world coordinates to ENU
-  if (!defined(renderResources)) {
-    return;
-  }
+  const { model, uniformMap, shaderBuilder } = renderResources;
 
   const constantLodDefine = `HAS_${defineName}_CONSTANT_LOD`;
   shaderBuilder.addDefine(constantLodDefine, undefined, ShaderDestination.BOTH);
@@ -466,7 +441,7 @@ function processConstantLod(
 
     uniformMap.u_constantLodWorldToEnu = function () {
       if (!matrixComputed) {
-        const boundingSphere = renderResources.model.boundingSphere;
+        const { boundingSphere } = model;
         if (defined(boundingSphere)) {
           const modelCenter = boundingSphere.center;
           const enuFrame =
@@ -485,18 +460,17 @@ function processConstantLod(
  *
  * @param {ModelComponents.LineStyle} lineStyle The line style properties.
  * @param {ModelComponents.Primitive} primitive The primitive being processed.
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @param {FrameState} frameState The frame state.
- * @param {object} uniformMap The uniform map for the primitive.
- * @param {ShaderBuilder} shaderBuilder The shader builder to modify.
  * @private
  */
 function processLineStyleUniforms(
   lineStyle,
   primitive,
+  renderResources,
   frameState,
-  uniformMap,
-  shaderBuilder,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
   const { width, pattern } = lineStyle;
 
   if (defined(width)) {
@@ -566,7 +540,7 @@ function processLineStyleUniforms(
     };
     uniformMap.u_pixelsPerWorld = function () {
       // Match iTwin behavior: stable pattern scaling in orthographic views.
-      const frustum = frameState.camera.frustum;
+      const { frustum } = frameState.camera;
       let pixelsPerWorld = 1.0;
       let worldWidth;
       if (defined(frustum.right) && defined(frustum.left)) {
@@ -695,25 +669,25 @@ function processTextureScale(
 /**
  * Process a single texture and add it to the shader and uniform map.
  *
- * @param {ShaderBuilder} shaderBuilder The shader builder to modify
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @param {ModelComponents.TextureReader} textureReader The texture to add to the shader
  * @param {string} uniformName The name of the sampler uniform such as <code>u_baseColorTexture</code>
  * @param {string} defineName The name of the texture for use in the defines, minus any prefix or suffix. For example, "BASE_COLOR" or "EMISSIVE"
  * @param {Texture} defaultTexture The default texture to use as a fallback if the texture is not yet loaded
- * @param {PrimitiveRenderResources|undefined} renderResources The render resources
+ * @param {ModelComponents.ConstantLod} [constantLod] The constant LOD properties to use for the texture, if any
  *
  * @private
  */
 function processTexture(
-  shaderBuilder,
-  uniformMap,
+  renderResources,
   textureReader,
   uniformName,
   defineName,
   defaultTexture,
-  renderResources,
+  constantLod,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
+
   // Add a uniform for the texture itself
   shaderBuilder.addUniform(
     "sampler2D",
@@ -765,27 +739,20 @@ function processTexture(
     );
   }
 
-  // Process constant LOD extension if present
-  processConstantLod(
-    shaderBuilder,
-    uniformMap,
-    textureReader,
-    uniformName,
-    defineName,
-    renderResources,
-  );
+  if (defined(constantLod)) {
+    processConstantLod(renderResources, constantLod, uniformName, defineName);
+  }
 }
 
 function processMaterialUniforms(
   material,
-  uniformMap,
-  shaderBuilder,
+  renderResources,
   defaultTexture,
   defaultNormalTexture,
   defaultEmissiveTexture,
   disableTextures,
-  renderResources,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
   const { emissiveFactor, emissiveTexture, normalTexture, occlusionTexture } =
     material;
 
@@ -809,8 +776,7 @@ function processMaterialUniforms(
 
     if (defined(emissiveTexture) && !disableTextures) {
       processTexture(
-        shaderBuilder,
-        uniformMap,
+        renderResources,
         emissiveTexture,
         "u_emissiveTexture",
         "EMISSIVE",
@@ -839,30 +805,24 @@ function processMaterialUniforms(
 
   if (defined(normalTexture) && !disableTextures) {
     // If normal texture AND base color have constant LOD, use base color's constant LOD properties to keep textures in sync
-    let normalTextureToProcess = normalTexture;
-    if (defined(normalTexture.constantLod) && defined(baseColorConstantLod)) {
-      normalTextureToProcess = Object.create(
-        Object.getPrototypeOf(normalTexture),
-      );
-      Object.assign(normalTextureToProcess, normalTexture);
-      normalTextureToProcess.constantLod = baseColorConstantLod;
+    let normalConstantLod = normalTexture.constantLod;
+    if (defined(normalConstantLod) && defined(baseColorConstantLod)) {
+      normalConstantLod = baseColorConstantLod;
     }
 
     processTexture(
-      shaderBuilder,
-      uniformMap,
-      normalTextureToProcess,
+      renderResources,
+      normalTexture,
       "u_normalTexture",
       "NORMAL",
       defaultNormalTexture,
-      renderResources,
+      normalConstantLod,
     );
   }
 
   if (defined(occlusionTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       occlusionTexture,
       "u_occlusionTexture",
       "OCCLUSION",
@@ -875,21 +835,18 @@ function processMaterialUniforms(
  * Add uniforms and defines for the KHR_materials_pbrSpecularGlossiness extension
  *
  * @param {ModelComponents.SpecularGlossiness} specularGlossiness
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
- * @param {ShaderBuilder} shaderBuilder
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @param {Texture} defaultTexture The default texture to use as a fallback if the texture is not yet loaded
  * @param {boolean} disableTextures
- * @param {PrimitiveRenderResources|undefined} renderResources The render resources for the primitive
  * @private
  */
 function processSpecularGlossinessUniforms(
   specularGlossiness,
-  uniformMap,
-  shaderBuilder,
+  renderResources,
   defaultTexture,
   disableTextures,
-  renderResources,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
   const {
     diffuseTexture,
     diffuseFactor,
@@ -906,13 +863,12 @@ function processSpecularGlossinessUniforms(
 
   if (defined(diffuseTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       diffuseTexture,
       "u_diffuseTexture",
       "DIFFUSE",
       defaultTexture,
-      renderResources,
+      diffuseTexture.constantLod,
     );
   }
 
@@ -937,8 +893,7 @@ function processSpecularGlossinessUniforms(
 
   if (defined(specularGlossinessTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       specularGlossinessTexture,
       "u_specularGlossinessTexture",
       "SPECULAR_GLOSSINESS",
@@ -992,19 +947,18 @@ function processSpecularGlossinessUniforms(
  * Add uniforms and defines for the KHR_materials_specular extension
  *
  * @param {ModelComponents.Specular} specular
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
- * @param {ShaderBuilder} shaderBuilder
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @param {Texture} defaultTexture
  * @param {boolean} disableTextures
  * @private
  */
 function processSpecularUniforms(
   specular,
-  uniformMap,
-  shaderBuilder,
+  renderResources,
   defaultTexture,
   disableTextures,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
   const {
     specularTexture,
     specularFactor,
@@ -1020,8 +974,7 @@ function processSpecularUniforms(
 
   if (defined(specularTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       specularTexture,
       "u_specularTexture",
       "SPECULAR",
@@ -1050,8 +1003,7 @@ function processSpecularUniforms(
 
   if (defined(specularColorTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       specularColorTexture,
       "u_specularColorTexture",
       "SPECULAR_COLOR",
@@ -1088,19 +1040,18 @@ const scratchAnisotropy = new Cartesian3();
  * Add uniforms and defines for the KHR_materials_anisotropy extension
  *
  * @param {ModelComponents.Anisotropy} anisotropy
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
- * @param {ShaderBuilder} shaderBuilder
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @param {Texture} defaultTexture
  * @param {boolean} disableTextures
  * @private
  */
 function processAnisotropyUniforms(
   anisotropy,
-  uniformMap,
-  shaderBuilder,
+  renderResources,
   defaultTexture,
   disableTextures,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
   const { anisotropyStrength, anisotropyRotation, anisotropyTexture } =
     anisotropy;
 
@@ -1112,8 +1063,7 @@ function processAnisotropyUniforms(
 
   if (defined(anisotropyTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       anisotropyTexture,
       "u_anisotropyTexture",
       "ANISOTROPY",
@@ -1140,19 +1090,18 @@ function processAnisotropyUniforms(
  * Add uniforms and defines for the KHR_materials_clearcoat extension
  *
  * @param {ModelComponents.Clearcoat} clearcoat
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
- * @param {ShaderBuilder} shaderBuilder
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @param {Texture} defaultTexture
  * @param {boolean} disableTextures
  * @private
  */
 function processClearcoatUniforms(
   clearcoat,
-  uniformMap,
-  shaderBuilder,
+  renderResources,
   defaultTexture,
   disableTextures,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
   const {
     clearcoatFactor,
     clearcoatTexture,
@@ -1188,8 +1137,7 @@ function processClearcoatUniforms(
 
   if (defined(clearcoatTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       clearcoatTexture,
       "u_clearcoatTexture",
       "CLEARCOAT",
@@ -1218,8 +1166,7 @@ function processClearcoatUniforms(
 
   if (defined(clearcoatRoughnessTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       clearcoatRoughnessTexture,
       "u_clearcoatRoughnessTexture",
       "CLEARCOAT_ROUGHNESS",
@@ -1229,8 +1176,7 @@ function processClearcoatUniforms(
 
   if (defined(clearcoatNormalTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       clearcoatNormalTexture,
       "u_clearcoatNormalTexture",
       "CLEARCOAT_NORMAL",
@@ -1243,15 +1189,11 @@ function processClearcoatUniforms(
  * Add uniforms and defines for the KHR_materials_emissive_strength extension
  *
  * @param {ModelComponents.EmissiveStrength} emissiveStrength
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
- * @param {ShaderBuilder} shaderBuilder
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @private
  */
-function processEmissiveStrengthUniforms(
-  emissiveStrength,
-  uniformMap,
-  shaderBuilder,
-) {
+function processEmissiveStrengthUniforms(emissiveStrength, renderResources) {
+  const { uniformMap, shaderBuilder } = renderResources;
   const emissiveStrengthValue = emissiveStrength.emissiveStrength;
 
   if (
@@ -1278,41 +1220,43 @@ function processEmissiveStrengthUniforms(
  * Add uniforms and defines for the PBR metallic roughness model
  *
  * @param {ModelComponents.MetallicRoughness} metallicRoughness
- * @param {Object<string, Function>} uniformMap The uniform map to modify.
- * @param {ShaderBuilder} shaderBuilder
+ * @param {PrimitiveRenderResources} renderResources The render resources for the primitive
  * @param {Texture} defaultTexture The default texture to use as a fallback if the texture is not yet loaded
  * @param {boolean} disableTextures
- * @param {PrimitiveRenderResources|undefined} renderResources The render resources for the primitive
  * @private
  */
 function processMetallicRoughnessUniforms(
   metallicRoughness,
-  uniformMap,
-  shaderBuilder,
+  renderResources,
   defaultTexture,
   disableTextures,
-  renderResources,
 ) {
+  const { uniformMap, shaderBuilder } = renderResources;
+  const {
+    baseColorTexture,
+    baseColorFactor,
+    metallicRoughnessTexture,
+    metallicFactor,
+    roughnessFactor,
+  } = metallicRoughness;
+
   shaderBuilder.addDefine(
     "USE_METALLIC_ROUGHNESS",
     undefined,
     ShaderDestination.FRAGMENT,
   );
 
-  const baseColorTexture = metallicRoughness.baseColorTexture;
   if (defined(baseColorTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       baseColorTexture,
       "u_baseColorTexture",
       "BASE_COLOR",
       defaultTexture,
-      renderResources,
+      baseColorTexture.constantLod,
     );
   }
 
-  const baseColorFactor = metallicRoughness.baseColorFactor;
   if (
     defined(baseColorFactor) &&
     !Cartesian4.equals(
@@ -1335,11 +1279,9 @@ function processMetallicRoughnessUniforms(
     );
   }
 
-  const metallicRoughnessTexture = metallicRoughness.metallicRoughnessTexture;
   if (defined(metallicRoughnessTexture) && !disableTextures) {
     processTexture(
-      shaderBuilder,
-      uniformMap,
+      renderResources,
       metallicRoughnessTexture,
       "u_metallicRoughnessTexture",
       "METALLIC_ROUGHNESS",
@@ -1347,7 +1289,6 @@ function processMetallicRoughnessUniforms(
     );
   }
 
-  const metallicFactor = metallicRoughness.metallicFactor;
   if (
     defined(metallicFactor) &&
     metallicFactor !== MetallicRoughness.DEFAULT_METALLIC_FACTOR
@@ -1367,7 +1308,6 @@ function processMetallicRoughnessUniforms(
     );
   }
 
-  const roughnessFactor = metallicRoughness.roughnessFactor;
   if (
     defined(roughnessFactor) &&
     roughnessFactor !== MetallicRoughness.DEFAULT_ROUGHNESS_FACTOR

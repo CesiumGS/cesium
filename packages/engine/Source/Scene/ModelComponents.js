@@ -1201,6 +1201,18 @@ export class Components {
 }
 
 /**
+ * The parsed EXT_textureInfo_constant_lod extension of a texture, with
+ * defaults for missing values.
+ *
+ * @typedef {object} ConstantLod
+ * @property {number} repetitions The number of times the texture is repeated per meter.
+ * @property {Cartesian2} offset The offset in meters used to shift the texture.
+ * @property {number} minClampDistance The minimum distance in meters from the eye to the surface at which to clamp the texture.
+ * @property {number} maxClampDistance The maximum distance in meters from the eye to the surface at which to clamp the texture.
+ * @private
+ */
+
+/**
  * Information about a GPU texture, including the texture itself
  *
  * @ignore
@@ -1261,7 +1273,7 @@ export class TextureReader {
     /**
      * Constant level-of-detail parameters from the EXT_textureInfo_constant_lod extension.
      *
-     * @type {object|undefined}
+     * @type {ConstantLod|undefined}
      * @private
      */
     this.constantLod = undefined;

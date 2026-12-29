@@ -96,6 +96,8 @@ describe(
       "./Data/Models/glTF-2.0/StyledPoints/points-r5-g8-b14-y10.gltf";
     const constantLodTestData =
       "./Data/Models/glTF-2.0/ConstantLod/gltf/ConstantLod_Checker.gltf";
+    const constantLodNormalMap =
+      "./Data/Models/glTF-2.0/ConstantLod/gltf/ConstantLod_NormalMap.gltf";
 
     function expectUniformMap(uniformMap, expected) {
       for (const key in expected) {
@@ -905,8 +907,8 @@ describe(
     });
 
     it("_processTexture processes texture transforms if present", function () {
-      const shaderBuilder = new ShaderBuilder();
-      const uniformMap = {};
+      const renderResources = mockRenderResources();
+      const { shaderBuilder, uniformMap } = renderResources;
       const matrix = new Matrix3(0.5, 0, 0.5, 0, 0.5, 0, 0, 0, 1);
       const mockTexture = {};
       const textureReader = {
@@ -915,8 +917,7 @@ describe(
         texCoord: 1,
       };
       MaterialPipelineStage._processTexture(
-        shaderBuilder,
-        uniformMap,
+        renderResources,
         textureReader,
         "u_testTexture",
         "TEST",
@@ -940,8 +941,8 @@ describe(
     });
 
     it("_processTexture creates texture uniforms with a default value", function () {
-      const shaderBuilder = new ShaderBuilder();
-      const uniformMap = {};
+      const renderResources = mockRenderResources();
+      const { uniformMap } = renderResources;
       const matrix = new Matrix3(0.5, 0, 0.5, 0, 0.5, 0, 0, 0, 1);
       const mockTexture = {};
       const textureReader = {
@@ -950,8 +951,7 @@ describe(
         texCoord: 1,
       };
       MaterialPipelineStage._processTexture(
-        shaderBuilder,
-        uniformMap,
+        renderResources,
         textureReader,
         "u_testTexture",
         "TEST",
@@ -1277,6 +1277,30 @@ describe(
         ),
       };
       expectUniformMap(uniformMap, expectedUniforms);
+    });
+
+    it("uses the base color texture's constant LOD settings for the normal texture when both have them", async function () {
+      const gltfLoader = await loadGltf(constantLodNormalMap);
+
+      const primitive = gltfLoader.components.nodes[0].primitives[0];
+      const { normalTexture, metallicRoughness } = primitive.material;
+      const { baseColorTexture } = metallicRoughness;
+      normalTexture.constantLod.repetitions = 5.0;
+      expect(baseColorTexture.constantLod.repetitions).toBe(3.0);
+
+      const renderResources = mockRenderResources();
+      const { shaderBuilder, uniformMap } = renderResources;
+
+      // Add required function, outside a test this would already exist
+      shaderBuilder.addFunction(
+        "setDynamicVaryingsVS",
+        "void setDynamicVaryingsVS()\n{\n}",
+        ShaderDestination.VERTEX,
+      );
+      MaterialPipelineStage.process(renderResources, primitive, mockFrameState);
+
+      expect(uniformMap.u_normalTextureConstantLodParams().z).toBe(3.0);
+      expect(uniformMap.u_normalTexture()).toBe(normalTexture.texture);
     });
   },
   "WebGL",
