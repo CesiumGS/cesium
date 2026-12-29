@@ -5,17 +5,27 @@ import {
   Cartesian3,
   PolygonPipeline,
   Rectangle,
+  ComponentDatatype,
   defined,
-  oneTimeWarning,
 } from "@cesium/core";
+import BufferPointCollection from "./BufferPointCollection.js";
+import BufferPolylineCollection from "./BufferPolylineCollection.js";
+import BufferPolygonCollection from "./BufferPolygonCollection.js";
+import BufferPoint from "./BufferPoint.js";
+import BufferPolyline from "./BufferPolyline.js";
+import BufferPolygon from "./BufferPolygon.js";
+import { estimatePropertiesByteLength } from "./VectorPropertyTable.js";
 import WebMercatorTilingScheme from "../Core/WebMercatorTilingScheme.js";
 
 /** @ignore */
 const DEFAULT_HEIGHT = 0;
 
-// Maximum value of a Uint32; used as sentinel for null feature IDs and primitive restart indices.
+// Maximum value of a Uint32; used as sentinel for null feature IDs.
 const MAX_INT_U32 = 0xffffffff;
 
+const scratchPoint = new BufferPoint();
+const scratchLine = new BufferPolyline();
+const scratchPolygon = new BufferPolygon();
 const scratchWorld = new Cartesian3();
 const scratchLocal = new Cartesian3();
 const tilingScheme = new WebMercatorTilingScheme();
@@ -67,63 +77,23 @@ const tilingScheme = new WebMercatorTilingScheme();
  * @ignore
  */
 
+/** @import { PackedBufferPrimitiveCollection } from "./BufferPrimitiveCollection.js"; */
+
 /**
- * Point geometry buffers for a single layer.
- *
- * @typedef {object} VectorLayerPointBuffers
- * @property {Float32Array} positions Interleaved x,y,z local positions.
- * @property {Uint32Array} featureIds Per-vertex feature IDs.
+ * @typedef {object} PackedLayerCollection
+ * @property {string} name
+ * @property {"point"|"line"|"polygon"} type
+ * @property {PackedBufferPrimitiveCollection} packed
  * @ignore
  */
 
 /**
- * Polyline geometry buffers for a single layer.
- *
- * @typedef {object} VectorLayerPolylineBuffers
- * @property {Float32Array} positions Interleaved x,y,z local positions.
- * @property {Uint32Array} featureIds Per-vertex feature IDs.
- * @property {Uint32Array} indices Line strip indices, separated by primitive restart values.
- * @property {number} count Number of line strips.
- * @ignore
- */
-
-/**
- * Polygon geometry buffers for a single layer.
- *
- * @typedef {object} VectorLayerPolygonBuffers
- * @property {Float32Array} positions Interleaved x,y,z local positions.
- * @property {Uint32Array} featureIds Per-vertex feature IDs.
- * @property {Uint32Array} indices Triangle indices (collection-global).
- * @property {Uint32Array} attributeOffsets Per-polygon vertex start offset.
- * @property {Uint32Array} indicesOffsets Per-polygon triangle index start offset.
- * @property {Uint32Array} [holeCounts] Per-polygon hole count.
- * @property {Uint32Array} [holeOffsets] Flat list of hole start vertex offsets (collection-global).
- * @property {number} count Number of polygons.
- * @ignore
- */
-
-/**
- * Geometry buffers for a single layer. At least one of points/polylines/polygons is defined.
- *
- * @typedef {object} VectorLayerBuffers
- * @property {string} [name]
- * @property {VectorLayerPointBuffers} [points]
- * @property {VectorLayerPolylineBuffers} [polylines]
- * @property {VectorLayerPolygonBuffers} [polygons]
- * @ignore
- */
-
-/**
- * Transferable vector tile geometry: typed array buffers per layer, plus a
- * property table as plain objects. All typed arrays are backed by dedicated
- * ArrayBuffers, suitable for zero-copy transfer from a worker.
- *
- * @typedef {object} VectorTileBuffers
- * @property {{x:number, y:number, z:number}} origin ECEF origin (RTC center) of all local positions.
- * @property {VectorLayerBuffers[]} layers
- * @property {Array<Object.<string, *>|null>} properties Feature properties, indexed by feature ID.
- * @property {number} featureCount Number of features (= number of assigned feature IDs).
- * @property {number} nullFeatureId Sentinel feature ID for vertices without a feature.
+ * @typedef {object} PackedVectorTile
+ * @property {Cartesian3} origin
+ * @property {PackedLayerCollection[]} collections
+ * @property {Array<Record<string, *>>} properties
+ * @property {number} propertyBytes
+ * @property {string[]} layerNames
  * @ignore
  */
 
@@ -140,7 +110,7 @@ const tilingScheme = new WebMercatorTilingScheme();
  * @param {DecodedVectorTile} decoded
  * @param {{tileX:number, tileY:number, tileZ:number}} tileCoordinates
  * @param {BuildVectorBuffersOptions} [options]
- * @returns {VectorTileBuffers|undefined}
+ * @returns {PackedVectorTile}
  *
  * @ignore
  */
@@ -158,372 +128,220 @@ function buildVectorTileBuffers(decoded, tileCoordinates, options) {
     0,
   );
 
-  const nullFeatureId = MAX_INT_U32;
-  const primitiveRestartIndex = MAX_INT_U32;
-  // Feature IDs are compact, tile-scoped integers assigned in encounter order,
-  // so they can directly index the output properties array. Without
-  // featureIdProperty each feature object gets its own ID; with it, features
-  // sharing the same property value share one ID (first-seen properties win).
-  // Maps a property value (or the feature object itself) to its feature ID.
+  /** @type {PackedLayerCollection[]} */
+  const collections = [];
+  /** @type {Array<Record<string, *>>} */
+  const properties = [];
+  const layerNames = [];
   const featureIdLookup = new Map();
 
-  // Maps featureId -> properties object (first-seen wins for ID collisions).
-  /** @type {Map<number, Object.<string, *>>} */
-  const featureProperties = new Map();
+  for (const [layerIndex, layer] of decoded.layers.entries()) {
+    const { extent, features } = layer;
+    if (!features.length) {
+      continue;
+    }
+    const name = layer.name ?? "";
+    layerNames.push(name);
 
-  /** @type {VectorLayerBuffers[]} */
-  const layers = [];
-
-  for (const layer of decoded.layers) {
-    const extent = layer.extent;
-
-    /** @type {number[]} */
-    const pointPositions = [];
-    /** @type {number[]} */
-    const pointFeatureIds = [];
-
-    /** @type {number[]} */
-    const linePositions = [];
-    /** @type {number[]} */
-    const lineFeatureIds = [];
-    /** @type {number[]} */
-    const lineIndices = [];
-    let lineCount = 0;
-
-    /** @type {number[]} */
-    const polygonPositions = [];
-    /** @type {number[]} */
-    const polygonFeatureIds = [];
-    /** @type {number[]} */
-    const polygonIndices = [];
-    /** @type {number[]} */
-    const polygonAttributeOffsets = [];
-    /** @type {number[]} */
-    const polygonIndicesOffsets = [];
-    /** @type {number[]} */
-    const polygonHoleCounts = [];
-    /** @type {number[]} */
-    const polygonHoleOffsets = [];
-    let polygonCount = 0;
-
-    for (const feature of layer.features) {
-      const currentFeatureId = defined(featureIdProperty)
+    // Determine capacities before allocating the native collection buffers.
+    let pointCount = 0,
+      lineCount = 0,
+      lineVertices = 0,
+      polygonCount = 0,
+      polygonVertices = 0,
+      holeCount = 0;
+    let maxVertices = 0;
+    const groupsByFeature = new Map();
+    for (const feature of features) {
+      if (feature.type === "Point") {
+        pointCount += feature.geometry.length;
+      }
+      if (feature.type === "LineString") {
+        for (const line of /** @type {VectorTilePoint[][]} */ (
+          feature.geometry
+        )) {
+          if (line.length < 2) {
+            continue;
+          }
+          lineCount++;
+          lineVertices += line.length;
+          maxVertices = Math.max(maxVertices, line.length);
+        }
+      }
+      if (feature.type === "Polygon") {
+        const groups = groupPolygonRings(
+          /** @type {VectorTilePoint[][]} */ (feature.geometry),
+        );
+        groupsByFeature.set(feature, groups);
+        for (const group of groups) {
+          let count = group.outerRing.length;
+          for (const hole of group.holes) {
+            count += hole.length;
+          }
+          polygonCount++;
+          polygonVertices += count;
+          holeCount += group.holes.length;
+          maxVertices = Math.max(maxVertices, count);
+        }
+      }
+    }
+    const base = {
+      allowPicking: true,
+      positionDatatype: ComponentDatatype.FLOAT,
+    };
+    const points = pointCount
+      ? new BufferPointCollection({ ...base, primitiveCountMax: pointCount })
+      : undefined;
+    const lines = lineCount
+      ? new BufferPolylineCollection({
+          ...base,
+          primitiveCountMax: lineCount,
+          vertexCountMax: lineVertices,
+        })
+      : undefined;
+    const polygons = polygonCount
+      ? new BufferPolygonCollection({
+          ...base,
+          primitiveCountMax: polygonCount,
+          vertexCountMax: polygonVertices,
+          holeCountMax: holeCount,
+          triangleCountMax: polygonVertices + 2 * holeCount - 2 * polygonCount,
+        })
+      : undefined;
+    // Reuse storage for a single primitive, never a second tile-sized geometry.
+    const scratch = new Float32Array(maxVertices * 3);
+    /** @param {VectorTilePoint} point */
+    function project(point) {
+      return projectPoint(
+        point,
+        tileX,
+        tileY,
+        tileZ,
+        extent,
+        DEFAULT_HEIGHT,
+        origin,
+      );
+    }
+    /**
+     * @param {VectorTilePoint} point
+     * @param {number} index
+     */
+    function writePosition(point, index) {
+      const position = project(point);
+      scratch[index] = position.x;
+      scratch[index + 1] = position.y;
+      scratch[index + 2] = position.z;
+    }
+    for (const feature of features) {
+      const featureId = defined(featureIdProperty)
         ? (mapFeatureIdFromProperty(
             feature,
             featureIdProperty,
+            layerIndex,
             featureIdLookup,
-          ) ?? nullFeatureId)
-        : getOrAssignAutoFeatureId(feature, featureIdLookup);
-
-      // Collect properties for the property table (first-seen wins).
-      if (
-        currentFeatureId !== nullFeatureId &&
-        !featureProperties.has(currentFeatureId)
-      ) {
-        /** @type {Object.<string, *>} */
-        const props = Object.assign({}, feature.properties);
-        props["_layer"] = layer.name ?? "";
-        featureProperties.set(currentFeatureId, props);
+          ) ?? MAX_INT_U32)
+        : properties.length;
+      if (featureId === properties.length) {
+        properties.push({ ...feature.properties, _layer: name });
       }
-
       if (feature.type === "Point") {
-        const points = /** @type {VectorTilePoint[]} */ (feature.geometry);
-        for (const point of points) {
-          appendTilePointAsLocalPosition(
-            point,
-            tileX,
-            tileY,
-            tileZ,
-            extent,
-            DEFAULT_HEIGHT,
-            origin,
-            pointPositions,
-          );
-          pointFeatureIds.push(currentFeatureId);
+        for (const point of /** @type {VectorTilePoint[]} */ (
+          feature.geometry
+        )) {
+          points.add({ position: project(point), featureId }, scratchPoint);
         }
-        continue;
-      }
-
-      if (feature.type === "LineString") {
-        const lines = /** @type {VectorTilePoint[][]} */ (feature.geometry);
-        for (const line of lines) {
-          const lineStart = linePositions.length / 3;
-          for (const point of line) {
-            appendTilePointAsLocalPosition(
-              point,
-              tileX,
-              tileY,
-              tileZ,
-              extent,
-              DEFAULT_HEIGHT,
-              origin,
-              linePositions,
-            );
-            lineFeatureIds.push(currentFeatureId);
-          }
-
-          for (let i = 0; i < line.length; i++) {
-            lineIndices.push(lineStart + i);
-          }
-          lineIndices.push(primitiveRestartIndex);
-          lineCount++;
-        }
-        continue;
-      }
-
-      if (feature.type === "Polygon") {
-        const rawRings = /** @type {VectorTilePoint[][]} */ (feature.geometry);
-        const groups = groupPolygonRings(rawRings);
-
-        if (groups.length === 0 && rawRings.length > 0) {
-          // All rings were classified as holes (no outer ring found).
-          // This indicates a winding order mismatch.
-          oneTimeWarning(
-            "buildVectorTileBuffers-no-outer-ring",
-            `Polygon has ${rawRings.length} ring(s) but none classified as outer. ` +
-              `Signed areas: [${rawRings.map((r) => ringSignedArea(stripClosingVertex(r)).toFixed(1)).join(", ")}]. ` +
-              `This may indicate inverted winding order from the source format.`,
-          );
-        }
-
-        for (const group of groups) {
-          const rings = [group.outerRing, ...group.holes];
-          /** @type {Cartesian2[]} */
-          const positions2D = [];
-          /** @type {number[]} */
-          const polygonPositionComponents = [];
-          /** @type {number[]} */
-          const holeOffsets = [];
-          let vertexOffset = 0;
-
-          for (let ringIndex = 0; ringIndex < rings.length; ringIndex++) {
-            const ring = rings[ringIndex];
-            if (ringIndex > 0) {
-              holeOffsets.push(vertexOffset);
-            }
-
-            for (const point of ring) {
-              positions2D.push(new Cartesian2(point.x, point.y));
-              appendTilePointAsLocalPosition(
-                point,
-                tileX,
-                tileY,
-                tileZ,
-                extent,
-                DEFAULT_HEIGHT,
-                origin,
-                polygonPositionComponents,
-              );
-              vertexOffset++;
-            }
-          }
-
-          if (positions2D.length < 3) {
+      } else if (feature.type === "LineString") {
+        for (const line of /** @type {VectorTilePoint[][]} */ (
+          feature.geometry
+        )) {
+          if (line.length < 2) {
             continue;
           }
-
+          for (let i = 0; i < line.length; i++) {
+            writePosition(line[i], i * 3);
+          }
+          lines.add(
+            { positions: scratch.subarray(0, line.length * 3), featureId },
+            scratchLine,
+          );
+        }
+      } else if (feature.type === "Polygon") {
+        for (const group of groupsByFeature.get(feature)) {
+          const positions2D = [];
+          const holes = [];
+          for (const ring of [group.outerRing, ...group.holes]) {
+            if (positions2D.length) {
+              holes.push(positions2D.length);
+            }
+            for (const point of ring) {
+              writePosition(point, positions2D.length * 3);
+              positions2D.push(new Cartesian2(point.x, point.y));
+            }
+          }
           const triangles = PolygonPipeline.triangulate(
             positions2D,
-            holeOffsets.length > 0 ? holeOffsets : undefined,
+            holes.length ? holes : undefined,
           );
-
-          if (!defined(triangles) || triangles.length === 0) {
-            oneTimeWarning(
-              "buildVectorTileBuffers-triangulation-failed",
-              `Polygon triangulation failed; skipping polygon. ` +
-                `Vertices: ${positions2D.length}, holes: ${holeOffsets.length}, ` +
-                `layer: "${layer.name}".`,
-            );
+          if (!triangles?.length) {
             continue;
           }
-
-          const globalVertexStart = polygonPositions.length / 3;
-          const globalIndexStart = polygonIndices.length;
-          polygonAttributeOffsets.push(globalVertexStart);
-          polygonIndicesOffsets.push(globalIndexStart);
-          polygonHoleCounts.push(holeOffsets.length);
-          for (let i = 0; i < holeOffsets.length; i++) {
-            polygonHoleOffsets.push(globalVertexStart + holeOffsets[i]);
-          }
-
-          for (let i = 0; i < polygonPositionComponents.length; i++) {
-            polygonPositions.push(polygonPositionComponents[i]);
-          }
-          for (let i = 0; i < polygonPositionComponents.length / 3; i++) {
-            polygonFeatureIds.push(currentFeatureId);
-          }
-          for (let i = 0; i < triangles.length; i++) {
-            polygonIndices.push(triangles[i] + globalVertexStart);
-          }
-          polygonCount++;
+          polygons.add(
+            {
+              positions: scratch.subarray(0, positions2D.length * 3),
+              holes: Uint32Array.from(holes),
+              triangles: Uint32Array.from(triangles),
+              featureId,
+            },
+            scratchPolygon,
+          );
         }
       }
     }
-
-    // Skip layers with no geometry.
-    if (
-      pointPositions.length === 0 &&
-      linePositions.length === 0 &&
-      polygonPositions.length === 0
-    ) {
-      continue;
+    if (points) {
+      collections.push({
+        name,
+        type: "point",
+        packed: BufferPointCollection.pack(points),
+      });
     }
-
-    if (
-      lineIndices.length > 0 &&
-      lineIndices[lineIndices.length - 1] === primitiveRestartIndex
-    ) {
-      lineIndices.pop();
+    if (lines) {
+      collections.push({
+        name,
+        type: "line",
+        packed: BufferPolylineCollection.pack(lines),
+      });
     }
-
-    /** @type {VectorLayerBuffers} */
-    const layerBuffers = {
-      name: layer.name,
-      points: undefined,
-      polylines: undefined,
-      polygons: undefined,
-    };
-
-    if (pointPositions.length > 0) {
-      layerBuffers.points = {
-        positions: new Float32Array(pointPositions),
-        featureIds: new Uint32Array(pointFeatureIds),
-      };
+    if (polygons?.primitiveCount) {
+      collections.push({
+        name,
+        type: "polygon",
+        packed: BufferPolygonCollection.pack(polygons),
+      });
     }
-
-    if (linePositions.length > 0 && lineIndices.length > 1) {
-      layerBuffers.polylines = {
-        positions: new Float32Array(linePositions),
-        featureIds: new Uint32Array(lineFeatureIds),
-        indices: new Uint32Array(lineIndices),
-        count: lineCount,
-      };
-    }
-
-    if (polygonPositions.length > 0 && polygonIndices.length >= 3) {
-      const hasPolygonHoles = polygonHoleOffsets.length > 0;
-      layerBuffers.polygons = {
-        positions: new Float32Array(polygonPositions),
-        featureIds: new Uint32Array(polygonFeatureIds),
-        indices: new Uint32Array(polygonIndices),
-        attributeOffsets: new Uint32Array(polygonAttributeOffsets),
-        indicesOffsets: new Uint32Array(polygonIndicesOffsets),
-        holeCounts: hasPolygonHoles
-          ? new Uint32Array(polygonHoleCounts)
-          : undefined,
-        holeOffsets: hasPolygonHoles
-          ? new Uint32Array(polygonHoleOffsets)
-          : undefined,
-        count: polygonCount,
-      };
-    }
-
-    if (
-      !defined(layerBuffers.points) &&
-      !defined(layerBuffers.polylines) &&
-      !defined(layerBuffers.polygons)
-    ) {
-      continue;
-    }
-
-    layers.push(layerBuffers);
   }
-
-  if (layers.length === 0) {
-    return undefined;
-  }
-
-  /** @type {Array<Object.<string, *>|null>} */
-  const properties = new Array(featureIdLookup.size).fill(null);
-  for (const [featureId, props] of featureProperties) {
-    properties[featureId] = props;
-  }
-
   return {
-    origin: { x: origin.x, y: origin.y, z: origin.z },
-    layers: layers,
-    properties: properties,
-    featureCount: featureIdLookup.size,
-    nullFeatureId: nullFeatureId,
+    origin,
+    collections,
+    properties,
+    layerNames,
+    propertyBytes: estimatePropertiesByteLength(properties),
   };
-}
-
-/**
- * Collects the backing ArrayBuffers of all typed arrays in the given vector
- * tile buffers, for use as transferables when posting from a worker.
- *
- * @param {VectorTileBuffers} buffers
- * @param {ArrayBuffer[]} [result]
- * @returns {ArrayBuffer[]}
- * @ignore
- */
-function collectVectorBufferTransferables(buffers, result) {
-  result = result ?? [];
-  const seen = new Set(result);
-
-  /** @param {TypedArray|undefined} typedArray */
-  function add(typedArray) {
-    if (!defined(typedArray)) {
-      return;
-    }
-    const buffer = /** @type {ArrayBuffer} */ (typedArray.buffer);
-    if (!seen.has(buffer)) {
-      seen.add(buffer);
-      result.push(buffer);
-    }
-  }
-
-  for (const layer of buffers.layers) {
-    if (defined(layer.points)) {
-      add(layer.points.positions);
-      add(layer.points.featureIds);
-    }
-    if (defined(layer.polylines)) {
-      add(layer.polylines.positions);
-      add(layer.polylines.featureIds);
-      add(layer.polylines.indices);
-    }
-    if (defined(layer.polygons)) {
-      add(layer.polygons.positions);
-      add(layer.polygons.featureIds);
-      add(layer.polygons.indices);
-      add(layer.polygons.attributeOffsets);
-      add(layer.polygons.indicesOffsets);
-      add(layer.polygons.holeCounts);
-      add(layer.polygons.holeOffsets);
-    }
-  }
-
-  return result;
-}
-
-/** @import { TypedArray } from "@cesium/core"; */
-
-/**
- * Assigns a stable auto-incrementing integer ID to each unique feature.
- *
- * @param {VectorTileFeature} feature
- * @param {Map<VectorTileFeature, number>} featureIdLookup
- * @returns {number}
- * @ignore
- */
-function getOrAssignAutoFeatureId(feature, featureIdLookup) {
-  let id = featureIdLookup.get(feature);
-  if (!defined(id)) {
-    id = featureIdLookup.size;
-    featureIdLookup.set(feature, id);
-  }
-  return id;
 }
 
 /**
  * @param {VectorTileFeature} feature
  * @param {string} featureIdProperty
+ * @param {number} layerIndex
  * @param {Map<string, number>} featureIdLookup
  * @returns {number|undefined}
  * @ignore
  */
-function mapFeatureIdFromProperty(feature, featureIdProperty, featureIdLookup) {
+function mapFeatureIdFromProperty(
+  feature,
+  featureIdProperty,
+  layerIndex,
+  featureIdLookup,
+) {
   const properties = feature.properties;
   if (!defined(properties)) {
     return undefined;
@@ -542,7 +360,7 @@ function mapFeatureIdFromProperty(feature, featureIdProperty, featureIdLookup) {
   if (typeof propertyValue === "number" && !Number.isFinite(propertyValue)) {
     return undefined;
   }
-  const mapKey = `${typeof propertyValue}:${propertyValue}`;
+  const mapKey = `${layerIndex}:${typeof propertyValue}:${propertyValue}`;
   let mappedFeatureId = featureIdLookup.get(mapKey);
   if (defined(mappedFeatureId)) {
     return mappedFeatureId;
@@ -615,29 +433,18 @@ function stripClosingVertex(ring) {
  * @param {number} extent
  * @param {number} height
  * @param {Cartesian3} origin
- * @param {number[]} out
+ * @returns {Cartesian3}
  * @ignore
  */
-function appendTilePointAsLocalPosition(
-  point,
-  tileX,
-  tileY,
-  tileZ,
-  extent,
-  height,
-  origin,
-  out,
-) {
-  const n = 1 << tileZ;
+function projectPoint(point, tileX, tileY, tileZ, extent, height, origin) {
+  const n = 2 ** tileZ;
   const u = (tileX + point.x / extent) / n;
   const v = (tileY + point.y / extent) / n;
   const lon = u * 2 * Math.PI - Math.PI;
   const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * v)));
 
   Cartesian3.fromRadians(lon, lat, height, undefined, scratchWorld);
-  Cartesian3.subtract(scratchWorld, origin, scratchLocal);
-  out.push(scratchLocal.x, scratchLocal.y, scratchLocal.z);
+  return Cartesian3.subtract(scratchWorld, origin, scratchLocal);
 }
 
 export default buildVectorTileBuffers;
-export { collectVectorBufferTransferables };

@@ -13,11 +13,12 @@ import { defined } from "@cesium/core";
 class VectorPropertyTable {
   /**
    * @param {Array<Object.<string, *>|null>} properties Feature properties, indexed by feature ID.
+   * @param {number} [byteLength] Precomputed by the tile worker.
    */
-  constructor(properties) {
+  constructor(properties, byteLength = undefined) {
     this._properties = properties;
     /** @type {number|undefined} */
-    this._byteLength = undefined;
+    this._byteLength = byteLength;
   }
 
   get featuresLength() {
@@ -167,6 +168,8 @@ function estimatePropertiesByteLength(properties) {
       continue;
     }
     byteLength += 4 * (count + 1);
+    let previous;
+    let size = 0;
     for (const props of properties) {
       const raw = props?.[name];
       const value = !defined(raw)
@@ -174,10 +177,15 @@ function estimatePropertiesByteLength(properties) {
         : typeof raw === "string"
           ? raw
           : String(raw);
-      byteLength += encoder.encode(value).byteLength;
+      if (value !== previous) {
+        size = encoder.encode(value).byteLength;
+        previous = value;
+      }
+      byteLength += size;
     }
   }
   return byteLength;
 }
 
 export default VectorPropertyTable;
+export { estimatePropertiesByteLength };

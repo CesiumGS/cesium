@@ -1,13 +1,23 @@
 // @ts-check
 
-import { RuntimeError, defined, oneTimeWarning } from "@cesium/core";
+import { RuntimeError, oneTimeWarning } from "@cesium/core";
 import Axis from "./Axis.js";
 import Empty3DTileContent from "./Empty3DTileContent.js";
 import UrlTemplate3DTilesDataProvider from "./UrlTemplate3DTilesDataProvider.js";
 import VectorGltf3DTileContent from "./VectorGltf3DTileContent.js";
-import buildVectorTileBuffers from "./buildVectorTileBuffers.js";
-import decodeMVT from "./decodeMVT.js";
+import FeatureDetection from "../Core/FeatureDetection.js";
+import TaskProcessor from "../Core/TaskProcessor.js";
 
+// Share workers across providers. Keep one thread available for the scene
+// and avoid spawning a separate worker per concurrent tile request.
+const processors = Array.from(
+  {
+    length: Math.min(2, Math.max(1, FeatureDetection.hardwareConcurrency - 1)),
+  },
+  () => new TaskProcessor("decodeAndBuildMVT"),
+);
+
+/** @import { PackedVectorTile } from "./buildVectorTileBuffers.js"; */
 /** @import Cesium3DTile from "./Cesium3DTile.js"; */
 /** @import Cesium3DTileset from "./Cesium3DTileset.js"; */
 /** @import FeatureLayerCollection from "./FeatureLayerCollection.js"; */
@@ -109,25 +119,31 @@ class MVTDataProvider extends UrlTemplate3DTilesDataProvider {
        * @ignore
        */
       createContent: async (tileset, tile, resource, arrayBuffer) => {
-        const decodedTile = decodeMVT(arrayBuffer);
-        for (const layer of decodedTile.layers) {
-          if (layer.features.length > 0) {
-            tileset._featureLayers._getOrAddByName(layer.name);
-          }
-        }
         const tileCoordinates = parseTileCoordinates(
           resource.getUrlComponent(true),
         );
-        const geometry = buildVectorTileBuffers(decodedTile, tileCoordinates, {
-          featureIdProperty: featureIdProperty,
-        });
-        if (!defined(geometry)) {
-          if (!hasAnyDecodedFeatures(decodedTile)) {
+        const processor = processors.reduce((least, next) =>
+          next._activeTasks < least._activeTasks ? next : least,
+        );
+        const geometry = /** @type {PackedVectorTile} */ (
+          await processor.scheduleTask(
+            { arrayBuffer, tileCoordinates, featureIdProperty },
+            [arrayBuffer],
+          )
+        );
+        if (tileset.isDestroyed?.()) {
+          throw new RuntimeError("MVT tile was destroyed during decoding.");
+        }
+        if (!geometry.collections.length) {
+          if (!geometry.layerNames.length) {
             return new Empty3DTileContent(tileset, tile);
           }
           throw new RuntimeError(
             "Decoded MVT tile did not produce vector buffer content.",
           );
+        }
+        for (const name of geometry.layerNames) {
+          tileset._featureLayers._getOrAddByName(name);
         }
         return VectorGltf3DTileContent.fromBuffers(
           tileset,
@@ -159,21 +175,6 @@ function parseTileCoordinates(url) {
     tileX: parseInt(match[2], 10),
     tileY: parseInt(match[3], 10),
   };
-}
-
-/**
- * @param {{layers:Array<{features:Array<*>}>}} decodedTile
- * @returns {boolean}
- * @ignore
- */
-function hasAnyDecodedFeatures(decodedTile) {
-  const layers = decodedTile.layers;
-  for (let i = 0; i < layers.length; i++) {
-    if (layers[i].features.length > 0) {
-      return true;
-    }
-  }
-  return false;
 }
 
 MVTDataProvider._parseTileCoordinates = parseTileCoordinates;

@@ -8,7 +8,7 @@ import BufferPolygonMaterial from "./BufferPolygonMaterial.js";
 
 /** @import { Intersection, TypedArray } from "@cesium/core"; */
 /** @import FrameState from "./FrameState.js" */
-/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
+/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions, PackedBufferPrimitiveCollection } from "./BufferPrimitiveCollection.js"; */
 
 const { DirtyFlags, Error } = BufferPrimitiveCollection;
 const { ERR_CAPACITY } = Error;
@@ -77,15 +77,16 @@ const polygonScratch = new BufferPolygon();
 class BufferPolygonCollection extends BufferPrimitiveCollection {
   /**
    * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolygonCollectionOptions>} [options]
+   * @param {PackedBufferPrimitiveCollection} [packed] Internal use only.
    */
-  constructor(options = Frozen.EMPTY_OBJECT) {
-    super(options);
+  constructor(options = Frozen.EMPTY_OBJECT, packed) {
+    super(options, packed);
 
     /**
      * @type {number}
      * @ignore
      */
-    this._holeCount = 0;
+    this._holeCount = packed?.holeCount ?? 0;
 
     /**
      * @type {number}
@@ -99,13 +100,14 @@ class BufferPolygonCollection extends BufferPrimitiveCollection {
      * @type {TypedArray}
      * @ignore
      */
-    this._holeIndexView = null;
+    this._holeIndexView =
+      /** @type {TypedArray} */ (packed?.holeIndexView) ?? null;
 
     /**
      * @type {number}
      * @ignore
      */
-    this._triangleCount = 0;
+    this._triangleCount = packed?.triangleCount ?? 0;
 
     /**
      * @type {number}
@@ -119,10 +121,47 @@ class BufferPolygonCollection extends BufferPrimitiveCollection {
      * @type {TypedArray}
      * @ignore
      */
-    this._triangleIndexView = null;
+    this._triangleIndexView =
+      /** @type {TypedArray} */ (packed?.triangleIndexView) ?? null;
 
-    this._allocateHoleIndexBuffer();
-    this._allocateTriangleIndexBuffer();
+    if (!defined(packed)) {
+      this._allocateHoleIndexBuffer();
+      this._allocateTriangleIndexBuffer();
+    }
+  }
+
+  /////////////////////////////////////////////////////////////////////////////
+  // PACKING
+
+  /**
+   * @param {BufferPolygonCollection} collection
+   * @returns {PackedBufferPrimitiveCollection}
+   */
+  static pack(collection) {
+    const packed = super.pack(collection);
+    return {
+      ...packed,
+      holeCount: collection._holeCount,
+      triangleCount: collection._triangleCount,
+      holeIndexView: collection._holeIndexView,
+      triangleIndexView: collection._triangleIndexView,
+      transfer: [
+        ...packed.transfer,
+        /** @type {ArrayBuffer} */ (collection._holeIndexView.buffer),
+        /** @type {ArrayBuffer} */ (collection._triangleIndexView.buffer),
+      ],
+    };
+  }
+
+  /**
+   * @param {PackedBufferPrimitiveCollection} packed
+   * @returns {BufferPolygonCollection}
+   */
+  static unpack(packed) {
+    return new BufferPolygonCollection(
+      { ...packed.constructorOptions },
+      packed,
+    );
   }
 
   _getCollectionClass() {
@@ -231,17 +270,30 @@ class BufferPolygonCollection extends BufferPrimitiveCollection {
   }
 
   /**
+   * See {@link BufferPrimitiveCollection#_cloneEmptyBaseArgs}.
+   *
+   * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolygonCollectionOptions>} [options]
+   * @returns {object}
+   * @protected
+   * @ignore
+   */
+  _cloneEmptyBaseArgs(options = Frozen.EMPTY_OBJECT) {
+    return {
+      ...super._cloneEmptyBaseArgs(options),
+      triangleCountMax: this.triangleCountMax,
+      holeCountMax: this.holeCountMax,
+      ...options,
+    };
+  }
+
+  /**
    * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPolygonCollectionOptions>} [options]
    * @returns {BufferPolygonCollection}
    * @override
    * @ignore
    */
   _cloneEmpty(options = Frozen.EMPTY_OBJECT) {
-    return new BufferPolygonCollection({
-      holeCountMax: this.holeCountMax,
-      triangleCountMax: this.triangleCountMax,
-      ...this._cloneEmptyBaseArgs(options),
-    });
+    return new BufferPolygonCollection(this._cloneEmptyBaseArgs(options));
   }
 
   /**

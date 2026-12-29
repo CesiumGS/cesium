@@ -1,5 +1,11 @@
 import {
+  BufferPoint,
+  BufferPolygon,
+  BufferPolyline,
+  Empty3DTileContent,
+  FeatureLayerCollection,
   MVTDataProvider,
+  RuntimeError,
   Math as CesiumMath,
   Rectangle,
   Resource,
@@ -63,6 +69,86 @@ describe(
       }
       return new Uint8Array(bytes).buffer;
     }
+
+    it("transfers native collections and binds equal IDs within each source layer", async function () {
+      function layer(name) {
+        const bytes = [
+          ...encodeString(1, name),
+          ...encodeString(3, "key"),
+          ...encodeBytes(4, encodeString(1, "shared")),
+        ];
+        function add(type, commands) {
+          bytes.push(
+            ...encodeBytes(2, [
+              ...encodeBytes(2, [0, 0]),
+              ...encodeUInt(3, type),
+              ...encodeBytes(4, commands),
+            ]),
+          );
+        }
+        add(1, [9, 2, 2]);
+        add(2, [9, 2, 2, 10, 16, 16]);
+        // Clockwise exterior, counter-clockwise hole in tile coordinates.
+        add(
+          3,
+          [
+            9, 0, 0, 26, 80, 0, 0, 80, 79, 0, 15, 9, 20, 59, 26, 0, 40, 40, 0,
+            0, 39, 15,
+          ],
+        );
+        return [...bytes, ...encodeUInt(5, 4096), ...encodeUInt(15, 2)];
+      }
+      const provider = Object.create(MVTDataProvider.prototype);
+      provider._featureIdProperty = "key";
+      const codec = provider._createCodec();
+      const tileset = { _featureLayers: new FeatureLayerCollection() };
+      const resource = new Resource("https://example.invalid/1/0/0.pbf");
+      const content = await codec.createContent(
+        tileset,
+        {},
+        resource,
+        encodeTile([layer("a"), layer("b")]),
+      );
+      expect(content._collections.length).toBe(6);
+      expect(content.batchTableByteLength).toBeGreaterThan(0);
+      for (let i = 0; i < 2; i++) {
+        const feature = content.getFeature(i, 0);
+        expect(feature.getProperty("key")).toBe("shared");
+        expect(feature.featureLayer.name).toBe(i === 0 ? "a" : "b");
+        const [points, lines, polygons] = content._collections.slice(i * 3);
+        expect(points.get(0, new BufferPoint()).pickObject).toBe(feature);
+        expect(lines.get(0, new BufferPolyline()).pickObject).toBe(feature);
+        expect(polygons.get(0, new BufferPolygon()).pickObject).toBe(feature);
+        expect(polygons.holeCount).toBe(1);
+        expect(polygons.triangleCount).toBe(8);
+        feature.show = false;
+        expect(lines.get(0, new BufferPolyline()).show).toBe(false);
+      }
+      content.destroy();
+      expect(content.isDestroyed()).toBe(true);
+    });
+
+    it("distinguishes empty, undrawable and malformed worker results", async function () {
+      const codec = Object.create(MVTDataProvider.prototype)._createCodec();
+      const tileset = { _featureLayers: new FeatureLayerCollection() };
+      const resource = new Resource("https://example.invalid/1/0/0.pbf");
+      const create = (bytes) =>
+        codec.createContent(tileset, {}, resource, bytes);
+      await expectAsync(
+        create(new Uint8Array([0x1a, 0xff]).buffer),
+      ).toBeRejected();
+      const empty = await create(encodeTile([]));
+      expect(empty instanceof Empty3DTileContent).toBe(true);
+      empty.destroy();
+      const invalid = encodeTile([
+        [...encodeString(1, "x"), ...encodeBytes(2, encodeUInt(3, 0))],
+      ]);
+      await expectAsync(create(invalid)).toBeRejectedWithError(
+        RuntimeError,
+        "Decoded MVT tile did not produce vector buffer content.",
+      );
+      expect(tileset._featureLayers.length).toBe(0);
+    });
 
     beforeAll(function () {
       scene = createScene();

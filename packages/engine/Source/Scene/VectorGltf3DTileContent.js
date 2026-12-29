@@ -25,9 +25,9 @@ import HeightReference, { isHeightReferenceClamp } from "./HeightReference.js";
 import Model from "./Model/Model.js";
 import ModelUtility from "./Model/ModelUtility.js";
 import Pass from "../Renderer/Pass.js";
-import createVectorTileBuffersFromGeometry from "./createVectorTileBuffersFromGeometry.js";
+
 import VectorPropertyTable from "./VectorPropertyTable.js";
-/** @import { VectorTileBuffers } from "./buildVectorTileBuffers.js"; */
+/** @import { PackedVectorTile } from "./buildVectorTileBuffers.js"; */
 /** @import { VectorTileResult } from "./Model/createVectorTileBuffersFromModelComponents.js"; */
 import VectorProvider from "../Core/VectorProvider.js";
 import createVectorTileBuffersFromModelComponents from "./Model/createVectorTileBuffersFromModelComponents.js";
@@ -533,16 +533,52 @@ class VectorGltf3DTileContent {
    * @param {Cesium3DTileset} tileset
    * @param {Cesium3DTile} tile
    * @param {Resource} resource
-   * @param {VectorTileBuffers} geometry Transferable vector geometry buffers
+   * @param {PackedVectorTile} geometry Transferable vector geometry buffers
    *   (see buildVectorTileBuffers.js).
    * @returns {VectorGltf3DTileContent}
    */
   static fromBuffers(tileset, tile, resource, geometry) {
     const content = new VectorGltf3DTileContent(tileset, tile, resource);
-    content._batchTables = [new VectorPropertyTable(geometry.properties)];
+    content._batchTables = [
+      new VectorPropertyTable(geometry.properties, geometry.propertyBytes),
+    ];
 
-    const result = createVectorTileBuffersFromGeometry(content, geometry);
-    attachVectorCollections(content, result);
+    const features = new Map();
+    content._featuresByTableId.set(0, features);
+    const transform = Matrix4.fromTranslation(geometry.origin);
+    for (const { type, packed, name } of geometry.collections) {
+      const collection =
+        type === "point"
+          ? BufferPointCollection.unpack(packed)
+          : type === "line"
+            ? BufferPolylineCollection.unpack(packed)
+            : BufferPolygonCollection.unpack(packed);
+      const index = content._collections.length;
+      content._collections.push(collection);
+      content._collectionLocalMatrices.push(transform);
+      content._collectionFeatureTableIds.set(collection, 0);
+      const layer = tileset._featureLayers._getByName(name);
+      if (defined(layer)) {
+        content._collectionFeatureLayers.set(collection, layer);
+      }
+      // Pick objects and live styles reference this content and its scene.
+      // Reuse one feature per ID, including multi-part features.
+      const primitive = new (collection._getPrimitiveClass())();
+      for (let i = 0; i < collection.primitiveCount; i++) {
+        collection.get(i, primitive);
+        const id = primitive.featureId;
+        if (id === 0xffffffff) {
+          continue;
+        }
+        let feature = features.get(id);
+        if (!defined(feature)) {
+          feature = new Cesium3DTileVectorFeature(content, id, 0);
+          features.set(id, feature);
+        }
+        feature.addPrimitiveByCollection(index, i);
+        primitive.pickObject = feature;
+      }
+    }
     content._ready = true;
     return content;
   }
