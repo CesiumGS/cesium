@@ -25,32 +25,33 @@ NodeStatisticsPipelineStage.process = function (
   node,
   frameState,
 ) {
-  const statistics = renderResources.model.statistics;
-  const instances = node.instances;
-  const runtimeNode = renderResources.runtimeNode;
+  const { model, runtimeNode } = renderResources;
 
-  countInstancingAttributes(statistics, instances);
-  countGeneratedBuffers(statistics, runtimeNode);
+  countInstancingAttributes(model, node.instances);
+  countGeneratedBuffers(model, runtimeNode);
 };
 
-function countInstancingAttributes(statistics, instances) {
+function countInstancingAttributes(model, instances) {
   if (!defined(instances)) {
     return;
   }
 
-  const attributes = instances.attributes;
+  const { statistics, gpuResources } = model;
+  const { attributes } = instances;
   const length = attributes.length;
   for (let i = 0; i < length; i++) {
-    const attribute = attributes[i];
-    if (defined(attribute.buffer)) {
+    const vertexBuffer = gpuResources.getVertexBuffer(attributes[i]);
+    if (defined(vertexBuffer)) {
       // Any typed arrays should have been unloaded before this stage.
       const hasCpuCopy = false;
-      statistics.addBuffer(attribute.buffer, hasCpuCopy);
+      statistics.addBuffer(vertexBuffer, hasCpuCopy);
     }
   }
 }
 
-function countGeneratedBuffers(statistics, runtimeNode) {
+function countGeneratedBuffers(model, runtimeNode) {
+  const { statistics } = model;
+
   if (defined(runtimeNode.instancingTransformsBuffer)) {
     // The typed array containing the computed transforms isn't saved
     // after the buffer is created.

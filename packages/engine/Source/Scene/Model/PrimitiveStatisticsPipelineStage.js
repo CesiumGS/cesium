@@ -31,15 +31,14 @@ PrimitiveStatisticsPipelineStage.process = function (
   primitive,
   frameState,
 ) {
-  const model = renderResources.model;
-  const statistics = model.statistics;
+  const { model, runtimePrimitive } = renderResources;
 
-  countGeometry(statistics, primitive);
-  count2DPositions(statistics, renderResources.runtimePrimitive);
-  countMorphTargetAttributes(statistics, primitive);
-  countMaterialTextures(statistics, primitive.material);
-  countFeatureIdTextures(statistics, primitive.featureIds);
-  countBinaryMetadata(statistics, model);
+  countGeometry(model, primitive);
+  count2DPositions(model, runtimePrimitive);
+  countMorphTargetAttributes(model, primitive);
+  countMaterialTextures(model, primitive.material);
+  countFeatureIdTextures(model, primitive.featureIds);
+  countBinaryMetadata(model);
 
   // The following stages handle their own memory statistics, since all their
   // resources are generated each time draw commands are built:
@@ -50,12 +49,13 @@ PrimitiveStatisticsPipelineStage.process = function (
   // - FeatureIdPipelineStage (feature ID implicit ranges only)
 };
 
-function countGeometry(statistics, primitive) {
-  const indicesCount = defined(primitive.indices)
-    ? primitive.indices.count
-    : ModelUtility.getAttributeBySemantic(primitive, "POSITION").count;
+function countGeometry(model, primitive) {
+  const { statistics, gpuResources } = model;
+  const { attributes, indices, outlineCoordinates, primitiveType } = primitive;
 
-  const primitiveType = primitive.primitiveType;
+  const indicesCount = defined(indices)
+    ? indices.count
+    : ModelUtility.getAttributeBySemantic(primitive, "POSITION").count;
 
   if (primitiveType === PrimitiveType.POINTS) {
     statistics.pointsLength += indicesCount;
@@ -63,34 +63,38 @@ function countGeometry(statistics, primitive) {
     statistics.trianglesLength += countTriangles(primitiveType, indicesCount);
   }
 
-  const attributes = primitive.attributes;
   const length = attributes.length;
   for (let i = 0; i < length; i++) {
     const attribute = attributes[i];
-    if (defined(attribute.buffer)) {
+    const vertexBuffer = gpuResources.getVertexBuffer(attribute);
+    if (defined(vertexBuffer)) {
       const hasCpuCopy = false;
-      statistics.addBuffer(attribute.buffer, hasCpuCopy);
+      statistics.addBuffer(vertexBuffer, hasCpuCopy);
 
       // The buffer may also hold other attributes of the same buffer view,
       // so a CPU copy is counted separately.
-      const typedArray = attribute.typedArray;
+      const typedArray = gpuResources.getTypedArray(attribute);
       if (defined(typedArray)) {
         statistics.addTypedArray(typedArray);
       }
     }
   }
 
-  const outlineCoordinates = primitive.outlineCoordinates;
-  if (defined(outlineCoordinates) && defined(outlineCoordinates.buffer)) {
-    const hasCpuCopy = false;
-    statistics.addBuffer(outlineCoordinates.buffer, hasCpuCopy);
+  if (defined(outlineCoordinates)) {
+    const outlineBuffer = gpuResources.getVertexBuffer(outlineCoordinates);
+    if (defined(outlineBuffer)) {
+      const hasCpuCopy = false;
+      statistics.addBuffer(outlineBuffer, hasCpuCopy);
+    }
   }
 
-  const indices = primitive.indices;
-  if (defined(indices) && defined(indices.buffer)) {
-    // Wireframe mode will have both GPU and CPU copies
-    const hasCpuCopy = defined(indices.typedArray);
-    statistics.addBuffer(indices.buffer, hasCpuCopy);
+  if (defined(indices)) {
+    const indexBuffer = gpuResources.getIndexBuffer(indices);
+    if (defined(indexBuffer)) {
+      // Wireframe mode will have both GPU and CPU copies
+      const hasCpuCopy = defined(gpuResources.getTypedArray(indices));
+      statistics.addBuffer(indexBuffer, hasCpuCopy);
+    }
   }
 }
 
@@ -106,7 +110,7 @@ function countTriangles(primitiveType, indicesCount) {
   }
 }
 
-function count2DPositions(statistics, runtimePrimitive) {
+function count2DPositions(model, runtimePrimitive) {
   const buffer2D = runtimePrimitive.positionBuffer2D;
 
   // The 2D buffer is only created the first time the scene switches to 2D mode.
@@ -119,12 +123,13 @@ function count2DPositions(statistics, runtimePrimitive) {
   //    retain it, so only the buffer is counted here.
   if (defined(buffer2D)) {
     const hasCpuCopy = false;
-    statistics.addBuffer(buffer2D, hasCpuCopy);
+    model.statistics.addBuffer(buffer2D, hasCpuCopy);
   }
 }
 
-function countMorphTargetAttributes(statistics, primitive) {
-  const morphTargets = primitive.morphTargets;
+function countMorphTargetAttributes(model, primitive) {
+  const { statistics, gpuResources } = model;
+  const { morphTargets } = primitive;
   if (!defined(morphTargets)) {
     return;
   }
@@ -136,26 +141,30 @@ function countMorphTargetAttributes(statistics, primitive) {
 
     const attributesLength = attributes.length;
     for (let j = 0; j < attributesLength; j++) {
-      const attribute = attributes[j];
-
-      if (defined(attribute.buffer)) {
-        statistics.addBuffer(attribute.buffer, hasCpuCopy);
+      const vertexBuffer = gpuResources.getVertexBuffer(attributes[j]);
+      if (defined(vertexBuffer)) {
+        statistics.addBuffer(vertexBuffer, hasCpuCopy);
       }
     }
   }
 }
 
-function countMaterialTextures(statistics, material) {
+function countMaterialTextures(model, material) {
+  const { statistics, gpuResources } = model;
+
   // gltf-pipeline provides a default material so material will always be
   // defined.
   const textureReaders = getAllTextureReaders(material);
   const length = textureReaders.length;
   for (let i = 0; i < length; i++) {
     const textureReader = textureReaders[i];
+    const texture = defined(textureReader)
+      ? gpuResources.getTexture(textureReader)
+      : undefined;
     // If textures were loaded asynchronously, the texture may not be available
     // the first time this is run.
-    if (defined(textureReader) && defined(textureReader.texture)) {
-      statistics.addTexture(textureReader.texture);
+    if (defined(texture)) {
+      statistics.addTexture(texture);
     }
   }
 }
@@ -179,7 +188,9 @@ function getAllTextureReaders(material) {
   return textureReaders;
 }
 
-function countFeatureIdTextures(statistics, featureIdSets) {
+function countFeatureIdTextures(model, featureIdSets) {
+  const { statistics, gpuResources } = model;
+
   // Feature ID attributes are handled by countGeometry()
 
   // Feature ID implicit ranges are handled in the FeatureIdPipelineStage,
@@ -189,23 +200,24 @@ function countFeatureIdTextures(statistics, featureIdSets) {
   for (let i = 0; i < length; i++) {
     const featureIds = featureIdSets[i];
     if (featureIds instanceof ModelComponents.FeatureIdTexture) {
-      const textureReader = featureIds.textureReader;
-      if (defined(textureReader.texture)) {
-        statistics.addTexture(textureReader.texture);
+      const texture = gpuResources.getTexture(featureIds.textureReader);
+      if (defined(texture)) {
+        statistics.addTexture(texture);
       }
     }
   }
 }
 
-function countBinaryMetadata(statistics, model) {
+function countBinaryMetadata(model) {
+  const { statistics, structuralMetadata, featureTables } = model;
+
   // Add metadata memory to the statistics. Note that feature ID memory is
   // handled by the Feature ID pipeline stage.
-  const structuralMetadata = model.structuralMetadata;
   if (defined(structuralMetadata)) {
     // Property textures are added to the texture memory count. If textures
     // are loaded asynchronously, this may add 0 to the total. The pipeline
     // will be re-run when textures are loaded for an accurate count.
-    countPropertyTextures(statistics, structuralMetadata);
+    countPropertyTextures(model);
 
     // Property tables are accounted for here.
     statistics.propertyTablesByteLength =
@@ -216,7 +228,6 @@ function countBinaryMetadata(statistics, model) {
 
   // Model feature tables also have batch and pick textures that need to be
   // counted.
-  const featureTables = model.featureTables;
   if (!defined(featureTables)) {
     return;
   }
@@ -231,8 +242,9 @@ function countBinaryMetadata(statistics, model) {
   }
 }
 
-function countPropertyTextures(statistics, structuralMetadata) {
-  const propertyTextures = structuralMetadata.propertyTextures;
+function countPropertyTextures(model) {
+  const { statistics, structuralMetadata, gpuResources } = model;
+  const { propertyTextures } = structuralMetadata;
   if (!defined(propertyTextures)) {
     return;
   }
@@ -246,9 +258,9 @@ function countPropertyTextures(statistics, structuralMetadata) {
     for (const propertyId in properties) {
       if (properties.hasOwnProperty(propertyId)) {
         const property = properties[propertyId];
-        const textureReader = property.textureReader;
-        if (defined(textureReader.texture)) {
-          statistics.addTexture(textureReader.texture);
+        const texture = gpuResources.getTexture(property.textureReader);
+        if (defined(texture)) {
+          statistics.addTexture(texture);
         }
       }
     }
