@@ -10,7 +10,6 @@ import PropertyTexture from "./PropertyTexture.js";
 import PropertyAttribute from "./PropertyAttribute.js";
 import StructuralMetadata from "./StructuralMetadata.js";
 import MetadataTable from "./MetadataTable.js";
-import createTextureForPropertyTable from "./createTextureForPropertyTable.js";
 
 /**
  * Parse the <code>EXT_structural_metadata</code> glTF extension to create a
@@ -21,7 +20,6 @@ import createTextureForPropertyTable from "./createTextureForPropertyTable.js";
  * @param {MetadataSchema} options.schema The parsed schema.
  * @param {Object<string, Uint8Array>} [options.bufferViews] An object mapping bufferView IDs to Uint8Array objects.
  * @param {Object<string, Texture>} [options.textures] An object mapping texture IDs to {@link Texture} objects.
- * @param {Context} [options.context] The current rendering context.
  * @return {StructuralMetadata} A structural metadata object
  * @private
  * @experimental This feature is using part of the 3D Tiles spec that is not final and is subject to change without Cesium's standard deprecation policy.
@@ -67,13 +65,6 @@ function parseStructuralMetadata(options) {
           extensions: propertyTable.extensions,
           gpuCompatibleProperties: gpuCompatibleProperties,
         }),
-      );
-    }
-
-    for (const propertyTable of propertyTables) {
-      propertyTable.texture = createTextureForPropertyTable(
-        propertyTable,
-        options.context,
       );
     }
   }

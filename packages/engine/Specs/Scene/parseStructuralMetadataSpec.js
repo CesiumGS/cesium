@@ -119,7 +119,6 @@ describe(
         return;
       }
 
-      const context = createContext();
       const propertyTableResults = MetadataTester.createPropertyTables({
         schema: propertyTablesSchema,
         propertyTables: [
@@ -150,7 +149,6 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(propertyTablesSchema),
         bufferViews: propertyTableResults.bufferViews,
-        context: context,
       });
 
       const buildingClass = metadata.schema.classes.building;
@@ -183,7 +181,6 @@ describe(
       expect(treesTable.getProperty(1, "species")).toBe("Pine");
 
       metadata.destroy();
-      context.destroyForSpecs();
     });
 
     it("doesn't keep noData values for class properties that a property table doesn't use", function () {
@@ -215,13 +212,11 @@ describe(
         0: new Uint8Array([1, 2]),
       };
 
-      const context = createContext();
       const schema = MetadataSchema.fromJson(schemaJson);
       const metadata = parseStructuralMetadata({
         extension: extension,
         schema: schema,
         bufferViews: bufferViews,
-        context: context,
       });
 
       const { a, unused } = schema.classes.feature.properties;
@@ -233,7 +228,6 @@ describe(
       expect(notUsed.view).toBeUndefined();
 
       metadata.destroy();
-      context.destroyForSpecs();
     });
 
     it("parses extension with property textures", function () {

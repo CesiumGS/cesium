@@ -352,6 +352,11 @@ describe(
       ]);
       expect(treesTable.getProperty(1, "species")).toEqual(["Crow"]);
 
+      // One row for the height property. Strings can't be packed into a texture.
+      expect(buildingsTable.texture.width).toBe(2);
+      expect(buildingsTable.texture.height).toBe(1);
+      expect(treesTable.texture).toBeUndefined();
+
       const colorProperty = mapTexture.getProperty("color");
       const intensityProperty = mapTexture.getProperty("intensity");
       const vegetationProperty = orthoTexture.getProperty("vegetation");

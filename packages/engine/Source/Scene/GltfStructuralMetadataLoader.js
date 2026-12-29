@@ -1,4 +1,5 @@
 import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
+import createTextureForPropertyTable from "./createTextureForPropertyTable.js";
 import parseStructuralMetadata from "./parseStructuralMetadata.js";
 import parseFeatureMetadataLegacy from "./parseFeatureMetadataLegacy.js";
 import GltfLoaderUtil from "./GltfLoaderUtil.js";
@@ -177,8 +178,14 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
         schema: schema,
         bufferViews: bufferViews,
         textures: textures,
-        context: frameState.context,
       });
+
+      for (const propertyTable of this._structuralMetadata.propertyTables) {
+        propertyTable.texture = createTextureForPropertyTable(
+          propertyTable,
+          frameState.context,
+        );
+      }
     } else {
       this._structuralMetadata = parseFeatureMetadataLegacy({
         extension: this._extensionLegacy,

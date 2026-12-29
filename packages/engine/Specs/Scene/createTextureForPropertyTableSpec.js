@@ -7,6 +7,7 @@ import {
   TextureMagnificationFilter,
   TextureMinificationFilter,
   ContextLimits,
+  createTextureForPropertyTable,
 } from "../../index.js";
 import createContext from "../../../../Specs/createContext.js";
 import MetadataTester from "../../../../Specs/MetadataTester.js";
@@ -82,12 +83,12 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
 
       const table = structuralMetadata.getPropertyTable(0);
       expect(table).toBeDefined();
 
+      table.texture = createTextureForPropertyTable(table, context);
       const texture = table.texture;
       expect(texture).toBeDefined();
       expect(texture.pixelFormat).toBe(PixelFormat.RGBA);
@@ -155,10 +156,11 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
 
-      const texture = structuralMetadata.getPropertyTable(0).texture;
+      const table = structuralMetadata.getPropertyTable(0);
+      table.texture = createTextureForPropertyTable(table, context);
+      const texture = table.texture;
       expect(texture).toBeDefined();
 
       expect(createdTextureOptions).toBeDefined();
@@ -219,8 +221,10 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
+
+      const table = structuralMetadata.getPropertyTable(0);
+      table.texture = createTextureForPropertyTable(table, context);
 
       const packed = createdTextureOptions.source.arrayBufferView;
       const expected = [
@@ -279,12 +283,11 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
 
       const table = metadata.getPropertyTable(0);
       expect(table).toBeDefined();
-      expect(table.texture).toBeUndefined();
+      expect(createTextureForPropertyTable(table, context)).toBeUndefined();
     });
 
     it("warns and returns an undefined texture if the number of properties or features exceeds the maximum texture size", function () {
@@ -322,12 +325,11 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
 
       const table = metadata.getPropertyTable(0);
       expect(table).toBeDefined();
-      expect(table.texture).toBeUndefined();
+      expect(createTextureForPropertyTable(table, context)).toBeUndefined();
       expect(console.warn).toHaveBeenCalled();
     });
 
@@ -374,10 +376,11 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
 
-      const texture = structuralMetadata.getPropertyTable(0).texture;
+      const table = structuralMetadata.getPropertyTable(0);
+      table.texture = createTextureForPropertyTable(table, context);
+      const texture = table.texture;
       expect(texture).toBeDefined();
       expect(texture.width).toBe(3);
       expect(texture.height).toBe(2);
@@ -460,10 +463,11 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
 
-      const texture = structuralMetadata.getPropertyTable(0).texture;
+      const table = structuralMetadata.getPropertyTable(0);
+      table.texture = createTextureForPropertyTable(table, context);
+      const texture = table.texture;
       expect(texture).toBeDefined();
 
       const packed = createdTextureOptions.source.arrayBufferView;
@@ -538,10 +542,11 @@ describe(
         extension: extension,
         schema: MetadataSchema.fromJson(schemaJson),
         bufferViews: bufferViews,
-        context: context,
       });
 
-      const texture = structuralMetadata.getPropertyTable(0).texture;
+      const table = structuralMetadata.getPropertyTable(0);
+      table.texture = createTextureForPropertyTable(table, context);
+      const texture = table.texture;
       expect(texture).toBeDefined();
 
       // textureWidth = min(8, 4) = 4
