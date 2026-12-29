@@ -146,6 +146,19 @@ function Cesium3DTile(tileset, baseResource, header, parent) {
     );
   }
 
+  /**
+   * This tile's parent or <code>undefined</code> if this tile is the root.
+   * <p>
+   * When a tile's content points to an external tileset JSON file, the external tileset's
+   * root tile's parent is not <code>undefined</code>; instead, the parent references
+   * the tile (with its content pointing to an external tileset JSON file) as if the two tilesets were merged.
+   * </p>
+   *
+   * @type {Cesium3DTile}
+   * @readonly
+   */
+  this.parent = parent;
+
   this.updateGeometricErrorScale();
 
   /**
@@ -182,19 +195,6 @@ function Cesium3DTile(tileset, baseResource, header, parent) {
    * @private
    */
   this._implicitChildrenCreated = false;
-
-  /**
-   * This tile's parent or <code>undefined</code> if this tile is the root.
-   * <p>
-   * When a tile's content points to an external tileset JSON file, the external tileset's
-   * root tile's parent is not <code>undefined</code>; instead, the parent references
-   * the tile (with its content pointing to an external tileset JSON file) as if the two tilesets were merged.
-   * </p>
-   *
-   * @type {Cesium3DTile}
-   * @readonly
-   */
-  this.parent = parent;
 
   /**
    * When <code>true</code>, the tile has no content.

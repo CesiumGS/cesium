@@ -882,6 +882,38 @@ describe(
       expect(mockTilesetScaled._geometricError).toBe(2);
       expect(mockTilesetScaled._scaledGeometricError).toBe(4);
     });
+
+    it("child tile transform does not scale the geometric error of the tileset", function () {
+      const rootHeader = clone(tileWithContentBoundingSphere, true);
+      rootHeader.transform = Matrix4.pack(
+        Matrix4.fromUniformScale(2.0),
+        new Array(16),
+      );
+      const childHeader = clone(tileWithContentBoundingSphere, true);
+      childHeader.transform = Matrix4.pack(
+        Matrix4.fromUniformScale(0.25),
+        new Array(16),
+      );
+
+      const mockTilesetScaled = clone(mockTileset, true);
+
+      const root = new Cesium3DTile(
+        mockTilesetScaled,
+        "/some_url",
+        rootHeader,
+        undefined,
+      );
+      const child = new Cesium3DTile(
+        mockTilesetScaled,
+        "/some_url",
+        childHeader,
+        root,
+      );
+
+      expect(root.geometricError).toBe(2);
+      expect(child.geometricError).toBe(0.5);
+      expect(mockTilesetScaled._scaledGeometricError).toBe(4);
+    });
   },
   "WebGL",
 );
