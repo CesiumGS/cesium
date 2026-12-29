@@ -371,6 +371,45 @@ describe(
           );
         });
 
+        it("picks a voxel cell when the voxel and scene ellipsoid radii differ", async function () {
+          if (!scene.context.webgl2) {
+            return;
+          }
+          const provider = await Cesium3DTilesVoxelProvider.fromUrl(
+            "Data/Cesium3DTiles/Voxel/VoxelEllipsoid3DTiles/tileset.json",
+          );
+          const radii = Ellipsoid.WGS84.radii;
+          const modelMatrix = Matrix4.fromScale(
+            new Cartesian3(1.0, 1.0, radii.x / radii.z),
+          );
+          const primitive = new VoxelPrimitive({ provider, modelMatrix });
+          primitive.nearestSampling = true;
+          scene.primitives.add(primitive);
+          camera.setView({
+            destination: Cartesian3.fromRadians(0.25, 0.25, 1000000.0),
+            orientation: {
+              heading: 0.0,
+              pitch: -CesiumMath.PI_OVER_TWO,
+              roll: 0.0,
+            },
+          });
+          await pollToPromise(function () {
+            scene.renderForSpecs();
+            const traversal = primitive._traversal;
+            return traversal.isRenderable(traversal.rootNode);
+          });
+          expect(scene).toPickAndCall(function (result) {
+            expect(result.primitive).toBe(primitive);
+          });
+          expect(scene).toPickVoxelAndCall(
+            function (voxelCell) {
+              expect(voxelCell.tileIndex).toBe(0);
+              expect(voxelCell.sampleIndex).toBe(4);
+            },
+            new Cartesian2(5, 5),
+          );
+        });
+
         // A single tile of procedural data in a 2 km x 2 km x 20 m box. Each
         // sample stores its own sample index.
         const voxelTransform = Matrix4.multiplyByScale(

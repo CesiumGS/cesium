@@ -86,48 +86,8 @@ vec3 scaleShapeUvToShapeSpace(in vec3 shapeUv) {
     return vec3(longitude, latitude, height);
 }
 
-vec3 convertEcToDeltaShape(in vec3 positionEC) {
-    vec3 enu = u_ellipsoidEcToEastNorthUp * positionEC;
-
-    // 1. Compute the change in longitude from the camera to the ENU point
-    // First project the camera and ENU positions to the equatorial XY plane,
-    // positioning the camera on the +x axis, so that enu.x projects along the +y axis
-    float cosLatitude = cos(u_cameraPositionCartographic.y);
-    float sinLatitude = sin(u_cameraPositionCartographic.y);
-    float primeVerticalRadius = 1.0 / u_ellipsoidCurvatureAtLatitude.x;
-    vec2 cameraXY = vec2((primeVerticalRadius + u_cameraPositionCartographic.z) * cosLatitude, 0.0);
-    // Note precision loss in positionXY.x if length(enu) << length(cameraXY)
-    vec2 positionXY = cameraXY + vec2(-enu.y * sinLatitude + enu.z * cosLatitude, enu.x);
-    float dLongitude = atan(positionXY.y, positionXY.x);
-
-    // 2. Find the longitude component of positionXY, by rotating about Z until the y component is zero.
-    // Use the versine  to compute the change in x directly from the change in angle:
-    //   versine(angle) = 2 * sin^2(angle/2)
-    float sinHalfLongitude = sin(dLongitude / 2.0);
-    float dx = length(positionXY) * 2.0 * sinHalfLongitude * sinHalfLongitude;
-    // Rotate longitude component back to ENU North and Up, and remove from enu
-    enu += vec3(-enu.x, -dx * sinLatitude, dx * cosLatitude);
-
-    // 3. Compute the change in latitude from the camera to the ENU point.
-    // First project the camera and ENU positions to the meridional ZX plane,
-    // positioning the camera on the +Z axis, so that enu.y maps to the +X axis.
-    float meridionalRadius = 1.0 / u_ellipsoidCurvatureAtLatitude.y;
-    vec2 cameraZX = vec2(meridionalRadius + u_cameraPositionCartographic.z, 0.0);
-    vec2 positionZX = cameraZX + vec2(enu.z, enu.y);
-    float dLatitude = atan(positionZX.y, positionZX.x);
-
-    // 4. Compute the change in height above the ellipsoid
-    // Find the change in enu.z associated with rotating the point to the latitude of the camera
-    float sinHalfLatitude = sin(dLatitude / 2.0);
-    float dz = length(positionZX) * 2.0 * sinHalfLatitude * sinHalfLatitude;
-    // The remaining change in enu.z is the change in height above the ellipsoid
-    float dHeight = enu.z + dz;
-
-    return vec3(dLongitude, dLatitude, dHeight);
-}
-
 vec3 convertEcToDeltaTile(in vec3 positionEC) {
-    vec3 deltaShape = convertEcToDeltaShape(positionEC);
+    vec3 deltaShape = czm_eyeToCartographicDelta(positionEC, u_cameraPositionCartographic, u_ellipsoidCurvatureAtLatitude, u_ellipsoidEcToEastNorthUp);
     // Convert to tileset coordinates in [0, 1]
     float dx = deltaShape.x / czm_twoPi;
 

@@ -14,22 +14,27 @@
  * @name czm_eyeToCartographicDelta
  * @glslFunction
  *
+ * The overload with explicit inputs can be used when the reference ellipsoid differs from the scene ellipsoid.
+ *
  * @param {vec3} positionEC The position, in eye coordinates, to measure to.
+ * @param {vec3} [eyeCartographic=czm_eyeCartographic] The camera longitude, latitude, and height.
+ * @param {vec2} [eyeEllipsoidCurvature=czm_eyeEllipsoidCurvature] The reciprocals of the prime vertical and meridional radii of curvature at the point on the ellipsoid below the camera, in inverse meters.
+ * @param {mat3} [eyeToEnu=czm_eyeToEnu] The rotation from eye coordinates to east-north-up coordinates.
  *
  * @returns {vec3} The geodetic offset from the camera to <code>positionEC</code>, as (delta longitude, delta latitude in radians, delta height in meters).
  */
-vec3 czm_eyeToCartographicDelta(vec3 positionEC)
+vec3 czm_eyeToCartographicDelta(vec3 positionEC, vec3 eyeCartographic, vec2 eyeEllipsoidCurvature, mat3 eyeToEnu)
 {
     // A vector representing the camera-to-vertex offset, in an ENU oriented reference frame (centered at the camera)
-    vec3 cameraToVertex = czm_eyeToEnu * positionEC;
+    vec3 cameraToVertex = eyeToEnu * positionEC;
 
-    float cosLatitude = cos(czm_eyeCartographic.y);
-    float sinLatitude = sin(czm_eyeCartographic.y);
+    float cosLatitude = cos(eyeCartographic.y);
+    float sinLatitude = sin(eyeCartographic.y);
 
     // To derive longitude, project the camera and vertex onto the equatorial plane, in a frame such that the camera lies along the +x axis. In this frame,
     // the vertex's (delta) longitude is simply the atan of its x and y components.
-    float primeVerticalRadius = 1.0 / czm_eyeEllipsoidCurvature.x;
-    vec2 cameraEquatorialPos = vec2((primeVerticalRadius + czm_eyeCartographic.z) * cosLatitude, 0.0);
+    float primeVerticalRadius = 1.0 / eyeEllipsoidCurvature.x;
+    vec2 cameraEquatorialPos = vec2((primeVerticalRadius + eyeCartographic.z) * cosLatitude, 0.0);
     vec2 vertexEquatorialPos = cameraEquatorialPos + vec2(-cameraToVertex.y * sinLatitude + cameraToVertex.z * cosLatitude, cameraToVertex.x);
     float deltaLongitude = atan(vertexEquatorialPos.y, vertexEquatorialPos.x);
 
@@ -58,8 +63,8 @@ vec3 czm_eyeToCartographicDelta(vec3 positionEC)
 
     // Reframe the camera in a meridional plane, where it lies along the +z axis, and apply the meridionalOffset to get the vertex's position in that plane.
     // Then, deltaLatitude is simply the atan of its x and y components.
-    float meridionalRadius = 1.0 / czm_eyeEllipsoidCurvature.y;
-    vec2 cameraMeridionalPos = vec2(meridionalRadius + czm_eyeCartographic.z, 0.0);
+    float meridionalRadius = 1.0 / eyeEllipsoidCurvature.y;
+    vec2 cameraMeridionalPos = vec2(meridionalRadius + eyeCartographic.z, 0.0);
     vec2 vertMeridionalPos = cameraMeridionalPos + vec2(meridionalOffset.z, meridionalOffset.y);
     float deltaLatitude = atan(vertMeridionalPos.y, vertMeridionalPos.x);
 
@@ -71,4 +76,9 @@ vec3 czm_eyeToCartographicDelta(vec3 positionEC)
     float deltaHeight = meridionalOffset.z + dz;
 
     return vec3(deltaLongitude, deltaLatitude, deltaHeight);
+}
+
+vec3 czm_eyeToCartographicDelta(vec3 positionEC)
+{
+    return czm_eyeToCartographicDelta(positionEC, czm_eyeCartographic, czm_eyeEllipsoidCurvature, czm_eyeToEnu);
 }

@@ -587,6 +587,30 @@ describe(
         fragmentShader: fs,
       }).contextToRender();
     });
+
+    it("has czm_eyeToCartographicDelta with explicit ellipsoid inputs", function () {
+      const fs = `void main() {
+        float longitude = 0.2;
+        float latitude = 0.1;
+        float radius = 1120.0;
+        vec3 enu = vec3(
+          radius * cos(latitude) * sin(longitude),
+          radius * sin(latitude),
+          radius * cos(latitude) * cos(longitude) - 1100.0
+        );
+        mat3 eyeToEnu = mat3(0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+        vec3 positionEC = vec3(enu.y, -enu.x, enu.z);
+        vec3 delta = czm_eyeToCartographicDelta(
+          positionEC, vec3(3.0, 0.0, 100.0), vec2(0.001), eyeToEnu
+        );
+        vec3 expected = vec3(longitude, latitude, 20.0);
+        out_FragColor = vec4(all(lessThan(abs(delta - expected), vec3(0.00001, 0.00001, 0.001))));
+      }`;
+      expect({
+        context: context,
+        fragmentShader: fs,
+      }).contextToRender();
+    });
   },
   "WebGL",
 );
