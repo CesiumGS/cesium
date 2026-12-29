@@ -26,12 +26,14 @@ class GltfImageLoader extends ResourceLoader {
     super();
 
     options = options ?? Frozen.EMPTY_OBJECT;
-    const resourceCache = options.resourceCache;
-    const gltf = options.gltf;
-    const imageId = options.imageId;
-    const gltfResource = options.gltfResource;
-    const baseResource = options.baseResource;
-    const cacheKey = options.cacheKey;
+    const {
+      resourceCache,
+      gltf,
+      imageId,
+      gltfResource,
+      baseResource,
+      cacheKey,
+    } = options;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
@@ -46,13 +48,18 @@ class GltfImageLoader extends ResourceLoader {
     const uri = image.uri;
 
     this._resourceCache = resourceCache;
-    this._gltfResource = gltfResource;
     this._baseResource = baseResource;
-    this._gltf = gltf;
-    this._bufferViewId = bufferViewId;
     this._uri = uri;
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
+    if (defined(bufferViewId)) {
+      this._bufferViewLoader = resourceCache.getBufferViewLoader({
+        gltf: gltf,
+        bufferViewId: bufferViewId,
+        gltfResource: gltfResource,
+        baseResource: baseResource,
+      });
+    }
     this._image = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
@@ -108,7 +115,7 @@ class GltfImageLoader extends ResourceLoader {
       return this._promise;
     }
 
-    if (defined(this._bufferViewId)) {
+    if (defined(this._bufferViewLoader)) {
       this._promise = loadFromBufferView(this);
       return this._promise;
     }
@@ -135,21 +142,13 @@ class GltfImageLoader extends ResourceLoader {
       this._uri = undefined;
     }
     this._image = undefined;
-    this._gltf = undefined;
   }
 }
 
 async function loadFromBufferView(imageLoader) {
   imageLoader._state = ResourceLoaderState.LOADING;
-  const resourceCache = imageLoader._resourceCache;
   try {
-    const bufferViewLoader = resourceCache.getBufferViewLoader({
-      gltf: imageLoader._gltf,
-      bufferViewId: imageLoader._bufferViewId,
-      gltfResource: imageLoader._gltfResource,
-      baseResource: imageLoader._baseResource,
-    });
-    imageLoader._bufferViewLoader = bufferViewLoader;
+    const bufferViewLoader = imageLoader._bufferViewLoader;
     await bufferViewLoader.load();
 
     if (imageLoader.isDestroyed()) {

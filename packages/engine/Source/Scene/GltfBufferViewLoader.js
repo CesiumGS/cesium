@@ -26,12 +26,14 @@ class GltfBufferViewLoader extends ResourceLoader {
     super();
 
     options = options ?? Frozen.EMPTY_OBJECT;
-    const resourceCache = options.resourceCache;
-    const gltf = options.gltf;
-    const bufferViewId = options.bufferViewId;
-    const gltfResource = options.gltfResource;
-    const baseResource = options.baseResource;
-    const cacheKey = options.cacheKey;
+    const {
+      resourceCache,
+      gltf,
+      bufferViewId,
+      gltfResource,
+      baseResource,
+      cacheKey,
+    } = options;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
@@ -74,14 +76,22 @@ class GltfBufferViewLoader extends ResourceLoader {
     this._meshoptFilter = meshoptFilter;
 
     this._resourceCache = resourceCache;
-    this._gltfResource = gltfResource;
-    this._baseResource = baseResource;
-    this._buffer = buffer;
-    this._bufferId = bufferId;
     this._byteOffset = byteOffset;
     this._byteLength = byteLength;
     this._cacheKey = cacheKey;
-    this._bufferLoader = undefined;
+    if (defined(buffer.uri)) {
+      this._bufferLoader = resourceCache.getExternalBufferLoader({
+        resource: baseResource.getDerivedResource({
+          url: buffer.uri,
+        }),
+      });
+    } else {
+      this._bufferLoader = resourceCache.getEmbeddedBufferLoader({
+        parentResource: gltfResource,
+        bufferId: bufferId,
+        typedArray: buffer.extras?._pipeline?.source,
+      });
+    }
     this._typedArray = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
@@ -148,8 +158,7 @@ class GltfBufferViewLoader extends ResourceLoader {
  */
 async function loadResources(loader) {
   try {
-    const bufferLoader = getBufferLoader(loader);
-    loader._bufferLoader = bufferLoader;
+    const bufferLoader = loader._bufferLoader;
     await bufferLoader.load();
 
     if (loader.isDestroyed()) {
@@ -194,36 +203,6 @@ async function loadResources(loader) {
     const errorMessage = "Failed to load buffer view";
     throw loader.getError(errorMessage, error);
   }
-}
-
-/**
- * Get the buffer loader for the specified buffer view loader.
- * Attempts to retrieve from the resource cache first. If a buffer loader is
- * not found, creates a new buffer loader and adds it to the resource cache.
- * @private
- * @param {GltfBufferViewLoader} bufferViewLoader The loader.
- * @returns {BufferLoader} The buffer loader.
- */
-function getBufferLoader(bufferViewLoader) {
-  const resourceCache = bufferViewLoader._resourceCache;
-  const buffer = bufferViewLoader._buffer;
-
-  if (defined(buffer.uri)) {
-    const baseResource = bufferViewLoader._baseResource;
-    const resource = baseResource.getDerivedResource({
-      url: buffer.uri,
-    });
-    return resourceCache.getExternalBufferLoader({
-      resource: resource,
-    });
-  }
-
-  const source = buffer.extras?._pipeline?.source;
-  return resourceCache.getEmbeddedBufferLoader({
-    parentResource: bufferViewLoader._gltfResource,
-    bufferId: bufferViewLoader._bufferId,
-    typedArray: source,
-  });
 }
 
 export default GltfBufferViewLoader;

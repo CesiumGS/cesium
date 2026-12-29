@@ -151,13 +151,15 @@ class GltfSpzLoader extends ResourceLoader {
     super();
 
     options = options ?? Frozen.EMPTY_OBJECT;
-    const resourceCache = options.resourceCache;
-    const gltf = options.gltf;
-    const primitive = options.primitive;
-    const spz = options.spz;
-    const gltfResource = options.gltfResource;
-    const baseResource = options.baseResource;
-    const cacheKey = options.cacheKey;
+    const {
+      resourceCache,
+      gltf,
+      primitive,
+      spz,
+      gltfResource,
+      baseResource,
+      cacheKey,
+    } = options;
 
     //>>includeStart('debug', pragmas.debug);
     Check.typeOf.func("options.resourceCache", resourceCache);
@@ -169,13 +171,15 @@ class GltfSpzLoader extends ResourceLoader {
     //>>includeEnd('debug');
 
     this._resourceCache = resourceCache;
-    this._gltfResource = gltfResource;
-    this._baseResource = baseResource;
     this._gltf = gltf;
     this._primitive = primitive;
-    this._spz = spz;
     this._cacheKey = cacheKey;
-    this._bufferViewLoader = undefined;
+    this._bufferViewLoader = resourceCache.getBufferViewLoader({
+      gltf: gltf,
+      bufferViewId: spz.bufferView,
+      gltfResource: gltfResource,
+      baseResource: baseResource,
+    });
     this._vertexAttributes = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
@@ -238,15 +242,8 @@ class GltfSpzLoader extends ResourceLoader {
  * @private
  */
 async function loadResources(loader) {
-  const resourceCache = loader._resourceCache;
   try {
-    const bufferViewLoader = resourceCache.getBufferViewLoader({
-      gltf: loader._gltf,
-      bufferViewId: loader._spz.bufferView,
-      gltfResource: loader._gltfResource,
-      baseResource: loader._baseResource,
-    });
-    loader._bufferViewLoader = bufferViewLoader;
+    const bufferViewLoader = loader._bufferViewLoader;
     await bufferViewLoader.load();
 
     if (loader.isDestroyed()) {

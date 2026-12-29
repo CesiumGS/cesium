@@ -277,6 +277,32 @@ describe(
       expect(imageLoader.image).toEqual(ktx2BasisBuffer);
     });
 
+    it("loads an image embedded in a GLB after the glTF JSON loader is released", async function () {
+      const glb = await Resource.fetchArrayBuffer(
+        "./Data/Models/glTF-2.0/BoxTextured/glTF-Binary/BoxTextured.glb",
+      );
+      const gltfJsonLoader = ResourceCache.getGltfJsonLoader({
+        gltfResource: gltfResource,
+        baseResource: gltfResource,
+        typedArray: new Uint8Array(glb),
+      });
+      await gltfJsonLoader.load();
+
+      const imageLoader = ResourceCache.getImageLoader({
+        gltf: gltfJsonLoader.gltf,
+        imageId: 0,
+        gltfResource: gltfResource,
+        baseResource: gltfResource,
+      });
+
+      ResourceCache.unload(gltfJsonLoader);
+      expect(gltfJsonLoader.isDestroyed()).toBe(true);
+
+      await imageLoader.load();
+      expect(imageLoader.image.width).toBe(256);
+      expect(imageLoader.image.height).toBe(256);
+    });
+
     it("loads from uri", async function () {
       spyOn(Resource.prototype, "fetchImage").and.returnValue(
         Promise.resolve(image),

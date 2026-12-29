@@ -278,6 +278,34 @@ describe("Scene/GltfBufferViewLoader", function () {
     expect(bufferViewLoader.typedArray).toEqual(new Uint8Array([7, 15, 31]));
   });
 
+  it("loads a buffer view of a GLB's binary chunk after the glTF JSON loader is released", async function () {
+    const glb = await Resource.fetchArrayBuffer(
+      "./Data/Models/glTF-2.0/BoxTextured/glTF-Binary/BoxTextured.glb",
+    );
+    const gltfJsonLoader = ResourceCache.getGltfJsonLoader({
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+      typedArray: new Uint8Array(glb),
+    });
+    await gltfJsonLoader.load();
+    const gltf = gltfJsonLoader.gltf;
+
+    const bufferViewLoader = ResourceCache.getBufferViewLoader({
+      gltf: gltf,
+      bufferViewId: 0,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+    });
+
+    ResourceCache.unload(gltfJsonLoader);
+    expect(gltfJsonLoader.isDestroyed()).toBe(true);
+
+    await bufferViewLoader.load();
+    expect(bufferViewLoader.typedArray.byteLength).toBe(
+      gltf.bufferViews[0].byteLength,
+    );
+  });
+
   it("loads buffer view for external buffer", async function () {
     spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
       Promise.resolve(bufferArrayBuffer),
