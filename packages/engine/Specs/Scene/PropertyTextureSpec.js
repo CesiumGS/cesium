@@ -1,4 +1,8 @@
-import { PropertyTexture, MetadataClass } from "../../index.js";
+import {
+  MetadataClass,
+  ModelComponents,
+  PropertyTexture,
+} from "../../index.js";
 
 describe("Scene/PropertyTexture", function () {
   let classDefinition;
@@ -62,9 +66,9 @@ describe("Scene/PropertyTexture", function () {
     propertyTexture = new PropertyTexture({
       propertyTexture: propertyTextureJson,
       class: classDefinition,
-      textures: {
-        0: {},
-        1: {},
+      textureReaders: {
+        0: new ModelComponents.TextureReader(),
+        1: new ModelComponents.TextureReader(),
       },
     });
   });
@@ -79,7 +83,7 @@ describe("Scene/PropertyTexture", function () {
     expect(function () {
       return new PropertyTexture({
         class: classDefinition,
-        textures: {},
+        textureReaders: {},
       });
     }).toThrowDeveloperError();
   });
@@ -88,12 +92,12 @@ describe("Scene/PropertyTexture", function () {
     expect(function () {
       return new PropertyTexture({
         propertyTexture: {},
-        textures: {},
+        textureReaders: {},
       });
     }).toThrowDeveloperError();
   });
 
-  it("constructor throws without textures", function () {
+  it("constructor throws without textureReaders", function () {
     expect(function () {
       return new PropertyTexture({
         propertyTexture: {},

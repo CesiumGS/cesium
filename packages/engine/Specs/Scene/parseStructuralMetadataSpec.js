@@ -1,4 +1,8 @@
-import { MetadataSchema, parseStructuralMetadata } from "../../index.js";
+import {
+  MetadataSchema,
+  ModelComponents,
+  parseStructuralMetadata,
+} from "../../index.js";
 import MetadataTester from "../../../../Specs/MetadataTester.js";
 
 describe("Scene/parseStructuralMetadata", function () {
@@ -223,9 +227,14 @@ describe("Scene/parseStructuralMetadata", function () {
   });
 
   it("parses extension with property textures", function () {
-    const textures = {
-      0: {},
-      1: {},
+    const textureReader0 = new ModelComponents.TextureReader();
+    textureReader0.texture = {};
+    const textureReader1 = new ModelComponents.TextureReader();
+    textureReader1.texture = {};
+
+    const textureReaders = {
+      0: textureReader0,
+      1: textureReader1,
     };
 
     const extension = {
@@ -264,7 +273,7 @@ describe("Scene/parseStructuralMetadata", function () {
     const metadata = parseStructuralMetadata({
       extension: extension,
       schema: MetadataSchema.fromJson(propertyTexturesSchema),
-      textures: textures,
+      textureReaders: textureReaders,
     });
 
     const mapClass = metadata.schema.classes.map;
@@ -282,6 +291,11 @@ describe("Scene/parseStructuralMetadata", function () {
     expect(orthoTexture.class).toBe(orthoClass);
     expect(orthoTexture.id).toBe(1);
     expect(orthoTexture.name).toBe("Ortho");
+
+    const color = mapTexture.getProperty("color");
+    const vegetation = orthoTexture.getProperty("vegetation");
+    expect(color.textureReader.texture).toBe(textureReader0.texture);
+    expect(vegetation.textureReader.texture).toBe(textureReader1.texture);
   });
 
   it("parses extension with property attributes", function () {

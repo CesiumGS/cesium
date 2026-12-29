@@ -62,7 +62,7 @@ function GltfMeshPrimitiveGpmLoader(options) {
   this._cacheKey = cacheKey;
   this._asynchronous = asynchronous;
   this._textureLoaders = [];
-  this._textureIds = [];
+  this._textureReaders = {};
   this._meshPrimitiveGpmLocal = undefined;
   this._structuralMetadata = undefined;
   this._state = ResourceLoaderState.UNLOADED;
@@ -216,7 +216,7 @@ GltfMeshPrimitiveGpmLoader.prototype._loadTextures = function () {
       ResourceCache.unload(imageLoader);
 
       this._textureLoaders.push(textureLoader);
-      this._textureIds.push(textureId);
+      this._textureReaders[textureId] = textureReader;
     }
   }
 };
@@ -389,12 +389,12 @@ GltfMeshPrimitiveGpmLoader._collectPpeTexturePropertyIdentifiers = function (
  * of the PPE textures.
  *
  * @param {MeshPrimitiveGpmLocal} meshPrimitiveGpmLocal The extension object
- * @param {object} textures The mapping from texture ID to texture objects
+ * @param {Object<string, ModelComponents.TextureReader>} textureReaders The mapping from glTF texture ID to the texture readers of those textures
  * @returns The `StructuralMetadata` object
  */
 GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata = function (
   meshPrimitiveGpmLocal,
-  textures,
+  textureReaders,
 ) {
   const propertyTextures = [];
   const ppeTexturesMetadataSchema =
@@ -424,7 +424,7 @@ GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata = function (
         name: ppeTexture.name,
         propertyTexture: ppeTextureAsPropertyTexture,
         class: metadataClass,
-        textures: textures,
+        textureReaders: textureReaders,
       }),
     );
   }
@@ -478,12 +478,12 @@ GltfMeshPrimitiveGpmLoader.prototype.process = function (frameState) {
 
   // More of the standard process of loading textures
   // (from GltfStructuralMetadataLoader)
-  const textures = {};
-  for (let i = 0; i < this._textureIds.length; ++i) {
-    const textureId = this._textureIds[i];
+  // The readers are in the same order as their texture loaders
+  const textureReaders = Object.values(this._textureReaders);
+  for (let i = 0; i < textureLoadersLength; ++i) {
     const textureLoader = textureLoaders[i];
     if (!textureLoader.isDestroyed()) {
-      textures[textureId] = textureLoader.texture;
+      textureReaders[i].texture = textureLoader.texture;
     }
   }
 
@@ -517,7 +517,7 @@ GltfMeshPrimitiveGpmLoader.prototype.process = function (frameState) {
   const structuralMetadata =
     GltfMeshPrimitiveGpmLoader._convertToStructuralMetadata(
       meshPrimitiveGpmLocal,
-      textures,
+      this._textureReaders,
     );
   this._structuralMetadata = structuralMetadata;
 
@@ -532,7 +532,7 @@ GltfMeshPrimitiveGpmLoader.prototype._unloadTextures = function () {
     ResourceCache.unload(textureLoaders[i]);
   }
   this._textureLoaders.length = 0;
-  this._textureIds.length = 0;
+  this._textureReaders = {};
 };
 
 /**

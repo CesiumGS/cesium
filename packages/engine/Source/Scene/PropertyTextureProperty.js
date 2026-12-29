@@ -12,7 +12,7 @@ import GltfLoaderUtil from "./GltfLoaderUtil.js";
  * @param {object} options Object with the following properties:
  * @param {object} options.property The property JSON object.
  * @param {MetadataClassProperty} options.classProperty The class property.
- * @param {Object<number, Texture>} options.textures An object mapping texture IDs to {@link Texture} objects.
+ * @param {Object<number, ModelComponents.TextureReader>} options.textureReaders An object mapping glTF texture IDs to the texture readers of those textures.
  *
  * @alias PropertyTextureProperty
  * @constructor
@@ -24,12 +24,12 @@ function PropertyTextureProperty(options) {
   options = options ?? Frozen.EMPTY_OBJECT;
   const property = options.property;
   const classProperty = options.classProperty;
-  const textures = options.textures;
+  const textureReaders = options.textureReaders;
 
   //>>includeStart('debug', pragmas.debug);
   Check.typeOf.object("options.property", property);
   Check.typeOf.object("options.classProperty", classProperty);
-  Check.typeOf.object("options.textures", textures);
+  Check.typeOf.object("options.textureReaders", textureReaders);
   //>>includeEnd('debug');
 
   // in EXT_structural_metadata, the property is a valid glTF textureInfo
@@ -38,7 +38,7 @@ function PropertyTextureProperty(options) {
   const textureReader = GltfLoaderUtil.createModelTextureReader({
     textureInfo: textureInfo,
     channels: reformatChannels(channels),
-    texture: textures[textureInfo.index],
+    texture: textureReaders[textureInfo.index]?.texture,
   });
 
   this._min = property.min;

@@ -1,9 +1,14 @@
 import { Matrix3 } from "@cesium/core";
-import { PropertyTextureProperty, MetadataClassProperty } from "../../index.js";
+import {
+  ModelComponents,
+  PropertyTextureProperty,
+  MetadataClassProperty,
+} from "../../index.js";
 
 describe("Scene/PropertyTextureProperty", function () {
   let classProperty;
   let texture;
+  let textureReaders;
   let extras;
   let extensions;
   let propertyTextureProperty;
@@ -21,6 +26,12 @@ describe("Scene/PropertyTextureProperty", function () {
 
     // Properties only pass the texture along, so any object will do
     texture = {};
+
+    const textureReader = new ModelComponents.TextureReader();
+    textureReader.texture = texture;
+    textureReaders = {
+      0: textureReader,
+    };
 
     extras = {
       description: "Extra",
@@ -45,9 +56,7 @@ describe("Scene/PropertyTextureProperty", function () {
     propertyTextureProperty = new PropertyTextureProperty({
       property: property,
       classProperty: classProperty,
-      textures: {
-        0: texture,
-      },
+      textureReaders: textureReaders,
     });
   });
 
@@ -63,9 +72,7 @@ describe("Scene/PropertyTextureProperty", function () {
         texCoord: 0,
       },
       classProperty: classProperty,
-      textures: {
-        0: texture,
-      },
+      textureReaders: textureReaders,
     });
   }
 
@@ -104,7 +111,7 @@ describe("Scene/PropertyTextureProperty", function () {
       return new PropertyTextureProperty({
         property: undefined,
         classProperty: classProperty,
-        textures: {},
+        textureReaders: {},
       });
     }).toThrowDeveloperError();
   });
@@ -114,17 +121,17 @@ describe("Scene/PropertyTextureProperty", function () {
       return new PropertyTextureProperty({
         property: {},
         classProperty: undefined,
-        textures: {},
+        textureReaders: {},
       });
     }).toThrowDeveloperError();
   });
 
-  it("constructor throws without textures", function () {
+  it("constructor throws without textureReaders", function () {
     expect(function () {
       return new PropertyTextureProperty({
         property: {},
         classProperty: classProperty,
-        textures: undefined,
+        textureReaders: undefined,
       });
     }).toThrowDeveloperError();
   });

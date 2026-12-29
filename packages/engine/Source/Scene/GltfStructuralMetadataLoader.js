@@ -67,7 +67,7 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
     this._bufferViewLoaders = [];
     this._bufferViewIds = [];
     this._textureLoaders = [];
-    this._textureIds = [];
+    this._textureReaders = {};
     this._schemaLoader = undefined;
     this._structuralMetadata = undefined;
     this._state = ResourceLoaderState.UNLOADED;
@@ -164,12 +164,12 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
       }
     }
 
-    const textures = {};
-    for (let i = 0; i < this._textureIds.length; ++i) {
-      const textureId = this._textureIds[i];
+    // The readers are in the same order as their texture loaders
+    const textureReaders = Object.values(this._textureReaders);
+    for (let i = 0; i < textureLoadersLength; ++i) {
       const textureLoader = textureLoaders[i];
       if (!textureLoader.isDestroyed()) {
-        textures[textureId] = textureLoader.texture;
+        textureReaders[i].texture = textureLoader.texture;
       }
     }
     if (defined(this._extension)) {
@@ -177,7 +177,7 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
         extension: this._extension,
         schema: schema,
         bufferViews: bufferViews,
-        textures: textures,
+        textureReaders: this._textureReaders,
       });
 
       for (const propertyTable of this._structuralMetadata.propertyTables) {
@@ -191,7 +191,7 @@ class GltfStructuralMetadataLoader extends ResourceLoader {
         extension: this._extensionLegacy,
         schema: schema,
         bufferViews: bufferViews,
-        textures: textures,
+        textureReaders: this._textureReaders,
       });
     }
 
@@ -465,7 +465,7 @@ function loadTextures(structuralMetadataLoader) {
       ResourceCache.unload(imageLoader);
 
       structuralMetadataLoader._textureLoaders.push(textureLoader);
-      structuralMetadataLoader._textureIds.push(textureId);
+      structuralMetadataLoader._textureReaders[textureId] = textureReader;
     }
   }
 }
@@ -513,7 +513,7 @@ function unloadTextures(structuralMetadataLoader) {
     ResourceCache.unload(textureLoaders[i]);
   }
   structuralMetadataLoader._textureLoaders.length = 0;
-  structuralMetadataLoader._textureIds.length = 0;
+  structuralMetadataLoader._textureReaders = {};
 }
 
 export default GltfStructuralMetadataLoader;

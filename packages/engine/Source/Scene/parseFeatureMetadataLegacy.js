@@ -12,7 +12,7 @@ import MetadataTable from "./MetadataTable.js";
  * @param {object} options.extension The extension JSON object.
  * @param {MetadataSchema} options.schema The parsed schema.
  * @param {Object<string, Uint8Array>} [options.bufferViews] An object mapping bufferView IDs to Uint8Array objects.
- * @param {Object<string, Texture>} [options.textures] An object mapping texture IDs to {@link Texture} objects.
+ * @param {Object<string, ModelComponents.TextureReader>} [options.textureReaders] An object mapping glTF texture IDs to the texture readers of those textures.
  * @return {StructuralMetadata} A structural metadata object
  * @private
  * @experimental This feature is using part of the 3D Tiles spec that is not final and is subject to change without Cesium's standard deprecation policy.
@@ -76,7 +76,7 @@ function parseFeatureMetadataLegacy(options) {
           id: featureTextureId,
           propertyTexture: transcodeToPropertyTexture(featureTexture),
           class: schema.classes[featureTexture.class],
-          textures: options.textures,
+          textureReaders: options.textureReaders,
         }),
       );
     }
