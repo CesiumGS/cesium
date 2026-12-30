@@ -259,8 +259,8 @@ class GltfLoader extends ResourceLoader {
 
     // Information about whether to load primitives as typed arrays or buffers,
     // and whether post-processing is needed after loading (e.g. for
-    // generating outlines)
-    this._primitiveLoadPlans = [];
+    // generating outlines), by primitive
+    this._primitiveLoadPlans = new Map();
 
     // Loaders that need to be processed before the glTF becomes ready
     this._loaderPromises = [];
@@ -608,7 +608,7 @@ async function loadResources(loader, frameState) {
   // frame. Any promise failures are collected, and will be handled synchronously in process().
   // Also note that it's fine to call process before a loader is ready to process or
   // after it has failed; nothing will happen.
-  const promise = parse(loader, frameState);
+  parse(loader);
   createGpuResources(loader, frameState);
 
   // All resource loaders have been created, so we can begin processing
@@ -622,7 +622,7 @@ async function loadResources(loader, frameState) {
     loader._gltfJsonLoader = undefined;
   }
 
-  return promise;
+  return Promise.all(loader._loaderPromises);
 }
 
 function handleError(gltfLoader, error) {
@@ -659,7 +659,17 @@ function getTextureError(gltfLoader, textureErrors) {
 }
 
 /**
- * Creates the texture loaders for the textures in the component tree.
+ * Whether an attribute or indices need a GPU buffer, a typed array, or both.
+ *
+ * @typedef {object} GpuResourceUsage
+ * @property {boolean} loadBuffer Whether a GPU buffer is needed.
+ * @property {boolean} loadTypedArray Whether a tightly packed typed array is needed.
+ * @private
+ */
+
+/**
+ * Creates the loaders of the buffers and textures that the component tree
+ * needs, and loads the typed arrays that it needs.
  *
  * @param {GltfLoader} loader
  * @param {FrameState} frameState
@@ -667,13 +677,325 @@ function getTextureError(gltfLoader, textureErrors) {
  */
 function createGpuResources(loader, frameState) {
   for (const node of loader._components.nodes) {
-    for (const primitive of node.primitives) {
+    const { instances, primitives } = node;
+    const hasInstances = defined(instances);
+    if (hasInstances) {
+      createInstanceAttributes(loader, instances, frameState);
+    }
+
+    for (const primitive of primitives) {
+      createPrimitiveGeometry(loader, primitive, hasInstances, frameState);
       createPrimitiveTextureLoaders(loader, primitive, frameState);
     }
   }
 
   // The texture loaders hold their own references to the image loaders
   unloadImageLoaders(loader);
+}
+
+function createInstanceAttributes(loader, instances, frameState) {
+  const { attributes } = instances;
+  const hasRotation = attributes.some(
+    (attribute) => attribute.semantic === InstanceAttributeSemantic.ROTATION,
+  );
+
+  for (const attribute of attributes) {
+    const usage = getInstanceAttributeUsage(
+      loader,
+      attribute,
+      hasRotation,
+      frameState,
+    );
+    createAttributeResources(loader, attribute, usage, false, frameState);
+  }
+}
+
+function createPrimitiveGeometry(loader, primitive, hasInstances, frameState) {
+  const { attributes, morphTargets, indices } = primitive;
+  const loadPlan = loader._primitiveLoadPlans.get(primitive);
+
+  for (const attribute of attributes) {
+    createVertexAttribute(
+      loader,
+      loadPlan,
+      attribute,
+      hasInstances,
+      frameState,
+    );
+  }
+
+  // Morph target positions are projected to 2D even if the node has instances
+  for (const morphTarget of morphTargets) {
+    for (const attribute of morphTarget.attributes) {
+      createVertexAttribute(loader, loadPlan, attribute, false, frameState);
+    }
+  }
+
+  if (!defined(indices)) {
+    return;
+  }
+
+  const usage = getIndicesUsage(loader, loadPlan, frameState);
+  if (loadPlan.needsOutlines) {
+    // The buffer is created from the outlined indices, in generateBuffers()
+    loadPlan.indicesPlan.loadBuffer = usage.loadBuffer;
+    loadPlan.indicesPlan.loadTypedArray = usage.loadTypedArray;
+  } else {
+    createIndicesResources(loader, indices, usage, frameState);
+  }
+}
+
+function createVertexAttribute(
+  loader,
+  loadPlan,
+  attribute,
+  hasInstances,
+  frameState,
+) {
+  const usage = getVertexAttributeUsage(
+    loader,
+    loadPlan,
+    attribute,
+    hasInstances,
+    frameState,
+  );
+
+  if (loadPlan.needsOutlines) {
+    // The buffer is created from the outlined attribute, in generateBuffers()
+    const attributePlan = loadPlan.attributePlans.find(
+      (plan) => plan.attribute === attribute,
+    );
+    attributePlan.loadBuffer = usage.loadBuffer;
+    attributePlan.loadTypedArray = usage.loadTypedArray;
+    return;
+  }
+
+  const isSplatPosition =
+    loadPlan.needsGaussianSplats &&
+    attribute.semantic === VertexAttributeSemantic.POSITION;
+  createAttributeResources(
+    loader,
+    attribute,
+    usage,
+    isSplatPosition,
+    frameState,
+  );
+}
+
+/**
+ * Decides whether a vertex attribute needs a buffer, a typed array, or both.
+ *
+ * @param {GltfLoader} loader
+ * @param {PrimitiveLoadPlan} loadPlan The load plan of the attribute's primitive
+ * @param {ModelComponents.Attribute} attribute
+ * @param {boolean} hasInstances
+ * @param {FrameState} frameState
+ * @returns {GpuResourceUsage}
+ * @private
+ */
+function getVertexAttributeUsage(
+  loader,
+  loadPlan,
+  attribute,
+  hasInstances,
+  frameState,
+) {
+  // Gaussian splats are sorted and packed on the CPU
+  if (loader._loadAttributesAsTypedArray || loadPlan.needsGaussianSplats) {
+    return { loadBuffer: false, loadTypedArray: true };
+  }
+
+  const isPositionAttribute =
+    attribute.semantic === VertexAttributeSemantic.POSITION;
+  const isFeatureIdAttribute =
+    attribute.semantic === VertexAttributeSemantic.FEATURE_ID;
+
+  const loadTypedArrayFor2D =
+    isPositionAttribute &&
+    !hasInstances &&
+    loader._loadAttributesFor2D &&
+    !frameState.scene3DOnly;
+  const loadTypedArrayForPicking =
+    isPositionAttribute && loader._enablePick && !frameState.context.webgl2;
+
+  const loadTypedArrayForClassification =
+    loader._loadForClassification && isFeatureIdAttribute;
+
+  return {
+    loadBuffer: true,
+    loadTypedArray:
+      loadTypedArrayFor2D ||
+      loadTypedArrayForPicking ||
+      loadTypedArrayForClassification,
+  };
+}
+
+/**
+ * Decides whether an instance attribute needs a buffer, a typed array, or both.
+ *
+ * @param {GltfLoader} loader
+ * @param {ModelComponents.Attribute} attribute
+ * @param {boolean} hasRotation Whether the instances have rotations
+ * @param {FrameState} frameState
+ * @returns {GpuResourceUsage}
+ * @private
+ */
+function getInstanceAttributeUsage(loader, attribute, hasRotation, frameState) {
+  const { semantic, min, max } = attribute;
+  const isTransformAttribute =
+    semantic === InstanceAttributeSemantic.TRANSLATION ||
+    semantic === InstanceAttributeSemantic.ROTATION ||
+    semantic === InstanceAttributeSemantic.SCALE;
+  const isTranslationAttribute =
+    semantic === InstanceAttributeSemantic.TRANSLATION;
+
+  // Load the attributes as typed arrays only if:
+  // - loadAttributesAsTypedArray is true
+  // - the instances have rotations. This only applies to the transform attributes,
+  //   since The instance matrices are computed on the CPU. This avoids the
+  //   expensive quaternion -> rotation matrix conversion in the shader.
+  // - GPU instancing is not supported.
+  const loadAsTypedArrayOnly =
+    loader._loadAttributesAsTypedArray ||
+    (hasRotation && isTransformAttribute) ||
+    !frameState.context.instancedArrays;
+  const loadTypedArrayForPicking =
+    loader._enablePick && !frameState.context.webgl2;
+
+  // Load the translations as a typed array in addition to the buffer if
+  // - the accessor does not have a min and max. The values will be used
+  //   for computing an accurate bounding volume.
+  // - the model will be projected to 2D.
+  const hasMinMax = defined(min) && defined(max);
+  const loadFor2D = loader._loadAttributesFor2D && !frameState.scene3DOnly;
+  const loadTranslationAsTypedArray =
+    isTranslationAttribute &&
+    (!hasMinMax || loadFor2D || loadTypedArrayForPicking);
+
+  return {
+    loadBuffer: !loadAsTypedArrayOnly,
+    loadTypedArray: loadAsTypedArrayOnly || loadTranslationAsTypedArray,
+  };
+}
+
+/**
+ * Decides whether the indices of a primitive need a buffer, a typed array, or both.
+ *
+ * @param {GltfLoader} loader
+ * @param {PrimitiveLoadPlan} loadPlan The load plan of the primitive
+ * @param {FrameState} frameState
+ * @returns {GpuResourceUsage}
+ * @private
+ */
+function getIndicesUsage(loader, loadPlan, frameState) {
+  if (loader._loadAttributesAsTypedArray || loadPlan.needsGaussianSplats) {
+    return { loadBuffer: false, loadTypedArray: true };
+  }
+
+  const { attributes, edgeVisibility } = loadPlan.primitive;
+
+  // Load the index buffer as a typed array to generate wireframes or pick in WebGL1.
+  const loadForCpuOperations =
+    (loader._loadIndicesForWireframe || loader._enablePick) &&
+    !frameState.context.webgl2;
+
+  // Load the index buffer as a typed array to batch features together for classification.
+  const hasFeatureIds = attributes.some(
+    (attribute) => attribute.semantic === VertexAttributeSemantic.FEATURE_ID,
+  );
+  const loadForClassification = loader._loadForClassification && hasFeatureIds;
+
+  return {
+    loadBuffer: true,
+    loadTypedArray:
+      loadForCpuOperations || loadForClassification || defined(edgeVisibility),
+  };
+}
+
+/**
+ * Creates the buffer loader of an attribute, and loads its typed array, as needed.
+ *
+ * @param {GltfLoader} loader
+ * @param {ModelComponents.Attribute} attribute
+ * @param {GpuResourceUsage} usage
+ * @param {boolean} isSplatPosition Whether the attribute has the positions of Gaussian splats
+ * @param {FrameState} frameState
+ * @private
+ */
+function createAttributeResources(
+  loader,
+  attribute,
+  usage,
+  isSplatPosition,
+  frameState,
+) {
+  const { vertexDataLoader } = attribute;
+  if (!defined(vertexDataLoader)) {
+    // The attribute has a constant value
+    return;
+  }
+  attribute.vertexDataLoader = undefined;
+
+  const { loadBuffer, loadTypedArray } = usage;
+  if (loadBuffer) {
+    const vertexBufferLoader = getVertexBufferLoader(
+      loader,
+      vertexDataLoader,
+      frameState,
+    );
+
+    const index = loader._geometryLoaders.length;
+    loader._geometryLoaders.push(vertexBufferLoader);
+
+    // This can only execute once vertexBufferLoader.process() has run and returns true
+    // Save this finish callback by the loader index so it can be called
+    // in process().
+    loader._geometryCallbacks[index] = () => {
+      attribute.buffer = vertexBufferLoader.buffer;
+      if (defined(vertexBufferLoader.quantization)) {
+        attribute.quantization = vertexBufferLoader.quantization;
+      }
+    };
+  }
+
+  if (loadTypedArray) {
+    const promise = loadAttributeTypedArray(
+      loader,
+      attribute,
+      vertexDataLoader,
+      loadBuffer,
+      isSplatPosition,
+    );
+    loader._loaderPromises.push(promise);
+  }
+}
+
+function createIndicesResources(loader, indices, usage, frameState) {
+  const { indexDataLoader } = indices;
+  indices.indexDataLoader = undefined;
+
+  if (usage.loadBuffer) {
+    const indexBufferLoader = getIndexBufferLoader(
+      loader,
+      indexDataLoader,
+      frameState,
+    );
+
+    const index = loader._geometryLoaders.length;
+    loader._geometryLoaders.push(indexBufferLoader);
+    // This can only execute once indexBufferLoader.process() has run and returns true
+    // Save this finish callback by the loader index so it can be called
+    // in process().
+    loader._geometryCallbacks[index] = () => {
+      indices.indexDatatype = indexBufferLoader.indexDatatype;
+      indices.buffer = indexBufferLoader.buffer;
+    };
+  }
+
+  if (usage.loadTypedArray) {
+    const promise = loadIndicesTypedArray(loader, indices, indexDataLoader);
+    loader._loaderPromises.push(promise);
+  }
 }
 
 function createPrimitiveTextureLoaders(loader, primitive, frameState) {
@@ -845,9 +1167,7 @@ function createMetadataTextures(loader, structuralMetadata, frameState) {
 function postProcessGeometry(loader, context) {
   // Apply post-processing steps on geometry such as
   // updating attributes for rendering outlines.
-  const loadPlans = loader._primitiveLoadPlans;
-  for (let i = 0; i < loadPlans.length; i++) {
-    const loadPlan = loadPlans[i];
+  for (const loadPlan of loader._primitiveLoadPlans.values()) {
     loadPlan.generateOutlines();
     loadPlan.generateBuffers(context);
     if (loadPlan.needsOutlines) {
@@ -1291,55 +1611,70 @@ function isClassificationAttribute(attributeSemantic) {
   return isPositionAttribute || isFeatureIdAttribute || isTexcoordAttribute;
 }
 
-function finalizeDracoAttribute(attribute, vertexDataLoader) {
-  attribute.quantization = vertexDataLoader.quantization;
-  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
-}
+function setSplatPositionMinMax(attribute) {
+  const positions = attribute.typedArray;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
 
-function finalizeSpzAttribute(attribute, vertexDataLoader) {
-  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i];
+    const y = positions[i + 1];
+    const z = positions[i + 2];
 
-  if (attribute.semantic === VertexAttributeSemantic.POSITION) {
-    const findMinMaxXY = (flatArray) => {
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minY = Infinity;
-      let maxY = -Infinity;
-      let minZ = Infinity;
-      let maxZ = -Infinity;
-
-      for (let i = 0; i < flatArray.length; i += 3) {
-        const x = flatArray[i];
-        const y = flatArray[i + 1];
-        const z = flatArray[i + 2];
-
-        minX = Math.min(minX, x);
-        maxX = Math.max(maxX, x);
-        minY = Math.min(minY, y);
-        maxY = Math.max(maxY, y);
-        minZ = Math.min(minZ, z);
-        maxZ = Math.max(maxZ, z);
-      }
-
-      return [
-        new Cartesian3(minX, minY, minZ),
-        new Cartesian3(maxX, maxY, maxZ),
-      ];
-    };
-    const buffer = attribute.typedArray;
-    [attribute.min, attribute.max] = findMinMaxXY(buffer);
+    minX = Math.min(minX, x);
+    maxX = Math.max(maxX, x);
+    minY = Math.min(minY, y);
+    maxY = Math.max(maxY, y);
+    minZ = Math.min(minZ, z);
+    maxZ = Math.max(maxZ, z);
   }
+
+  attribute.min = new Cartesian3(minX, minY, minZ);
+  attribute.max = new Cartesian3(maxX, maxY, maxZ);
 }
 
-function finalizeAttribute(attribute, vertexDataLoader, loadBuffer) {
-  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
+/**
+ * Loads the values of an attribute into its typed array.
+ *
+ * @param {GltfLoader} loader
+ * @param {ModelComponents.Attribute} attribute
+ * @param {GltfVertexDataLoader} vertexDataLoader
+ * @param {boolean} hasBuffer Whether the attribute also has a buffer
+ * @param {boolean} isSplatPosition Whether the attribute has the positions of Gaussian splats
+ * @returns {Promise<void>} A promise that resolves when the typed array is set.
+ * @private
+ */
+async function loadAttributeTypedArray(
+  loader,
+  attribute,
+  vertexDataLoader,
+  hasBuffer,
+  isSplatPosition,
+) {
+  await vertexDataLoader.load();
+  if (loader.isDestroyed() || vertexDataLoader.isDestroyed()) {
+    return;
+  }
 
-  if (!loadBuffer) {
+  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
+  if (defined(vertexDataLoader.quantization)) {
+    attribute.quantization = vertexDataLoader.quantization;
+  }
+
+  if (!hasBuffer) {
     // If the buffer isn't loaded, then the accessor's byteOffset and
     // byteStride should be ignored, since values are only available in a
     // tightly packed typed array
     attribute.byteOffset = 0;
     attribute.byteStride = undefined;
+  }
+
+  if (isSplatPosition) {
+    setSplatPositionMinMax(attribute);
   }
 }
 
@@ -1350,9 +1685,6 @@ function loadAttribute(
   primitive,
   draco,
   spz,
-  loadBuffer,
-  loadTypedArray,
-  frameState,
 ) {
   const gltf = loader.gltfJson;
   const accessor = gltf.accessors[accessorId];
@@ -1408,185 +1740,10 @@ function loadAttribute(
     draco,
     effectiveSpz,
   );
-
-  if (loadBuffer) {
-    const vertexBufferLoader = getVertexBufferLoader(
-      loader,
-      vertexDataLoader,
-      frameState,
-    );
-
-    const index = loader._geometryLoaders.length;
-    loader._geometryLoaders.push(vertexBufferLoader);
-
-    // This can only execute once vertexBufferLoader.process() has run and returns true
-    // Save this finish callback by the loader index so it can be called
-    // in process().
-    loader._geometryCallbacks[index] = () => {
-      attribute.buffer = vertexBufferLoader.buffer;
-      if (isDraco) {
-        attribute.quantization = vertexBufferLoader.quantization;
-      }
-    };
-  }
-
-  if (loadTypedArray) {
-    loader._dataLoaders.push(vertexDataLoader);
-    const promise = vertexDataLoader.load().then(() => {
-      if (loader.isDestroyed() || vertexDataLoader.isDestroyed()) {
-        return;
-      }
-
-      if (isDraco) {
-        finalizeDracoAttribute(attribute, vertexDataLoader);
-      } else if (isSpz) {
-        finalizeSpzAttribute(attribute, vertexDataLoader);
-      } else {
-        finalizeAttribute(attribute, vertexDataLoader, loadBuffer);
-      }
-    });
-    loader._loaderPromises.push(promise);
-  } else {
-    // The vertex buffer loader holds its own reference to the data loader
-    ResourceCache.unload(vertexDataLoader);
-  }
+  attribute.vertexDataLoader = vertexDataLoader;
+  loader._dataLoaders.push(vertexDataLoader);
 
   return attribute;
-}
-
-function loadVertexAttribute(
-  loader,
-  accessorId,
-  semanticInfo,
-  primitive,
-  draco,
-  spz,
-  hasInstances,
-  needsPostProcessing,
-  frameState,
-) {
-  const modelSemantic = semanticInfo.modelSemantic;
-
-  const isPositionAttribute =
-    modelSemantic === VertexAttributeSemantic.POSITION;
-  const isFeatureIdAttribute =
-    modelSemantic === VertexAttributeSemantic.FEATURE_ID;
-
-  const loadTypedArrayFor2D =
-    isPositionAttribute &&
-    !hasInstances &&
-    loader._loadAttributesFor2D &&
-    !frameState.scene3DOnly;
-  const loadTypedArrayForPicking =
-    isPositionAttribute && loader._enablePick && !frameState.context.webgl2;
-
-  const loadTypedArrayForClassification =
-    loader._loadForClassification && isFeatureIdAttribute;
-
-  // Whether the final output should be a buffer or typed array
-  // after loading and post-processing.
-  const outputTypedArrayOnly = loader._loadAttributesAsTypedArray;
-  const outputBuffer = !outputTypedArrayOnly;
-  const outputTypedArray =
-    outputTypedArrayOnly ||
-    loadTypedArrayFor2D ||
-    loadTypedArrayForPicking ||
-    loadTypedArrayForClassification;
-
-  // Determine what to load right now:
-  //
-  // - If post-processing is needed, load a packed typed array for
-  //   further processing, and defer the buffer loading until later.
-  // - On the other hand, if post-processing is not needed,
-  //   set the load flags directly
-  const loadBuffer = needsPostProcessing ? false : outputBuffer;
-  const loadTypedArray = needsPostProcessing ? true : outputTypedArray;
-
-  const attribute = loadAttribute(
-    loader,
-    accessorId,
-    semanticInfo,
-    primitive,
-    draco,
-    spz,
-    loadBuffer,
-    loadTypedArray,
-    frameState,
-  );
-
-  const attributePlan = new PrimitiveLoadPlan.AttributeLoadPlan(attribute);
-  attributePlan.loadBuffer = outputBuffer;
-  attributePlan.loadTypedArray = outputTypedArray;
-
-  return attributePlan;
-}
-
-function loadInstancedAttribute(
-  loader,
-  accessorId,
-  attributes,
-  gltfSemantic,
-  frameState,
-) {
-  const accessors = loader.gltfJson.accessors;
-  const hasRotation = defined(attributes.ROTATION);
-  const hasTranslationMinMax =
-    defined(attributes.TRANSLATION) &&
-    defined(accessors[attributes.TRANSLATION].min) &&
-    defined(accessors[attributes.TRANSLATION].max);
-
-  const semanticInfo = getSemanticInfo(
-    loader,
-    InstanceAttributeSemantic,
-    gltfSemantic,
-  );
-  const modelSemantic = semanticInfo.modelSemantic;
-
-  const isTransformAttribute =
-    modelSemantic === InstanceAttributeSemantic.TRANSLATION ||
-    modelSemantic === InstanceAttributeSemantic.ROTATION ||
-    modelSemantic === InstanceAttributeSemantic.SCALE;
-  const isTranslationAttribute =
-    modelSemantic === InstanceAttributeSemantic.TRANSLATION;
-
-  // Load the attributes as typed arrays only if:
-  // - loadAttributesAsTypedArray is true
-  // - the instances have rotations. This only applies to the transform attributes,
-  //   since The instance matrices are computed on the CPU. This avoids the
-  //   expensive quaternion -> rotation matrix conversion in the shader.
-  // - GPU instancing is not supported.
-  const loadAsTypedArrayOnly =
-    loader._loadAttributesAsTypedArray ||
-    (hasRotation && isTransformAttribute) ||
-    !frameState.context.instancedArrays;
-  const loadTypedArrayForPicking =
-    loader._enablePick && !frameState.context.webgl2;
-
-  const loadBuffer = !loadAsTypedArrayOnly;
-
-  // Load the translations as a typed array in addition to the buffer if
-  // - the accessor does not have a min and max. The values will be used
-  //   for computing an accurate bounding volume.
-  // - the model will be projected to 2D.
-  const loadFor2D = loader._loadAttributesFor2D && !frameState.scene3DOnly;
-  const loadTranslationAsTypedArray =
-    isTranslationAttribute &&
-    (!hasTranslationMinMax || loadFor2D || loadTypedArrayForPicking);
-
-  const loadTypedArray = loadAsTypedArrayOnly || loadTranslationAsTypedArray;
-
-  // Don't pass in primitive or draco object since instanced attributes can't be draco compressed
-  return loadAttribute(
-    loader,
-    accessorId,
-    semanticInfo,
-    undefined,
-    undefined,
-    undefined,
-    loadBuffer,
-    loadTypedArray,
-    frameState,
-  );
 }
 
 async function loadIndicesTypedArray(loader, indices, indexDataLoader) {
@@ -1599,22 +1756,12 @@ async function loadIndicesTypedArray(loader, indices, indexDataLoader) {
   indices.typedArray = indexDataLoader.getPackedTypedArray();
 }
 
-function loadIndices(
-  loader,
-  accessorId,
-  primitive,
-  hasFeatureIds,
-  needsPostProcessing,
-  frameState,
-) {
+function loadIndices(loader, accessorId, primitive) {
   const accessor = loader.gltfJson.accessors[accessorId];
   const bufferViewId = accessor.bufferView;
   // Infer compression / extensions directly from the glTF primitive instead of passing in flags
   const extensions = primitive.extensions ?? Frozen.EMPTY_OBJECT;
   const draco = extensions.KHR_draco_mesh_compression;
-  const hasEdgeVisibility = defined(
-    extensions.EXT_mesh_primitive_edge_visibility,
-  );
 
   if (!defined(draco) && !defined(bufferViewId)) {
     return undefined;
@@ -1623,73 +1770,50 @@ function loadIndices(
   const indices = new Indices();
   indices.count = accessor.count;
 
-  const loadAttributesAsTypedArray = loader._loadAttributesAsTypedArray;
-  // Load the index buffer as a typed array to generate wireframes or pick in WebGL1.
-  const loadForCpuOperations =
-    (loader._loadIndicesForWireframe || loader._enablePick) &&
-    !frameState.context.webgl2;
-
-  // Load the index buffer as a typed array to batch features together for classification.
-  const loadForClassification = loader._loadForClassification && hasFeatureIds;
-
-  // Whether the final output should be a buffer or typed array
-  // after loading and post-processing.
-  const outputTypedArrayOnly = loadAttributesAsTypedArray;
-  const outputBuffer = !outputTypedArrayOnly;
-  const outputTypedArray =
-    loadAttributesAsTypedArray ||
-    loadForCpuOperations ||
-    loadForClassification ||
-    hasEdgeVisibility;
-
-  // Determine what to load right now:
-  //
-  // - If post-processing is needed, load a packed typed array for
-  //   further processing, and defer the buffer loading until later.
-  // - On the other hand, if post-processing is not needed, set the load
-  //   flags directly
-  const loadBuffer = needsPostProcessing ? false : outputBuffer;
-  const loadTypedArray = needsPostProcessing ? true : outputTypedArray;
-
   const indexDataLoader = getIndexDataLoader(
     loader,
     accessorId,
     primitive,
     draco,
   );
+  indices.indexDataLoader = indexDataLoader;
+  loader._dataLoaders.push(indexDataLoader);
 
-  if (loadBuffer) {
-    const indexBufferLoader = getIndexBufferLoader(
-      loader,
-      indexDataLoader,
-      frameState,
+  return indices;
+}
+
+/**
+ * Loads the typed arrays that a primitive's outlines are generated from.
+ *
+ * @param {GltfLoader} loader
+ * @param {PrimitiveLoadPlan} loadPlan
+ * @private
+ */
+function loadOutlineTypedArrays(loader, loadPlan) {
+  for (const { attribute } of loadPlan.attributePlans) {
+    const { vertexDataLoader } = attribute;
+    if (defined(vertexDataLoader)) {
+      attribute.vertexDataLoader = undefined;
+      loader._loaderPromises.push(
+        loadAttributeTypedArray(
+          loader,
+          attribute,
+          vertexDataLoader,
+          false,
+          false,
+        ),
+      );
+    }
+  }
+
+  if (defined(loadPlan.indicesPlan)) {
+    const { indices } = loadPlan.indicesPlan;
+    const { indexDataLoader } = indices;
+    indices.indexDataLoader = undefined;
+    loader._loaderPromises.push(
+      loadIndicesTypedArray(loader, indices, indexDataLoader),
     );
-
-    const index = loader._geometryLoaders.length;
-    loader._geometryLoaders.push(indexBufferLoader);
-    // This can only execute once indexBufferLoader.process() has run and returns true
-    // Save this finish callback by the loader index so it can be called
-    // in process().
-    loader._geometryCallbacks[index] = () => {
-      indices.indexDatatype = indexBufferLoader.indexDatatype;
-      indices.buffer = indexBufferLoader.buffer;
-    };
   }
-
-  if (loadTypedArray) {
-    loader._dataLoaders.push(indexDataLoader);
-    const promise = loadIndicesTypedArray(loader, indices, indexDataLoader);
-    loader._loaderPromises.push(promise);
-  } else {
-    // The index buffer loader holds its own reference to the data loader
-    ResourceCache.unload(indexDataLoader);
-  }
-
-  const indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(indices);
-  indicesPlan.loadBuffer = outputBuffer;
-  indicesPlan.loadTypedArray = outputTypedArray;
-
-  return indicesPlan;
 }
 
 function loadTexture(
@@ -2129,20 +2253,13 @@ function loadFeatureIdTextureLegacy(
   return featureIdTexture;
 }
 
-function loadMorphTarget(
-  loader,
-  target,
-  needsPostProcessing,
-  primitiveLoadPlan,
-  frameState,
-) {
+function loadMorphTarget(loader, target, primitiveLoadPlan) {
   const morphTarget = new MorphTarget();
 
   // Don't pass in primitive or draco object since morph targets can't be draco compressed
   const primitive = undefined;
   const draco = undefined;
   const spz = undefined;
-  const hasInstances = false;
 
   for (const semantic in target) {
     if (!target.hasOwnProperty(semantic)) {
@@ -2156,22 +2273,21 @@ function loadMorphTarget(
       semantic,
     );
 
-    const attributePlan = loadVertexAttribute(
+    const attribute = loadAttribute(
       loader,
       accessorId,
       semanticInfo,
       primitive,
       draco,
       spz,
-      hasInstances,
-      needsPostProcessing,
-      frameState,
     );
-    morphTarget.attributes.push(attributePlan.attribute);
+    morphTarget.attributes.push(attribute);
 
     // The load plan doesn't need to distinguish morph target attributes from
     // regular attributes
-    primitiveLoadPlan.attributePlans.push(attributePlan);
+    primitiveLoadPlan.attributePlans.push(
+      new PrimitiveLoadPlan.AttributeLoadPlan(attribute),
+    );
   }
 
   return morphTarget;
@@ -2323,15 +2439,13 @@ function loadEdgeVisibility(loader, edgeVisibilityExtension) {
  * Load resources associated with a mesh primitive for a glTF node
  * @param {GltfLoader} loader
  * @param {object} gltfPrimitive One of the primitives in a mesh
- * @param {boolean} hasInstances True if the node using this mesh has instances
- * @param {FrameState} frameState
  * @returns {ModelComponents.Primitive}
  * @private
  */
-function loadPrimitive(loader, gltfPrimitive, hasInstances, frameState) {
+function loadPrimitive(loader, gltfPrimitive) {
   const primitive = new Primitive();
   const primitivePlan = new PrimitiveLoadPlan(primitive);
-  loader._primitiveLoadPlans.push(primitivePlan);
+  loader._primitiveLoadPlans.set(primitive, primitivePlan);
 
   const materialId = gltfPrimitive.material;
   if (defined(materialId)) {
@@ -2358,10 +2472,8 @@ function loadPrimitive(loader, gltfPrimitive, hasInstances, frameState) {
     primitive.vector = loadMeshVectorExtension(loader, meshVectorExtension);
   }
 
-  let needsPostProcessing = false;
   const outlineExtension = extensions.CESIUM_primitive_outline;
   if (loader._loadPrimitiveOutline && defined(outlineExtension)) {
-    needsPostProcessing = true;
     primitivePlan.needsOutlines = true;
     primitivePlan.outlineIndices = loadPrimitiveOutline(
       loader,
@@ -2379,14 +2491,12 @@ function loadPrimitive(loader, gltfPrimitive, hasInstances, frameState) {
   const spzExtension = fetchSpzExtensionFrom(extensions);
 
   if (defined(spzExtension)) {
-    needsPostProcessing = true;
     primitivePlan.needsGaussianSplats = true;
   }
 
   const loadForClassification = loader._loadForClassification;
   const draco = extensions.KHR_draco_mesh_compression;
 
-  let hasFeatureIds = false;
   const attributes = gltfPrimitive.attributes;
   if (defined(attributes)) {
     for (const semantic in attributes) {
@@ -2405,24 +2515,19 @@ function loadPrimitive(loader, gltfPrimitive, hasInstances, frameState) {
         continue;
       }
 
-      if (modelSemantic === VertexAttributeSemantic.FEATURE_ID) {
-        hasFeatureIds = true;
-      }
-
-      const attributePlan = loadVertexAttribute(
+      const attribute = loadAttribute(
         loader,
         accessorId,
         semanticInfo,
         gltfPrimitive,
         draco,
         spzExtension,
-        hasInstances,
-        needsPostProcessing,
-        frameState,
       );
 
-      primitivePlan.attributePlans.push(attributePlan);
-      primitive.attributes.push(attributePlan.attribute);
+      primitivePlan.attributePlans.push(
+        new PrimitiveLoadPlan.AttributeLoadPlan(attribute),
+      );
+      primitive.attributes.push(attribute);
     }
   }
 
@@ -2431,32 +2536,23 @@ function loadPrimitive(loader, gltfPrimitive, hasInstances, frameState) {
   if (defined(targets) && !loadForClassification) {
     for (let i = 0; i < targets.length; ++i) {
       primitive.morphTargets.push(
-        loadMorphTarget(
-          loader,
-          targets[i],
-          needsPostProcessing,
-          primitivePlan,
-          frameState,
-        ),
+        loadMorphTarget(loader, targets[i], primitivePlan),
       );
     }
   }
 
-  const indices = gltfPrimitive.indices;
-  if (defined(indices)) {
-    const indicesPlan = loadIndices(
-      loader,
-      indices,
-      gltfPrimitive,
-      hasFeatureIds,
-      needsPostProcessing,
-      frameState,
-    );
-
-    if (defined(indicesPlan)) {
-      primitivePlan.indicesPlan = indicesPlan;
-      primitive.indices = indicesPlan.indices;
+  if (defined(gltfPrimitive.indices)) {
+    const indices = loadIndices(loader, gltfPrimitive.indices, gltfPrimitive);
+    if (defined(indices)) {
+      primitivePlan.indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(
+        indices,
+      );
+      primitive.indices = indices;
     }
+  }
+
+  if (primitivePlan.needsOutlines) {
+    loadOutlineTypedArrays(loader, primitivePlan);
   }
 
   // With the latest revision, feature IDs are defined in EXT_mesh_features
@@ -2747,7 +2843,7 @@ function loadGpmExtension(primitive, gpmLocal) {
   }
 }
 
-function loadInstances(loader, nodeExtensions, frameState) {
+function loadInstances(loader, nodeExtensions) {
   const instancingExtension = nodeExtensions.EXT_mesh_gpu_instancing;
 
   const instances = new Instances();
@@ -2758,14 +2854,14 @@ function loadInstances(loader, nodeExtensions, frameState) {
         continue;
       }
       const accessorId = attributes[semantic];
+      const semanticInfo = getSemanticInfo(
+        loader,
+        InstanceAttributeSemantic,
+        semantic,
+      );
+      // Don't pass in primitive or draco object since instanced attributes can't be draco compressed
       instances.attributes.push(
-        loadInstancedAttribute(
-          loader,
-          accessorId,
-          attributes,
-          semantic,
-          frameState,
-        ),
+        loadAttribute(loader, accessorId, semanticInfo),
       );
     }
   }
@@ -2855,11 +2951,10 @@ function loadInstanceFeaturesLegacy(
  * Load resources associated with one node from a glTF JSON
  * @param {GltfLoader} loader
  * @param {object} gltfNode An entry from the <code>.nodes</code> array in the glTF JSON
- * @param {FrameState} frameState
  * @returns {ModelComponents.Node}
  * @private
  */
-function loadNode(loader, gltfNode, frameState) {
+function loadNode(loader, gltfNode) {
   const node = new Node();
 
   node.name = gltfNode.name;
@@ -2881,7 +2976,7 @@ function loadNode(loader, gltfNode, frameState) {
         "Models with the EXT_mesh_gpu_instancing extension cannot be used for classification.",
       );
     }
-    node.instances = loadInstances(loader, nodeExtensions, frameState);
+    node.instances = loadInstances(loader, nodeExtensions);
   }
 
   if (defined(articulationsExtension)) {
@@ -2896,9 +2991,7 @@ function loadNode(loader, gltfNode, frameState) {
 
   // EXT_voxels defines its attributes and extensions the same way a primitive does.
   if (defined(voxelsExtension)) {
-    node.primitives.push(
-      loadPrimitive(loader, voxelsExtension, false, frameState),
-    );
+    node.primitives.push(loadPrimitive(loader, voxelsExtension));
   }
 
   const meshId = gltfNode.mesh;
@@ -2906,14 +2999,7 @@ function loadNode(loader, gltfNode, frameState) {
     const mesh = loader.gltfJson.meshes[meshId];
     const primitives = getMeshPrimitives(mesh);
     for (let i = 0; i < primitives.length; ++i) {
-      node.primitives.push(
-        loadPrimitive(
-          loader,
-          primitives[i],
-          defined(node.instances),
-          frameState,
-        ),
-      );
+      node.primitives.push(loadPrimitive(loader, primitives[i]));
     }
 
     // If the node has no weights array, it will look for the weights array provided
@@ -2934,18 +3020,17 @@ function loadNode(loader, gltfNode, frameState) {
 /**
  * Load resources associated with the nodes in a glTF JSON
  * @param {GltfLoader} loader
- * @param {FrameState} frameState
  * @returns {ModelComponents.Node[]}
  * @private
  */
-function loadNodes(loader, frameState) {
+function loadNodes(loader) {
   const nodeJsons = loader.gltfJson.nodes;
   if (!defined(nodeJsons)) {
     return [];
   }
 
   const loadedNodes = nodeJsons.map(function (nodeJson, i) {
-    const node = loadNode(loader, nodeJson, frameState);
+    const node = loadNode(loader, nodeJson);
     node.index = i;
     return node;
   });
@@ -3163,21 +3248,15 @@ function loadScene(gltf, nodes) {
 const scratchCenter = new Cartesian3();
 
 /**
- * Parse the glTF which populates the loaders arrays. Loading promises will be created, and will
- * resolve once the loaders are ready (i.e. all external resources
- * have been fetched and all GPU resources have been created). Loaders that
- * create GPU resources need to be processed every frame until they become
- * ready since the JobScheduler is not able to execute all jobs in a single
- * frame. Any promise failures are collected, and will be handled synchronously in process().
- * Also note that it's fine to call process before a loader is ready to process or
- * after it has failed; nothing will happen.
+ * Parses the glTF into the component tree. The loaders of attributes, indices,
+ * and textures are only added to the tree. Other values that the tree needs,
+ * such as metadata and animations, start loading, and their promises are added
+ * to <code>_loaderPromises</code>.
  *
  * @param {GltfLoader} loader
- * @param {FrameState} frameState
- * @returns {Promise} A Promise that resolves when all loaders are ready
  * @private
  */
-function parse(loader, frameState) {
+function parse(loader) {
   const gltf = loader.gltfJson;
   const extensions = gltf.extensions ?? Frozen.EMPTY_OBJECT;
   const structuralMetadataExtension = extensions.EXT_structural_metadata;
@@ -3201,7 +3280,7 @@ function parse(loader, frameState) {
     loader._sortedFeatureTextureIds = Object.keys(allFeatureTextureIds).sort();
   }
 
-  const nodes = loadNodes(loader, frameState);
+  const nodes = loadNodes(loader);
   const skins = loadSkins(loader, nodes);
   const animations = loadAnimations(loader, nodes);
   const articulations = loadArticulations(gltf);
@@ -3297,8 +3376,6 @@ function parse(loader, frameState) {
         "and will no longer be available for styling and picking.",
     );
   }
-
-  return Promise.all(loader._loaderPromises);
 }
 
 function unloadTextures(loader) {

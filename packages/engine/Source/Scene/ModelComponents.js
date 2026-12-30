@@ -11,6 +11,8 @@ import AlphaMode from "./AlphaMode.js";
 /** @import { ComponentDatatype } from "@cesium/core"; */
 /** @import Credit from "../Core/Credit.js"; */
 /** @import GltfImageLoader from "./GltfImageLoader.js"; */
+/** @import GltfIndexDataLoader from "./GltfIndexDataLoader.js"; */
+/** @import GltfVertexDataLoader from "./GltfVertexDataLoader.js"; */
 /** @import { IndexDatatype } from "@cesium/core"; */
 /** @import InstanceAttributeSemantic from "./InstanceAttributeSemantic.js"; */
 /** @import { InterpolationType } from "@cesium/core"; */
@@ -259,6 +261,14 @@ export class Attribute {
     this.quantization = undefined;
 
     /**
+     * The loader holding the attribute values.
+     *
+     * @type {GltfVertexDataLoader|undefined}
+     * @ignore
+     */
+    this.vertexDataLoader = undefined;
+
+    /**
      * A typed array containing tightly-packed attribute values, as they appear
      * in the model file.
      *
@@ -324,6 +334,14 @@ export class Indices {
      * @ignore
      */
     this.buffer = undefined;
+
+    /**
+     * The loader holding the indices.
+     *
+     * @type {GltfIndexDataLoader|undefined}
+     * @ignore
+     */
+    this.indexDataLoader = undefined;
 
     /**
      * A typed array containing indices.

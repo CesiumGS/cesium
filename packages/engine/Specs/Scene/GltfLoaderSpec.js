@@ -4297,16 +4297,17 @@ describe(
       });
     });
 
-    it("releases image loaders if parsing fails", async function () {
+    it("releases data loaders and image loaders if parsing fails", async function () {
       function usePoints(gltf) {
         gltf.meshes[0].primitives[0].mode = PrimitiveType.POINTS;
       }
-      const getImageLoader = spyOn(
-        ResourceCache,
-        "getImageLoader",
-      ).and.callThrough();
+      const loaders = [
+        spyOn(ResourceCache, "getVertexDataLoader").and.callThrough(),
+        spyOn(ResourceCache, "getIndexDataLoader").and.callThrough(),
+        spyOn(ResourceCache, "getImageLoader").and.callThrough(),
+      ];
 
-      // Classification fails for points, after their material is parsed
+      // Classification fails for points, after their geometry and material are parsed
       await expectAsync(
         loadModifiedGltfAndTest(
           boxTextured,
@@ -4315,9 +4316,12 @@ describe(
         ),
       ).toBeRejectedWithError(RuntimeError);
 
-      expect(getImageLoader).toHaveBeenCalledTimes(1);
-      const imageLoader = getImageLoader.calls.first().returnValue;
-      expect(imageLoader.isDestroyed()).toBe(true);
+      for (const getLoader of loaders) {
+        expect(getLoader).toHaveBeenCalled();
+        for (const { returnValue } of getLoader.calls.all()) {
+          expect(returnValue.isDestroyed()).toBe(true);
+        }
+      }
     });
 
     describe("loadForClassification", function () {
