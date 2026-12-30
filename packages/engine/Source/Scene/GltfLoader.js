@@ -88,8 +88,8 @@ const GltfLoaderState = {
    */
   NOT_LOADED: 0,
   /**
-   * The state of the loader while waiting for the glTF JSON loader promise
-   * to resolve.
+   * The state of the loader while loading the glTF JSON, parsing it, and
+   * loading the values that the component tree needs.
    *
    * @type {number}
    * @constant
@@ -98,7 +98,7 @@ const GltfLoaderState = {
    */
   LOADING: 1,
   /**
-   * The state of the loader once the glTF JSON is loaded but before
+   * The state of the loader once the component tree is loaded but before
    * process() is called.
    *
    * @type {number}
@@ -108,8 +108,8 @@ const GltfLoaderState = {
    */
   LOADED: 2,
   /**
-   * The state of the loader while parsing the glTF and creating GPU resources
-   * as needed.
+   * The state of the loader while creating GPU resources, and loading the
+   * typed arrays needed for rendering.
    *
    * @type {number}
    * @constant
@@ -119,8 +119,8 @@ const GltfLoaderState = {
   PROCESSING: 3,
   /**
    * For some features like handling CESIUM_primitive_outlines, the geometry
-   * must be modified after it is loaded. The post-processing state handles
-   * any geometry modification (if needed).
+   * is modified while it loads. The post-processing state creates the buffers
+   * of the modified geometry (if needed).
    * <p>
    * This state is not used for asynchronous texture loading.
    * </p>
@@ -262,7 +262,7 @@ class GltfLoader extends ResourceLoader {
     // generating outlines), by primitive
     this._primitiveLoadPlans = new Map();
 
-    // Loaders that need to be processed before the glTF becomes ready
+    // Promises of the values that load() or process() waits for
     this._loaderPromises = [];
     this._textureLoaders = [];
     this._textureCallbacks = [];
@@ -353,8 +353,10 @@ class GltfLoader extends ResourceLoader {
   }
 
   /**
-   * Loads the resource.
-   * @returns {Promise.<GltfLoader>} A promise which resolves to the loader when the resource loading is completed.
+   * Loads the component tree: parses the glTF, and loads the values that the
+   * tree needs, such as metadata and animations. The values of vertex
+   * attributes and indices, and the images of textures, stay in their loaders.
+   * @returns {Promise.<GltfLoader>} A promise which resolves to the loader when the component tree is loaded.
    * @exception {RuntimeError} Unsupported glTF version
    * @exception {RuntimeError} Unsupported glTF Extension
    * @private
@@ -364,7 +366,7 @@ class GltfLoader extends ResourceLoader {
       return this._promise;
     }
 
-    this._promise = loadGltfJson(this);
+    this._promise = loadComponents(this);
     return this._promise;
   }
 
@@ -385,16 +387,14 @@ class GltfLoader extends ResourceLoader {
       this._resourcesLoaded &&
       this._state === GltfLoaderState.POST_PROCESSING
     ) {
-      postProcessGeometry(this, frameState.context);
+      generateBuffers(this, frameState.context);
       this._state = GltfLoaderState.PROCESSED;
     }
 
     if (this._resourcesLoaded && this._state === GltfLoaderState.PROCESSED) {
-      // The buffer views can be unloaded once the data is copied.
-      unloadBufferViewLoaders(this);
-
-      // Similarly, if the glTF was loaded from a typed array, release the memory
-      this._typedArray = undefined;
+      // The data loaders can be unloaded once the buffers and typed arrays
+      // are created.
+      unloadDataLoaders(this);
 
       this._state = GltfLoaderState.READY;
       return true;
@@ -549,6 +549,7 @@ class GltfLoader extends ResourceLoader {
     unloadTextures(this);
     unloadImageLoaders(this);
     unloadBufferViewLoaders(this);
+    unloadDataLoaders(this);
     unloadGeometry(this);
     unloadGeneratedAttributes(this);
     unloadMetadataTextures(this);
@@ -562,10 +563,14 @@ class GltfLoader extends ResourceLoader {
 }
 
 /**
- * Loads the gltf object
- * @ignore
+ * Loads the glTF JSON, parses it into the component tree, and waits for the
+ * values that the tree needs.
+ *
+ * @param {GltfLoader} loader
+ * @returns {Promise<GltfLoader|undefined>} A promise that resolves to the loader, or to <code>undefined</code> if it was unloaded or destroyed first.
+ * @private
  */
-async function loadGltfJson(loader) {
+async function loadComponents(loader) {
   loader._state = GltfLoaderState.LOADING;
   loader._textureState = GltfLoaderState.LOADING;
 
@@ -587,6 +592,26 @@ async function loadGltfJson(loader) {
       return;
     }
 
+    parse(loader);
+    await Promise.all(loader._loaderPromises);
+
+    if (loader.isDestroyed() || loader.isUnloaded()) {
+      return;
+    }
+
+    loader._components.structuralMetadata =
+      getMetadataLoader(loader)?.structuralMetadata;
+
+    for (const loadPlan of loader._primitiveLoadPlans.values()) {
+      loadPlan.generateOutlines();
+    }
+
+    // The buffer views can be unloaded once the accessor values are copied.
+    unloadBufferViewLoaders(loader);
+
+    // Similarly, if the glTF was loaded from a typed array, release the memory
+    loader._typedArray = undefined;
+
     loader._state = GltfLoaderState.LOADED;
     loader._textureState = GltfLoaderState.LOADED;
 
@@ -602,13 +627,23 @@ async function loadGltfJson(loader) {
   }
 }
 
+/**
+ * Creates the loaders of the component tree's GPU resources, and loads the
+ * typed arrays that are needed for rendering.
+ * <p>
+ * Loaders that create GPU resources need to be processed every frame until they become
+ * ready since the JobScheduler is not able to execute all jobs in a single
+ * frame. Any promise failures are collected, and will be handled synchronously in process().
+ * Also note that it's fine to call process before a loader is ready to process or
+ * after it has failed; nothing will happen.
+ * </p>
+ *
+ * @param {GltfLoader} loader
+ * @param {FrameState} frameState
+ * @returns {Promise} A promise that resolves when the typed arrays are loaded.
+ * @private
+ */
 async function loadResources(loader, frameState) {
-  // Loaders that create GPU resources need to be processed every frame until they become
-  // ready since the JobScheduler is not able to execute all jobs in a single
-  // frame. Any promise failures are collected, and will be handled synchronously in process().
-  // Also note that it's fine to call process before a loader is ready to process or
-  // after it has failed; nothing will happen.
-  parse(loader);
   createGpuResources(loader, frameState);
 
   // All resource loaders have been created, so we can begin processing
@@ -691,6 +726,11 @@ function createGpuResources(loader, frameState) {
 
   // The texture loaders hold their own references to the image loaders
   unloadImageLoaders(loader);
+
+  const { structuralMetadata } = loader._components;
+  if (defined(structuralMetadata)) {
+    createMetadataTextures(loader, structuralMetadata, frameState);
+  }
 }
 
 function createInstanceAttributes(loader, instances, frameState) {
@@ -1079,13 +1119,10 @@ function processLoaders(loader, frameState) {
     ready = ready && geometryReady;
   }
 
-  // GPM data replaces the structural metadata when a model has both
-  const metadataLoader =
-    loader._meshPrimitiveGpmLoader ?? loader._structuralMetadataLoader;
-  if (defined(metadataLoader)) {
-    const metadataReady = processMetadata(loader, metadataLoader, frameState);
-    ready = ready && metadataReady;
-  }
+  // Metadata textures are needed for the model to be ready, even when
+  // textures are loaded incrementally
+  const metadataTexturesReady = processMetadataTextures(loader, frameState);
+  ready = ready && metadataTexturesReady;
 
   if (ready) {
     // Geometry requires further processing
@@ -1093,35 +1130,20 @@ function processLoaders(loader, frameState) {
   }
 }
 
-/**
- * Sets the model's structural metadata once it has loaded, and creates its textures.
- *
- * @param {GltfLoader} loader
- * @param {GltfStructuralMetadataLoader|GltfMeshPrimitiveGpmLoader} metadataLoader The loader of the metadata that the model uses.
- * @param {FrameState} frameState
- * @returns {boolean} <code>true</code> once the metadata and its textures are ready.
- * @private
- */
-function processMetadata(loader, metadataLoader, frameState) {
-  const { structuralMetadata, errorMessage } = metadataLoader;
-  if (!defined(structuralMetadata)) {
-    // The metadata is still loading
-    return false;
-  }
+function getMetadataLoader(loader) {
+  // GPM data replaces the structural metadata when a model has both
+  return loader._meshPrimitiveGpmLoader ?? loader._structuralMetadataLoader;
+}
 
-  const components = loader._components;
-  if (!defined(components.structuralMetadata)) {
-    components.structuralMetadata = structuralMetadata;
-    createMetadataTextures(loader, structuralMetadata, frameState);
-  }
-
+function processMetadataTextures(loader, frameState) {
   let ready = true;
   for (const { textureReader, textureLoader } of loader._metadataTextures) {
     let textureReady;
     try {
       textureReady = textureLoader.process(frameState);
     } catch (error) {
-      throw metadataLoader.getError(errorMessage, error);
+      const metadataLoader = getMetadataLoader(loader);
+      throw metadataLoader.getError(metadataLoader.errorMessage, error);
     }
 
     if (textureReady) {
@@ -1164,11 +1186,8 @@ function createMetadataTextures(loader, structuralMetadata, frameState) {
   }
 }
 
-function postProcessGeometry(loader, context) {
-  // Apply post-processing steps on geometry such as
-  // updating attributes for rendering outlines.
+function generateBuffers(loader, context) {
   for (const loadPlan of loader._primitiveLoadPlans.values()) {
-    loadPlan.generateOutlines();
     loadPlan.generateBuffers(context);
     if (loadPlan.needsOutlines) {
       // The glTF loader takes ownership of any buffers generated in the
@@ -1321,7 +1340,6 @@ async function loadAccessorBufferView(
   useQuaternion,
   values,
 ) {
-  // Get the stride now, since the gltfJson may be released during the load
   const byteStride = getAccessorByteStride(loader.gltfJson, accessor);
 
   await bufferViewLoader.load();
@@ -1372,7 +1390,6 @@ function loadAccessorTypedArray(loader, accessor) {
 
   const bufferViewLoader = getBufferViewLoader(loader, accessor.bufferView);
 
-  // Get the stride now, since the gltfJson may be released during the load
   const byteStride = getAccessorByteStride(loader.gltfJson, accessor);
 
   const promise = bufferViewLoader.load().then(() => {
@@ -3406,7 +3423,9 @@ function unloadBufferViewLoaders(loader) {
       ResourceCache.unload(bufferViewLoaders[i]);
   }
   loader._bufferViewLoaders.length = 0;
+}
 
+function unloadDataLoaders(loader) {
   const dataLoaders = loader._dataLoaders;
   for (let i = 0; i < dataLoaders.length; ++i) {
     if (!dataLoaders[i].isDestroyed()) {

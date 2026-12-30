@@ -26,6 +26,7 @@ import {
   GltfLoader,
   GltfTextureLoader,
   GltfVertexBufferLoader,
+  GltfVertexDataLoader,
   InstanceAttributeSemantic,
   JobScheduler,
   MetadataComponentType,
@@ -204,6 +205,90 @@ describe(
         RuntimeError,
         "Failed to load glTF\nFailed to load glTF: https://example.com/model.glb\n404 Not Found",
       );
+    });
+
+    function rejectFetchOf(fileName) {
+      const fetchArrayBuffer = Resource.prototype.fetchArrayBuffer;
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.callFake(function () {
+        if (this.url.includes(fileName)) {
+          return Promise.reject(new Error("404 Not Found"));
+        }
+        return fetchArrayBuffer.call(this);
+      });
+    }
+
+    it("load rejects if accessor values fail to load", async function () {
+      rejectFetchOf("skinAnimation.bin");
+
+      const gltfLoader = new GltfLoader(getOptions(simpleSkin));
+      gltfLoaders.push(gltfLoader);
+
+      await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+        RuntimeError,
+        /^Failed to load glTF\nFailed to load buffer view\nFailed to load external buffer: .*skinAnimation\.bin\n404 Not Found$/,
+      );
+    });
+
+    it("load rejects if structural metadata fails to load", async function () {
+      rejectFetchOf("microcosm-metadata.bin");
+
+      const gltfLoader = new GltfLoader(getOptions(microcosm));
+      gltfLoaders.push(gltfLoader);
+
+      await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+        RuntimeError,
+        /^Failed to load glTF\nFailed to load structural metadata\nFailed to load buffer view\nFailed to load external buffer: .*microcosm-metadata\.bin\n404 Not Found$/,
+      );
+    });
+
+    it("load rejects if the data of an outlined primitive fails to load", async function () {
+      rejectFetchOf("outlines.bin");
+
+      const gltfLoader = new GltfLoader(getOptions(boxWithPrimitiveOutline));
+      gltfLoaders.push(gltfLoader);
+
+      await expectAsync(gltfLoader.load()).toBeRejectedWithError(
+        RuntimeError,
+        /^Failed to load glTF\n[^]*Failed to load external buffer: .*outlines\.bin\n404 Not Found$/,
+      );
+    });
+
+    it("load doesn't load vertex data", async function () {
+      const loadVertexData = spyOn(
+        GltfVertexDataLoader.prototype,
+        "load",
+      ).and.callThrough();
+
+      const gltfLoader = new GltfLoader(getOptions(triangle));
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      const [attribute] =
+        gltfLoader.components.nodes[0].primitives[0].attributes;
+      expect(attribute.vertexDataLoader).toBeInstanceOf(GltfVertexDataLoader);
+      expect(loadVertexData).not.toHaveBeenCalled();
+    });
+
+    it("load sets structural metadata", async function () {
+      const gltfLoader = new GltfLoader(getOptions(microcosm));
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      const { structuralMetadata } = gltfLoader.components;
+      expect(structuralMetadata.getPropertyTable(0)).toBeDefined();
+    });
+
+    it("load generates outlines without creating buffers", async function () {
+      const gltfLoader = new GltfLoader(getOptions(boxWithPrimitiveOutline));
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+
+      const [primitive] = gltfLoader.components.scene.nodes[0].primitives;
+      const { attributes, indices, outlineCoordinates } = primitive;
+      for (const values of [...attributes, indices, outlineCoordinates]) {
+        expect(values.typedArray).toBeDefined();
+        expect(values.buffer).toBeUndefined();
+      }
     });
 
     function getOptions(gltfPath, options) {
@@ -3358,19 +3443,22 @@ describe(
       );
     });
 
-    it("releases glTF JSON after parse", function () {
+    it("releases glTF JSON on the first process call", async function () {
       const destroyGltfJsonLoader = spyOn(
         GltfJsonLoader.prototype,
         "destroy",
       ).and.callThrough();
 
-      const options = {
-        releaseGltfJson: true,
-      };
+      const gltfLoader = new GltfLoader(
+        getOptions(triangle, { releaseGltfJson: true }),
+      );
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
+      expect(gltfLoader.gltfJson).toBeDefined();
+      expect(destroyGltfJsonLoader).not.toHaveBeenCalled();
 
-      return loadGltf(triangle, options).then(function (gltfLoader) {
-        expect(destroyGltfJsonLoader).toHaveBeenCalled();
-      });
+      loaderProcess(gltfLoader, scene);
+      expect(destroyGltfJsonLoader).toHaveBeenCalled();
     });
 
     it("releases glTF JSON after unload", function () {
@@ -4540,27 +4628,27 @@ describe(
         });
       });
 
-      it("throws when loading instanced model for classification", async function () {
-        const options = {
-          loadForClassification: true,
-        };
+      it("load rejects for an instanced model for classification", async function () {
+        const gltfLoader = new GltfLoader(
+          getOptions(boxInstanced, { loadForClassification: true }),
+        );
+        gltfLoaders.push(gltfLoader);
 
-        await expectAsync(
-          loadGltf(boxInstanced, options),
-        ).toBeRejectedWithError(
+        await expectAsync(gltfLoader.load()).toBeRejectedWithError(
           RuntimeError,
           "Failed to load glTF\nModels with the EXT_mesh_gpu_instancing extension cannot be used for classification.",
         );
       });
 
-      it("throws when loading non-triangle mesh for classification", async function () {
-        const options = {
-          loadForClassification: true,
-        };
+      it("load rejects for a non-triangle mesh for classification", async function () {
+        const gltfLoader = new GltfLoader(
+          getOptions(pointCloudWithPropertyAttributes, {
+            loadForClassification: true,
+          }),
+        );
+        gltfLoaders.push(gltfLoader);
 
-        await expectAsync(
-          loadGltf(pointCloudWithPropertyAttributes, options),
-        ).toBeRejectedWithError(
+        await expectAsync(gltfLoader.load()).toBeRejectedWithError(
           RuntimeError,
           "Failed to load glTF\nOnly triangle meshes can be used for classification.",
         );
