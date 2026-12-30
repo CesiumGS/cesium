@@ -269,6 +269,7 @@ class GltfLoader extends ResourceLoader {
     this._failedTextureLoaders = new Set();
     this._bufferViewLoaders = [];
     this._dataLoaders = [];
+    this._imageLoaders = [];
     this._geometryLoaders = [];
     this._geometryCallbacks = [];
     this._structuralMetadataLoader = undefined;
@@ -546,6 +547,7 @@ class GltfLoader extends ResourceLoader {
     this._gltfJsonLoader = undefined;
 
     unloadTextures(this);
+    unloadImageLoaders(this);
     unloadBufferViewLoaders(this);
     unloadGeometry(this);
     unloadGeneratedAttributes(this);
@@ -607,6 +609,7 @@ async function loadResources(loader, frameState) {
   // Also note that it's fine to call process before a loader is ready to process or
   // after it has failed; nothing will happen.
   const promise = parse(loader, frameState);
+  createGpuResources(loader, frameState);
 
   // All resource loaders have been created, so we can begin processing
   loader._state = GltfLoaderState.PROCESSING;
@@ -653,6 +656,93 @@ function getTextureError(gltfLoader, textureErrors) {
 
   error.name = "TextureError";
   return error;
+}
+
+/**
+ * Creates the texture loaders for the textures in the component tree.
+ *
+ * @param {GltfLoader} loader
+ * @param {FrameState} frameState
+ * @private
+ */
+function createGpuResources(loader, frameState) {
+  for (const node of loader._components.nodes) {
+    for (const primitive of node.primitives) {
+      createPrimitiveTextureLoaders(loader, primitive, frameState);
+    }
+  }
+
+  // The texture loaders hold their own references to the image loaders
+  unloadImageLoaders(loader);
+}
+
+function createPrimitiveTextureLoaders(loader, primitive, frameState) {
+  const { material, featureIds } = primitive;
+
+  if (defined(material)) {
+    for (const textureReader of getMaterialTextureReaders(material)) {
+      if (defined(textureReader)) {
+        createTextureLoader(loader, textureReader, frameState);
+      }
+    }
+  }
+
+  for (const featureId of featureIds) {
+    if (featureId instanceof FeatureIdTexture) {
+      createTextureLoader(loader, featureId.textureReader, frameState);
+    }
+  }
+}
+
+/**
+ * Gets the texture readers of a material.
+ *
+ * @param {ModelComponents.Material} material
+ * @returns {Array<ModelComponents.TextureReader|undefined>} The texture readers, with <code>undefined</code> for each texture that the material doesn't have.
+ * @private
+ */
+function getMaterialTextureReaders(material) {
+  const {
+    specularGlossiness,
+    metallicRoughness,
+    specular,
+    anisotropy,
+    clearcoat,
+  } = material;
+
+  return [
+    specularGlossiness?.diffuseTexture,
+    specularGlossiness?.specularGlossinessTexture,
+    metallicRoughness?.baseColorTexture,
+    metallicRoughness?.metallicRoughnessTexture,
+    specular?.specularTexture,
+    specular?.specularColorTexture,
+    anisotropy?.anisotropyTexture,
+    clearcoat?.clearcoatTexture,
+    clearcoat?.clearcoatRoughnessTexture,
+    clearcoat?.clearcoatNormalTexture,
+    material.emissiveTexture,
+    material.normalTexture,
+    material.occlusionTexture,
+  ];
+}
+
+function createTextureLoader(loader, textureReader, frameState) {
+  const textureLoader = ResourceCache.getTextureLoader({
+    imageLoader: textureReader.imageLoader,
+    textureReader: textureReader,
+    frameState: frameState,
+    asynchronous: loader._asynchronous,
+  });
+
+  const index = loader._textureLoaders.length;
+  loader._textureLoaders.push(textureLoader);
+  // This can only execute once textureLoader.process() has run and returns true
+  // Save this finish callback by the loader index so it can be called
+  // in process().
+  loader._textureCallbacks[index] = () => {
+    textureReader.texture = textureLoader.texture;
+  };
 }
 
 function processLoaders(loader, frameState) {
@@ -1605,7 +1695,6 @@ function loadIndices(
 function loadTexture(
   loader,
   textureInfo,
-  frameState,
   minificationFilterOverride,
   magnificationFilterOverride,
 ) {
@@ -1635,24 +1724,8 @@ function loadTexture(
     baseResource: loader._baseResource,
   });
 
-  const textureLoader = ResourceCache.getTextureLoader({
-    imageLoader: imageLoader,
-    textureReader: textureReader,
-    frameState: frameState,
-    asynchronous: loader._asynchronous,
-  });
-
-  // The texture loader holds its own reference to the image loader
-  ResourceCache.unload(imageLoader);
-
-  const index = loader._textureLoaders.length;
-  loader._textureLoaders.push(textureLoader);
-  // This can only execute once textureLoader.process() has run and returns true
-  // Save this finish callback by the loader index so it can be called
-  // in process().
-  loader._textureCallbacks[index] = () => {
-    textureReader.texture = textureLoader.texture;
-  };
+  textureReader.imageLoader = imageLoader;
+  loader._imageLoaders.push(imageLoader);
 
   return textureReader;
 }
@@ -1661,11 +1734,10 @@ function loadTexture(
  * Load textures and parse factors for the KHR_materials_pbrSpecularGlossiness extension
  * @param {GltfLoader} loader
  * @param {object} specularGlossinessInfo The contents of the KHR_materials_pbrSpecularGlossiness extension in the parsed glTF JSON
- * @param {FrameState} frameState
  * @returns {ModelComponents.SpecularGlossiness}
  * @private
  */
-function loadSpecularGlossiness(loader, specularGlossinessInfo, frameState) {
+function loadSpecularGlossiness(loader, specularGlossinessInfo) {
   const {
     diffuseTexture,
     specularGlossinessTexture,
@@ -1676,17 +1748,12 @@ function loadSpecularGlossiness(loader, specularGlossinessInfo, frameState) {
 
   const specularGlossiness = new SpecularGlossiness();
   if (defined(diffuseTexture)) {
-    specularGlossiness.diffuseTexture = loadTexture(
-      loader,
-      diffuseTexture,
-      frameState,
-    );
+    specularGlossiness.diffuseTexture = loadTexture(loader, diffuseTexture);
   }
   if (defined(specularGlossinessTexture)) {
     specularGlossiness.specularGlossinessTexture = loadTexture(
       loader,
       specularGlossinessTexture,
-      frameState,
     );
   }
   specularGlossiness.diffuseFactor = fromArray(Cartesian4, diffuseFactor);
@@ -1700,11 +1767,10 @@ function loadSpecularGlossiness(loader, specularGlossinessInfo, frameState) {
  * Load textures and parse factors for a metallic-roughness PBR model in a glTF material
  * @param {GltfLoader} loader
  * @param {object} metallicRoughnessInfo The contents of a pbrMetallicRoughness property in the parsed glTF JSON
- * @param {FrameState} frameState
  * @returns {ModelComponents.MetallicRoughness}
  * @private
  */
-function loadMetallicRoughness(loader, metallicRoughnessInfo, frameState) {
+function loadMetallicRoughness(loader, metallicRoughnessInfo) {
   const {
     baseColorTexture,
     metallicRoughnessTexture,
@@ -1715,17 +1781,12 @@ function loadMetallicRoughness(loader, metallicRoughnessInfo, frameState) {
 
   const metallicRoughness = new MetallicRoughness();
   if (defined(baseColorTexture)) {
-    metallicRoughness.baseColorTexture = loadTexture(
-      loader,
-      baseColorTexture,
-      frameState,
-    );
+    metallicRoughness.baseColorTexture = loadTexture(loader, baseColorTexture);
   }
   if (defined(metallicRoughnessTexture)) {
     metallicRoughness.metallicRoughnessTexture = loadTexture(
       loader,
       metallicRoughnessTexture,
-      frameState,
     );
   }
   metallicRoughness.baseColorFactor = fromArray(Cartesian4, baseColorFactor);
@@ -1735,7 +1796,7 @@ function loadMetallicRoughness(loader, metallicRoughnessInfo, frameState) {
   return metallicRoughness;
 }
 
-function loadSpecular(loader, specularInfo, frameState) {
+function loadSpecular(loader, specularInfo) {
   const {
     specularFactor,
     specularTexture,
@@ -1745,14 +1806,10 @@ function loadSpecular(loader, specularInfo, frameState) {
 
   const specular = new Specular();
   if (defined(specularTexture)) {
-    specular.specularTexture = loadTexture(loader, specularTexture, frameState);
+    specular.specularTexture = loadTexture(loader, specularTexture);
   }
   if (defined(specularColorTexture)) {
-    specular.specularColorTexture = loadTexture(
-      loader,
-      specularColorTexture,
-      frameState,
-    );
+    specular.specularColorTexture = loadTexture(loader, specularColorTexture);
   }
   specular.specularFactor = specularFactor;
   specular.specularColorFactor = fromArray(Cartesian3, specularColorFactor);
@@ -1760,7 +1817,7 @@ function loadSpecular(loader, specularInfo, frameState) {
   return specular;
 }
 
-function loadAnisotropy(loader, anisotropyInfo, frameState) {
+function loadAnisotropy(loader, anisotropyInfo) {
   const {
     anisotropyStrength = Anisotropy.DEFAULT_ANISOTROPY_STRENGTH,
     anisotropyRotation = Anisotropy.DEFAULT_ANISOTROPY_ROTATION,
@@ -1769,11 +1826,7 @@ function loadAnisotropy(loader, anisotropyInfo, frameState) {
 
   const anisotropy = new Anisotropy();
   if (defined(anisotropyTexture)) {
-    anisotropy.anisotropyTexture = loadTexture(
-      loader,
-      anisotropyTexture,
-      frameState,
-    );
+    anisotropy.anisotropyTexture = loadTexture(loader, anisotropyTexture);
   }
   anisotropy.anisotropyStrength = anisotropyStrength;
   anisotropy.anisotropyRotation = anisotropyRotation;
@@ -1781,7 +1834,7 @@ function loadAnisotropy(loader, anisotropyInfo, frameState) {
   return anisotropy;
 }
 
-function loadClearcoat(loader, clearcoatInfo, frameState) {
+function loadClearcoat(loader, clearcoatInfo) {
   const {
     clearcoatFactor = Clearcoat.DEFAULT_CLEARCOAT_FACTOR,
     clearcoatTexture,
@@ -1792,24 +1845,18 @@ function loadClearcoat(loader, clearcoatInfo, frameState) {
 
   const clearcoat = new Clearcoat();
   if (defined(clearcoatTexture)) {
-    clearcoat.clearcoatTexture = loadTexture(
-      loader,
-      clearcoatTexture,
-      frameState,
-    );
+    clearcoat.clearcoatTexture = loadTexture(loader, clearcoatTexture);
   }
   if (defined(clearcoatRoughnessTexture)) {
     clearcoat.clearcoatRoughnessTexture = loadTexture(
       loader,
       clearcoatRoughnessTexture,
-      frameState,
     );
   }
   if (defined(clearcoatNormalTexture)) {
     clearcoat.clearcoatNormalTexture = loadTexture(
       loader,
       clearcoatNormalTexture,
-      frameState,
     );
   }
   clearcoat.clearcoatFactor = clearcoatFactor;
@@ -1868,11 +1915,10 @@ function loadLineStyle(lineStyleInfo) {
  *
  * @param {GltfLoader} loader
  * @param {object} gltfMaterial An entry from the <code>.materials</code> array in the glTF JSON
- * @param {FrameState} frameState
  * @returns {ModelComponents.Material}
  * @private
  */
-function loadMaterial(loader, gltfMaterial, frameState) {
+function loadMaterial(loader, gltfMaterial) {
   const material = new Material();
 
   const extensions = gltfMaterial.extensions ?? Frozen.EMPTY_OBJECT;
@@ -1890,24 +1936,22 @@ function loadMaterial(loader, gltfMaterial, frameState) {
     material.specularGlossiness = loadSpecularGlossiness(
       loader,
       pbrSpecularGlossiness,
-      frameState,
     );
   } else {
     if (defined(pbrMetallicRoughness)) {
       material.metallicRoughness = loadMetallicRoughness(
         loader,
         pbrMetallicRoughness,
-        frameState,
       );
     }
     if (defined(pbrSpecular) && !material.unlit) {
-      material.specular = loadSpecular(loader, pbrSpecular, frameState);
+      material.specular = loadSpecular(loader, pbrSpecular);
     }
     if (defined(pbrAnisotropy) && !material.unlit) {
-      material.anisotropy = loadAnisotropy(loader, pbrAnisotropy, frameState);
+      material.anisotropy = loadAnisotropy(loader, pbrAnisotropy);
     }
     if (defined(pbrClearcoat) && !material.unlit) {
-      material.clearcoat = loadClearcoat(loader, pbrClearcoat, frameState);
+      material.clearcoat = loadClearcoat(loader, pbrClearcoat);
     }
   }
 
@@ -1916,22 +1960,16 @@ function loadMaterial(loader, gltfMaterial, frameState) {
     material.emissiveTexture = loadTexture(
       loader,
       gltfMaterial.emissiveTexture,
-      frameState,
     );
   }
   // Normals aren't used for classification, so don't load the normal texture.
   if (defined(gltfMaterial.normalTexture) && !loader._loadForClassification) {
-    material.normalTexture = loadTexture(
-      loader,
-      gltfMaterial.normalTexture,
-      frameState,
-    );
+    material.normalTexture = loadTexture(loader, gltfMaterial.normalTexture);
   }
   if (defined(gltfMaterial.occlusionTexture)) {
     material.occlusionTexture = loadTexture(
       loader,
       gltfMaterial.occlusionTexture,
-      frameState,
     );
   }
   material.emissiveFactor = fromArray(Cartesian3, gltfMaterial.emissiveFactor);
@@ -2030,12 +2068,7 @@ function loadFeatureIdImplicitRangeLegacy(
 }
 
 // for EXT_mesh_features
-function loadFeatureIdTexture(
-  loader,
-  gltfFeatureIdTexture,
-  frameState,
-  positionalLabel,
-) {
+function loadFeatureIdTexture(loader, gltfFeatureIdTexture, positionalLabel) {
   const featureIdTexture = new FeatureIdTexture();
 
   featureIdTexture.featureCount = gltfFeatureIdTexture.featureCount;
@@ -2048,7 +2081,6 @@ function loadFeatureIdTexture(
   featureIdTexture.textureReader = loadTexture(
     loader,
     textureInfo,
-    frameState,
     // Feature ID textures require nearest sampling. Only the filters are
     // overridden so the wrap modes declared by the glTF are preserved.
     TextureMinificationFilter.NEAREST,
@@ -2074,7 +2106,6 @@ function loadFeatureIdTextureLegacy(
   loader,
   gltfFeatureIdTexture,
   featureTableId,
-  frameState,
   featureCount,
   positionalLabel,
 ) {
@@ -2086,7 +2117,6 @@ function loadFeatureIdTextureLegacy(
   featureIdTexture.textureReader = loadTexture(
     loader,
     textureInfo,
-    frameState,
     // Feature ID textures require nearest sampling. Only the filters are
     // overridden so the wrap modes declared by the glTF are preserved.
     TextureMinificationFilter.NEAREST,
@@ -2308,7 +2338,6 @@ function loadPrimitive(loader, gltfPrimitive, hasInstances, frameState) {
     primitive.material = loadMaterial(
       loader,
       loader.gltfJson.materials[materialId],
-      frameState,
     );
   }
 
@@ -2442,14 +2471,9 @@ function loadPrimitive(loader, gltfPrimitive, hasInstances, frameState) {
 
   // Load feature Ids
   if (defined(meshFeatures)) {
-    loadPrimitiveFeatures(loader, primitive, meshFeatures, frameState);
+    loadPrimitiveFeatures(loader, primitive, meshFeatures);
   } else if (hasFeatureMetadataLegacy) {
-    loadPrimitiveFeaturesLegacy(
-      loader,
-      primitive,
-      featureMetadataLegacy,
-      frameState,
-    );
+    loadPrimitiveFeaturesLegacy(loader, primitive, featureMetadataLegacy);
   }
 
   // Load structural metadata
@@ -2591,12 +2615,7 @@ function loadMeshVectorExtension(loader, meshVectorExtension) {
 }
 
 // For EXT_mesh_features
-function loadPrimitiveFeatures(
-  loader,
-  primitive,
-  meshFeaturesExtension,
-  frameState,
-) {
+function loadPrimitiveFeatures(loader, primitive, meshFeaturesExtension) {
   let featureIdsArray;
   if (
     defined(meshFeaturesExtension) &&
@@ -2613,12 +2632,7 @@ function loadPrimitiveFeatures(
 
     let featureIdComponent;
     if (defined(featureIds.texture)) {
-      featureIdComponent = loadFeatureIdTexture(
-        loader,
-        featureIds,
-        frameState,
-        label,
-      );
+      featureIdComponent = loadFeatureIdTexture(loader, featureIds, label);
     } else if (defined(featureIds.attribute)) {
       featureIdComponent = loadFeatureIdAttribute(featureIds, label);
     } else {
@@ -2632,12 +2646,7 @@ function loadPrimitiveFeatures(
 }
 
 // For EXT_feature_metadata
-function loadPrimitiveFeaturesLegacy(
-  loader,
-  primitive,
-  metadataExtension,
-  frameState,
-) {
+function loadPrimitiveFeaturesLegacy(loader, primitive, metadataExtension) {
   // For looking up the featureCount for each set of feature IDs
   const { featureTables } = loader.gltfJson.extensions.EXT_feature_metadata;
 
@@ -2691,7 +2700,6 @@ function loadPrimitiveFeaturesLegacy(
         loader,
         featureIdTexture,
         propertyTableId,
-        frameState,
         featureCount,
         featureIdLabel,
       );
@@ -3302,6 +3310,15 @@ function unloadTextures(loader) {
   }
   loader._textureLoaders.length = 0;
   loader._failedTextureLoaders.clear();
+}
+
+function unloadImageLoaders(loader) {
+  for (const imageLoader of loader._imageLoaders) {
+    if (!imageLoader.isDestroyed()) {
+      ResourceCache.unload(imageLoader);
+    }
+  }
+  loader._imageLoaders.length = 0;
 }
 
 function unloadBufferViewLoaders(loader) {

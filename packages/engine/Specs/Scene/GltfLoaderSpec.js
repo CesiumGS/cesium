@@ -4297,6 +4297,29 @@ describe(
       });
     });
 
+    it("releases image loaders if parsing fails", async function () {
+      function usePoints(gltf) {
+        gltf.meshes[0].primitives[0].mode = PrimitiveType.POINTS;
+      }
+      const getImageLoader = spyOn(
+        ResourceCache,
+        "getImageLoader",
+      ).and.callThrough();
+
+      // Classification fails for points, after their material is parsed
+      await expectAsync(
+        loadModifiedGltfAndTest(
+          boxTextured,
+          { loadForClassification: true },
+          usePoints,
+        ),
+      ).toBeRejectedWithError(RuntimeError);
+
+      expect(getImageLoader).toHaveBeenCalledTimes(1);
+      const imageLoader = getImageLoader.calls.first().returnValue;
+      expect(imageLoader.isDestroyed()).toBe(true);
+    });
+
     describe("loadForClassification", function () {
       it("loads model without feature IDs for classification", function () {
         const options = {
