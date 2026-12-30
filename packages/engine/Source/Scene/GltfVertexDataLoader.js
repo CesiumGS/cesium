@@ -278,13 +278,16 @@ function getPackedTypedArray(accessor, byteStride, bufferViewTypedArray) {
   const componentsLength = count * componentCount;
 
   if (byteStride === defaultByteStride) {
-    // Copy the typed array and let the underlying ArrayBuffer be freed
-    bufferViewTypedArray = new Uint8Array(bufferViewTypedArray);
+    // Copy only the accessor's values, and let the underlying ArrayBuffer be freed
+    const accessorBytes = bufferViewTypedArray.slice(
+      byteOffset,
+      byteOffset + componentsLength * componentByteLength,
+    );
     // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
     return ComponentDatatype.createArrayBufferView(
       componentType,
-      bufferViewTypedArray.buffer,
-      bufferViewTypedArray.byteOffset + byteOffset,
+      accessorBytes.buffer,
+      0,
       componentsLength,
     );
   }

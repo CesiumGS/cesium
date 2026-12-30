@@ -404,6 +404,54 @@ describe("Scene/GltfIndexDataLoader", function () {
     expect(indexDataLoader.typedArray).toBe(decodedIndices);
   });
 
+  it("gets a copy of the indices from a buffer view", async function () {
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(arrayBuffer),
+    );
+
+    const indexDataLoader = new GltfIndexDataLoader({
+      resourceCache: ResourceCache,
+      gltf: gltfUncompressed,
+      accessorId: 3,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+    });
+
+    await indexDataLoader.load();
+
+    const packedIndices = indexDataLoader.getPackedTypedArray();
+    expect(packedIndices).toEqual(indicesUint16);
+    // Only the indices are copied, not the whole glTF buffer
+    expect(packedIndices.buffer).not.toBe(arrayBuffer);
+    expect(packedIndices.buffer.byteLength).toBe(indicesUint16.byteLength);
+  });
+
+  it("gets a copy of the indices from draco", async function () {
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(arrayBuffer),
+    );
+
+    spyOn(DracoLoader, "decodeBufferView").and.returnValue(
+      Promise.resolve(decodeDracoResults),
+    );
+
+    const indexDataLoader = new GltfIndexDataLoader({
+      resourceCache: ResourceCache,
+      gltf: gltfDraco,
+      accessorId: 2,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+      primitive: primitive,
+      draco: dracoExtension,
+    });
+
+    await indexDataLoader.load();
+
+    const packedIndices = indexDataLoader.getPackedTypedArray();
+    expect(packedIndices).toEqual(decodedIndices);
+    expect(packedIndices.buffer).not.toBe(decodedIndices.buffer);
+  });
+
   it("uses the decoded data's type instead of the accessor component type", async function () {
     spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
       Promise.resolve(arrayBuffer),

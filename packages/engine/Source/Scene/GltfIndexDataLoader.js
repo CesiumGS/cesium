@@ -126,6 +126,17 @@ class GltfIndexDataLoader extends ResourceLoader {
   }
 
   /**
+   * Gets a copy of the indices, which can be modified, and doesn't keep the
+   * glTF buffer in memory. The loader must be loaded.
+   *
+   * @returns {Uint8Array|Uint16Array|Uint32Array} The copied indices.
+   * @ignore
+   */
+  getPackedTypedArray() {
+    return this._typedArray.slice();
+  }
+
+  /**
    * Loads the resource.
    * @returns {Promise<GltfIndexDataLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @ignore

@@ -248,15 +248,11 @@ describe(
         expectedLength +=
           gpuResources.getVertexBuffer(normalAttribute).sizeInBytes;
 
-        // A CPU copy of the positions is made. It's a view into a copy of the
-        // buffer view, which also holds the normals, so the whole copy is
-        // counted.
+        // A CPU copy of the positions is made, without the normals
         expect(gpuResources.getTypedArray(normalAttribute)).toBeUndefined();
         const positions = gpuResources.getTypedArray(positionAttribute);
-        expect(positions.buffer.byteLength).toBeGreaterThan(
-          positions.byteLength,
-        );
-        expectedLength += positions.buffer.byteLength;
+        expect(positions.buffer.byteLength).toBe(positions.byteLength);
+        expectedLength += positions.byteLength;
 
         // Texture coordinates
         expectedLength +=

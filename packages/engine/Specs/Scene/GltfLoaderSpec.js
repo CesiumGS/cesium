@@ -21,6 +21,7 @@ import {
   Axis,
   GltfStructuralMetadataLoader,
   GltfIndexBufferLoader,
+  GltfIndexDataLoader,
   GltfJsonLoader,
   GltfLoader,
   GltfTextureLoader,
@@ -4627,6 +4628,27 @@ describe(
           expect(outlineCoordinates.typedArray).not.toBeDefined();
         },
       );
+    });
+
+    it("doesn't change the data loader's indices when generating outlines", async function () {
+      let loaderIndices;
+      let originalIndices;
+      const load = GltfIndexDataLoader.prototype.load;
+      spyOn(GltfIndexDataLoader.prototype, "load").and.callFake(
+        async function () {
+          await load.call(this);
+          loaderIndices = this.typedArray;
+          originalIndices = loaderIndices.slice();
+          return this;
+        },
+      );
+
+      const gltfLoader = await loadGltf(boxWithPrimitiveOutlineSharedVertices);
+
+      // Vertices were added, so the primitive's indices changed
+      const [primitive] = gltfLoader.components.scene.nodes[0].primitives;
+      expect(primitive.outlineCoordinates.count).toBe(16);
+      expect(loaderIndices).toEqual(originalIndices);
     });
 
     it("does not load CESIUM_primitive_outline if loadPrimitiveOutline is false", function () {

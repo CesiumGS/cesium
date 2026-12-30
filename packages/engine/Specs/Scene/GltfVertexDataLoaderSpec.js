@@ -584,6 +584,39 @@ describe("Scene/GltfVertexDataLoader", function () {
       type: AttributeType.VEC3,
     });
     expect(packedNormals).toEqual(normals);
+    // Only the normals are copied, not the whole glTF buffer
+    expect(packedNormals.buffer).not.toBe(arrayBuffer);
+    expect(packedNormals.buffer.byteLength).toBe(normals.byteLength);
+  });
+
+  it("gets packed values from part of a buffer view", async function () {
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(arrayBuffer),
+    );
+
+    const vertexDataLoader = new GltfVertexDataLoader({
+      resourceCache: ResourceCache,
+      gltf: {
+        buffers: [{ uri: "external.bin", byteLength: 78 }],
+        bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 72 }],
+      },
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+      bufferViewId: 0,
+    });
+
+    await vertexDataLoader.load();
+
+    const packedNormals = vertexDataLoader.getPackedTypedArray({
+      byteOffset: 36,
+      byteStride: 12,
+      componentDatatype: ComponentDatatype.FLOAT,
+      count: 3,
+      type: AttributeType.VEC3,
+    });
+    expect(packedNormals).toEqual(normals);
+    // Only the normals are copied, not the whole buffer view
+    expect(packedNormals.buffer.byteLength).toBe(normals.byteLength);
   });
 
   it("gets packed values from an interleaved buffer view", async function () {

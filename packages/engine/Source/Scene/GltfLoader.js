@@ -1505,7 +1505,7 @@ async function loadIndicesTypedArray(loader, indices, indexDataLoader) {
   }
 
   indices.indexDatatype = indexDataLoader.indexDatatype;
-  indices.typedArray = indexDataLoader.typedArray;
+  indices.typedArray = indexDataLoader.getPackedTypedArray();
 }
 
 function loadIndices(
