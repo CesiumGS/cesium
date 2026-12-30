@@ -329,6 +329,9 @@ MetadataTableProperty.prototype.get = function (index) {
   value = this._classProperty.handleNoData(value);
   if (!defined(value)) {
     value = this._classProperty.default;
+    if (!defined(value)) {
+      return undefined;
+    }
     return this._classProperty.unpackVectorAndMatrixTypes(value);
   }
 
