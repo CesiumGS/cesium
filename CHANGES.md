@@ -36,6 +36,7 @@
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
 - Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
 - Fixed draped vectors flickering on terrain tiles as they first appear, such as when zooming over a vector tileset. [#14209](https://github.com/CesiumGS/cesium/pull/14209)
+- Fixed a memory leak when texture uniforms of a `CustomShader` are updated while the tileset is hidden. [#12676](https://github.com/CesiumGS/cesium/issues/12676)
 
 ## 1.148.1 - 2026-12-02
 
