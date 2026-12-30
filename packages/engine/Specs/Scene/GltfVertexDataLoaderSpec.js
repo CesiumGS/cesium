@@ -1,4 +1,9 @@
-import { Cartesian3, ComponentDatatype, RuntimeError } from "@cesium/core";
+import {
+  AttributeType,
+  Cartesian3,
+  ComponentDatatype,
+  RuntimeError,
+} from "@cesium/core";
 import {
   DracoLoader,
   GltfBufferViewLoader,
@@ -553,6 +558,109 @@ describe("Scene/GltfVertexDataLoader", function () {
     expect(quantization.componentDatatype).toBe(
       ComponentDatatype.UNSIGNED_BYTE,
     );
+  });
+
+  it("gets packed values from a buffer view", async function () {
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(arrayBuffer),
+    );
+
+    const vertexDataLoader = new GltfVertexDataLoader({
+      resourceCache: ResourceCache,
+      gltf: gltfUncompressed,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+      bufferViewId: 1,
+      accessorId: 1,
+    });
+
+    await vertexDataLoader.load();
+
+    const packedNormals = vertexDataLoader.getPackedTypedArray({
+      byteOffset: 0,
+      byteStride: 12,
+      componentDatatype: ComponentDatatype.FLOAT,
+      count: 3,
+      type: AttributeType.VEC3,
+    });
+    expect(packedNormals).toEqual(normals);
+  });
+
+  it("gets packed values from an interleaved buffer view", async function () {
+    const interleaved = new Float32Array(18);
+    for (let i = 0; i < 3; i++) {
+      interleaved.set(positions.subarray(i * 3, i * 3 + 3), i * 6);
+      interleaved.set(normals.subarray(i * 3, i * 3 + 3), i * 6 + 3);
+    }
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(interleaved.buffer),
+    );
+
+    const vertexDataLoader = new GltfVertexDataLoader({
+      resourceCache: ResourceCache,
+      gltf: {
+        buffers: [{ uri: "external.bin", byteLength: 72 }],
+        bufferViews: [
+          { buffer: 0, byteOffset: 0, byteLength: 72, byteStride: 24 },
+        ],
+      },
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+      bufferViewId: 0,
+    });
+
+    await vertexDataLoader.load();
+
+    const packedPositions = vertexDataLoader.getPackedTypedArray({
+      byteOffset: 0,
+      byteStride: 24,
+      componentDatatype: ComponentDatatype.FLOAT,
+      count: 3,
+      type: AttributeType.VEC3,
+    });
+    expect(packedPositions).toEqual(positions);
+
+    const packedNormals = vertexDataLoader.getPackedTypedArray({
+      byteOffset: 12,
+      byteStride: 24,
+      componentDatatype: ComponentDatatype.FLOAT,
+      count: 3,
+      type: AttributeType.VEC3,
+    });
+    expect(packedNormals).toEqual(normals);
+  });
+
+  it("gets packed values from draco", async function () {
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+      Promise.resolve(arrayBuffer),
+    );
+
+    spyOn(DracoLoader, "decodeBufferView").and.returnValue(
+      Promise.resolve(decodeDracoResults),
+    );
+
+    const vertexDataLoader = new GltfVertexDataLoader({
+      resourceCache: ResourceCache,
+      gltf: gltfDraco,
+      gltfResource: gltfResource,
+      baseResource: gltfResource,
+      primitive: primitive,
+      draco: dracoExtension,
+      attributeSemantic: "POSITION",
+      accessorId: 0,
+    });
+
+    await vertexDataLoader.load();
+
+    // The attribute has the datatype of the dequantized values
+    const packedPositions = vertexDataLoader.getPackedTypedArray({
+      byteOffset: 0,
+      byteStride: undefined,
+      componentDatatype: ComponentDatatype.FLOAT,
+      count: 3,
+      type: AttributeType.VEC3,
+    });
+    expect(packedPositions).toBe(decodedPositions);
   });
 
   it("destroys vertex data loaded from buffer view", async function () {

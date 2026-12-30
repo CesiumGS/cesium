@@ -14,11 +14,7 @@ import {
   defined,
   oneTimeWarning,
 } from "@cesium/core";
-import {
-  getAccessorByteStride,
-  getComponentReader,
-  numberOfComponentsForType,
-} from "@cesium/gltf";
+import { getAccessorByteStride } from "@cesium/gltf";
 import ArticulationStageType from "../Core/ArticulationStageType.js";
 import Credit from "../Core/Credit.js";
 import TextureMagnificationFilter from "../Renderer/TextureMagnificationFilter.js";
@@ -26,6 +22,7 @@ import TextureMinificationFilter from "../Renderer/TextureMinificationFilter.js"
 import GltfStructuralMetadataLoader from "./GltfStructuralMetadataLoader.js";
 import createTextureForPropertyTable from "./createTextureForPropertyTable.js";
 import { isSpzSemantic } from "./GltfSpzLoader.js";
+import { getPackedTypedArray } from "./GltfVertexDataLoader.js";
 import Axis from "./Axis.js";
 import GltfLoaderUtil from "./GltfLoaderUtil.js";
 import hasExtension from "./hasExtension.js";
@@ -871,47 +868,6 @@ function getBufferViewLoader(loader, bufferViewId) {
   return bufferViewLoader;
 }
 
-function getPackedTypedArray(accessor, byteStride, bufferViewTypedArray) {
-  let byteOffset = accessor.byteOffset;
-  const count = accessor.count;
-  const componentCount = numberOfComponentsForType(accessor.type);
-  const componentType = accessor.componentType;
-  const componentByteLength = ComponentDatatype.getSizeInBytes(componentType);
-  const defaultByteStride = componentByteLength * componentCount;
-  const componentsLength = count * componentCount;
-
-  if (byteStride === defaultByteStride) {
-    // Copy the typed array and let the underlying ArrayBuffer be freed
-    bufferViewTypedArray = new Uint8Array(bufferViewTypedArray);
-    return ComponentDatatype.createArrayBufferView(
-      componentType,
-      bufferViewTypedArray.buffer,
-      bufferViewTypedArray.byteOffset + byteOffset,
-      componentsLength,
-    );
-  }
-
-  const accessorTypedArray = ComponentDatatype.createTypedArray(
-    componentType,
-    componentsLength,
-  );
-
-  const dataView = new DataView(bufferViewTypedArray.buffer);
-  const components = new Array(componentCount);
-  const componentReader = getComponentReader(accessor.componentType);
-  byteOffset = bufferViewTypedArray.byteOffset + byteOffset;
-
-  for (let i = 0; i < count; ++i) {
-    componentReader(dataView, byteOffset, componentCount, components);
-    for (let j = 0; j < componentCount; ++j) {
-      accessorTypedArray[i * componentCount + j] = components[j];
-    }
-    byteOffset += byteStride;
-  }
-
-  return accessorTypedArray;
-}
-
 function loadDefaultAccessorValues(accessor, values) {
   const accessorType = accessor.type;
   if (accessorType === AttributeType.SCALAR) {
@@ -1246,11 +1202,11 @@ function isClassificationAttribute(attributeSemantic) {
 
 function finalizeDracoAttribute(attribute, vertexDataLoader) {
   attribute.quantization = vertexDataLoader.quantization;
-  attribute.typedArray = vertexDataLoader.typedArray;
+  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
 }
 
 function finalizeSpzAttribute(attribute, vertexDataLoader) {
-  attribute.typedArray = vertexDataLoader.typedArray;
+  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
 
   if (attribute.semantic === VertexAttributeSemantic.POSITION) {
     const findMinMaxXY = (flatArray) => {
@@ -1284,13 +1240,8 @@ function finalizeSpzAttribute(attribute, vertexDataLoader) {
   }
 }
 
-function finalizeAttribute(accessor, attribute, vertexDataLoader, loadBuffer) {
-  const bufferViewTypedArray = vertexDataLoader.typedArray;
-  attribute.typedArray = getPackedTypedArray(
-    accessor,
-    attribute.byteStride,
-    bufferViewTypedArray,
-  );
+function finalizeAttribute(attribute, vertexDataLoader, loadBuffer) {
+  attribute.typedArray = vertexDataLoader.getPackedTypedArray(attribute);
 
   if (!loadBuffer) {
     // If the buffer isn't loaded, then the accessor's byteOffset and
@@ -1400,7 +1351,7 @@ function loadAttribute(
       } else if (isSpz) {
         finalizeSpzAttribute(attribute, vertexDataLoader);
       } else {
-        finalizeAttribute(accessor, attribute, vertexDataLoader, loadBuffer);
+        finalizeAttribute(attribute, vertexDataLoader, loadBuffer);
       }
     });
     loader._loaderPromises.push(promise);

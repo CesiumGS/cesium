@@ -1,13 +1,20 @@
 // @ts-check
 
-import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
+import {
+  Check,
+  ComponentDatatype,
+  DeveloperError,
+  Frozen,
+  defined,
+} from "@cesium/core";
+import { getComponentReader, numberOfComponentsForType } from "@cesium/gltf";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 
 /** @import { TypedArray } from "@cesium/core"; */
 /** @import { Gltf2, KHR_draco_mesh_compression, KHR_gaussian_splatting_compression_spz_2 } from "@cesium/gltf"; */
 /** @import Resource from "../Core/Resource.js"; */
-/** @import { Quantization } from "./ModelComponents.js"; */
+/** @import { Attribute, Quantization } from "./ModelComponents.js"; */
 /** @import ResourceCache from "./ResourceCache.js"; */
 
 /**
@@ -176,6 +183,29 @@ class GltfVertexDataLoader extends ResourceLoader {
   }
 
   /**
+   * Gets the values of an attribute as a tightly packed typed array. The
+   * loader must be loaded. Values from a buffer view are copied. Decoded Draco
+   * and SPZ values are already packed, so they are returned as they are.
+   *
+   * @param {Attribute} attribute An attribute whose values are in this loader.
+   * @returns {TypedArray} The packed values.
+   * @ignore
+   */
+  getPackedTypedArray(attribute) {
+    if (!defined(this._bufferViewLoader)) {
+      return this._typedArray;
+    }
+
+    const { byteOffset, byteStride, componentDatatype, count, type } =
+      attribute;
+    return getPackedTypedArray(
+      { byteOffset, componentType: componentDatatype, count, type },
+      byteStride,
+      /** @type {Uint8Array} */ (this._typedArray),
+    );
+  }
+
+  /**
    * Loads the resource.
    * @returns {Promise<GltfVertexDataLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @ignore
@@ -226,6 +256,59 @@ class GltfVertexDataLoader extends ResourceLoader {
     this._spzLoader = undefined;
     this._typedArray = undefined;
   }
+}
+
+/**
+ * Copies the values of an accessor into a tightly packed typed array.
+ *
+ * @param {Gltf2.Accessor} accessor The accessor.
+ * @param {number} byteStride The number of bytes from the start of one element to the start of the next.
+ * @param {Uint8Array} bufferViewTypedArray The bytes of the accessor's buffer view.
+ * @returns {TypedArray} The packed values.
+ * @private
+ */
+function getPackedTypedArray(accessor, byteStride, bufferViewTypedArray) {
+  let byteOffset = accessor.byteOffset;
+  const count = accessor.count;
+  const componentCount = numberOfComponentsForType(accessor.type);
+  const componentType = accessor.componentType;
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+  const componentByteLength = ComponentDatatype.getSizeInBytes(componentType);
+  const defaultByteStride = componentByteLength * componentCount;
+  const componentsLength = count * componentCount;
+
+  if (byteStride === defaultByteStride) {
+    // Copy the typed array and let the underlying ArrayBuffer be freed
+    bufferViewTypedArray = new Uint8Array(bufferViewTypedArray);
+    // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+    return ComponentDatatype.createArrayBufferView(
+      componentType,
+      bufferViewTypedArray.buffer,
+      bufferViewTypedArray.byteOffset + byteOffset,
+      componentsLength,
+    );
+  }
+
+  // @ts-expect-error https://github.com/CesiumGS/cesium/issues/13420
+  const accessorTypedArray = ComponentDatatype.createTypedArray(
+    componentType,
+    componentsLength,
+  );
+
+  const dataView = new DataView(bufferViewTypedArray.buffer);
+  const components = new Array(componentCount);
+  const componentReader = getComponentReader(accessor.componentType);
+  byteOffset = bufferViewTypedArray.byteOffset + byteOffset;
+
+  for (let i = 0; i < count; ++i) {
+    componentReader(dataView, byteOffset, componentCount, components);
+    for (let j = 0; j < componentCount; ++j) {
+      accessorTypedArray[i * componentCount + j] = components[j];
+    }
+    byteOffset += byteStride;
+  }
+
+  return accessorTypedArray;
 }
 
 /**
@@ -358,4 +441,5 @@ function handleError(vertexDataLoader, error) {
   throw vertexDataLoader.getError(errorMessage, error);
 }
 
+export { getPackedTypedArray };
 export default GltfVertexDataLoader;
