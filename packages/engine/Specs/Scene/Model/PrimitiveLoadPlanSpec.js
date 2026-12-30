@@ -140,16 +140,16 @@ describe(
       expect(loadPlan.indicesPlan).not.toBeDefined();
     });
 
-    it("postProcess does nothing if there are no outlines", function () {
+    it("generateOutlines and generateBuffers do nothing if there are no outlines", function () {
       const loadPlan = mockLoadPlan();
       const [positionPlan] = loadPlan.attributePlans;
       const indicesPlan = loadPlan.indicesPlan;
 
-      // loadPlan.needsOutlines was not set to true, so postProcess should do
-      // nothing
+      // loadPlan.needsOutlines was not set to true, so these should do nothing
       positionPlan.loadBuffer = true;
       indicesPlan.loadBuffer = true;
-      loadPlan.postProcess(context);
+      loadPlan.generateOutlines();
+      loadPlan.generateBuffers(context);
 
       // No attribute is created for the outline coordinates
       expect(loadPlan.attributePlans.length).toBe(1);
@@ -162,7 +162,7 @@ describe(
       expect(indicesPlan.indices.buffer).not.toBeDefined();
     });
 
-    it("postProcess processes CESIUM_primitive_outline as a buffer", function () {
+    it("generateOutlines generates typed arrays", function () {
       const loadPlan = mockLoadPlan();
       const [positionPlan] = loadPlan.attributePlans;
       const indicesPlan = loadPlan.indicesPlan;
@@ -172,7 +172,45 @@ describe(
 
       positionPlan.loadBuffer = true;
       indicesPlan.loadBuffer = true;
-      loadPlan.postProcess(context);
+      loadPlan.generateOutlines();
+
+      // The outline generation process will copy vertex 0
+      const positions = positionPlan.attribute;
+      // prettier-ignore
+      expect(positions.typedArray).toEqual(new Float32Array([
+        0, 0, 0,
+        1, 0, 0,
+        1, 1, 0,
+        0, 1, 0,
+        0, 0, 0
+      ]));
+      expect(positions.buffer).not.toBeDefined();
+
+      const indices = indicesPlan.indices;
+      // prettier-ignore
+      expect(indices.typedArray).toEqual(new Uint8Array([
+        0, 1, 2,
+        4, 2, 3 // 4 is a copy of vertex 0
+      ]));
+      expect(indices.buffer).not.toBeDefined();
+
+      const outlineCoordinates = loadPlan.primitive.outlineCoordinates;
+      expect(outlineCoordinates.typedArray.length).toBe(15);
+      expect(outlineCoordinates.buffer).not.toBeDefined();
+    });
+
+    it("processes CESIUM_primitive_outline as a buffer", function () {
+      const loadPlan = mockLoadPlan();
+      const [positionPlan] = loadPlan.attributePlans;
+      const indicesPlan = loadPlan.indicesPlan;
+
+      loadPlan.needsOutlines = true;
+      loadPlan.outlineIndices = mockOutlineIndices;
+
+      positionPlan.loadBuffer = true;
+      indicesPlan.loadBuffer = true;
+      loadPlan.generateOutlines();
+      loadPlan.generateBuffers(context);
 
       // A new attribute is created for the outline coordinates
       expect(loadPlan.attributePlans.length).toBe(2);
@@ -192,7 +230,7 @@ describe(
       expect(indices.typedArray).not.toBeDefined();
     });
 
-    it("postProcess processes CESIUM_primitive_outline as typed arrays", function () {
+    it("processes CESIUM_primitive_outline as typed arrays", function () {
       const loadPlan = mockLoadPlan();
       const [positionPlan] = loadPlan.attributePlans;
       const indicesPlan = loadPlan.indicesPlan;
@@ -205,7 +243,8 @@ describe(
 
       positionPlan.loadTypedArray = true;
       indicesPlan.loadTypedArray = true;
-      loadPlan.postProcess(context);
+      loadPlan.generateOutlines();
+      loadPlan.generateBuffers(context);
 
       // A new attribute is created for the outline coordinates
       expect(loadPlan.attributePlans.length).toBe(2);
@@ -238,7 +277,7 @@ describe(
       expect(indices.typedArray).toEqual(expectedIndices);
     });
 
-    it("postProcess processes CESIUM_primitive_outline as both a buffer and typed array", function () {
+    it("processes CESIUM_primitive_outline as both a buffer and typed array", function () {
       const loadPlan = mockLoadPlan();
       const [positionPlan] = loadPlan.attributePlans;
       const indicesPlan = loadPlan.indicesPlan;
@@ -253,7 +292,8 @@ describe(
       positionPlan.loadTypedArray = true;
       indicesPlan.loadBuffer = true;
       indicesPlan.loadTypedArray = true;
-      loadPlan.postProcess(context);
+      loadPlan.generateOutlines();
+      loadPlan.generateBuffers(context);
 
       // A new attribute is created for the outline coordinates
       expect(loadPlan.attributePlans.length).toBe(2);

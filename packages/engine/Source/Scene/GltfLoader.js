@@ -758,8 +758,9 @@ function postProcessGeometry(loader, context) {
   const loadPlans = loader._primitiveLoadPlans;
   for (let i = 0; i < loadPlans.length; i++) {
     const loadPlan = loadPlans[i];
-    loadPlan.postProcess(context);
-    if (loadPlan.needsOutlines || loadPlan.needsGaussianSplats) {
+    loadPlan.generateOutlines();
+    loadPlan.generateBuffers(context);
+    if (loadPlan.needsOutlines) {
       // The glTF loader takes ownership of any buffers generated in the
       // post-process stage since they were created after the geometry loaders
       // finished. This way they can be destroyed when the loader is destroyed.
