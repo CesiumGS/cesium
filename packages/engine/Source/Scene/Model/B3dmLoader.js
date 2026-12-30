@@ -222,6 +222,23 @@ class B3dmLoader extends ResourceLoader {
           return;
         }
 
+        const components = gltfLoader.components;
+
+        // Combine the RTC_CENTER transform from the b3dm and the CESIUM_RTC
+        // transform from the glTF. In practice usually only one or the
+        // other is supplied. If they don't exist the transforms will
+        // be identity matrices.
+        components.transform = Matrix4.multiplyTransformation(
+          that._transform,
+          components.transform,
+          components.transform,
+        );
+        createStructuralMetadata(that, components);
+        that._components = components;
+
+        // Now that we have the parsed components, we can release the array buffer
+        that._arrayBuffer = undefined;
+
         that._state = B3dmLoaderState.PROCESSING;
         return that;
       })
@@ -253,23 +270,6 @@ class B3dmLoader extends ResourceLoader {
     if (!ready) {
       return false;
     }
-
-    const components = this._gltfLoader.components;
-
-    // Combine the RTC_CENTER transform from the b3dm and the CESIUM_RTC
-    // transform from the glTF. In practice usually only one or the
-    // other is supplied. If they don't exist the transforms will
-    // be identity matrices.
-    components.transform = Matrix4.multiplyTransformation(
-      this._transform,
-      components.transform,
-      components.transform,
-    );
-    createStructuralMetadata(this, components);
-    this._components = components;
-
-    // Now that we have the parsed components, we can release the array buffer
-    this._arrayBuffer = undefined;
 
     this._state = B3dmLoaderState.READY;
     return true;

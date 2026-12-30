@@ -300,6 +300,26 @@ describe(
       });
     });
 
+    it("load combines the transforms and creates structural metadata", async function () {
+      const loader = new I3dmLoader({
+        i3dmResource: Resource.createIfNeeded(instancedRTCUrl),
+        arrayBuffer: await Resource.fetchArrayBuffer({ url: instancedRTCUrl }),
+      });
+      i3dmLoaders.push(loader);
+      await loader.load();
+
+      const { structuralMetadata, transform } = loader.components;
+      expect(structuralMetadata.getPropertyTable(0).count).toEqual(25);
+      // prettier-ignore
+      expect(transform).toEqualEpsilon(new Matrix4(
+        1.0, 0.0, 0.0, 1215013.8340490046,
+        0.0, 1.0, 0.0, -4736316.75897742,
+        0.0, 0.0, 1.0, 4081608.4380407534,
+        0.0, 0.0, 0.0, 1.0
+      ), CesiumMath.EPSILON8);
+      expect(loader._arrayBuffer).not.toBeDefined();
+    });
+
     it("loads InstancedZeroRTCUrl", function () {
       return loadI3dm(instancedZeroRTCUrl).then(function (loader) {
         verifyInstances(

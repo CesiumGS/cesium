@@ -259,6 +259,22 @@ class I3dmLoader extends ResourceLoader {
           return;
         }
 
+        const components = gltfLoader.components;
+
+        // Combine the RTC_CENTER transform from the i3dm and the CESIUM_RTC
+        // transform from the glTF. In practice CESIUM_RTC is not set for
+        // instanced models but multiply the transforms just in case.
+        components.transform = Matrix4.multiplyTransformation(
+          this._transform,
+          components.transform,
+          components.transform,
+        );
+        createStructuralMetadata(this, components);
+        this._components = components;
+
+        // Now that we have the parsed components, we can release the array buffer
+        this._arrayBuffer = undefined;
+
         this._state = I3dmLoaderState.PROCESSING;
         return this;
       })
@@ -291,23 +307,7 @@ class I3dmLoader extends ResourceLoader {
       return false;
     }
 
-    const components = gltfLoader.components;
-
-    // Combine the RTC_CENTER transform from the i3dm and the CESIUM_RTC
-    // transform from the glTF. In practice CESIUM_RTC is not set for
-    // instanced models but multiply the transforms just in case.
-    components.transform = Matrix4.multiplyTransformation(
-      this._transform,
-      components.transform,
-      components.transform,
-    );
-
-    createInstances(this, components, frameState);
-    createStructuralMetadata(this, components);
-    this._components = components;
-
-    // Now that we have the parsed components, we can release the array buffer
-    this._arrayBuffer = undefined;
+    createInstances(this, this._components, frameState);
 
     this._state = I3dmLoaderState.READY;
     return true;
