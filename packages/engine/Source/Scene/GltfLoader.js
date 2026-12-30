@@ -871,9 +871,8 @@ function getBufferViewLoader(loader, bufferViewId) {
   return bufferViewLoader;
 }
 
-function getPackedTypedArray(gltf, accessor, bufferViewTypedArray) {
+function getPackedTypedArray(accessor, byteStride, bufferViewTypedArray) {
   let byteOffset = accessor.byteOffset;
-  const byteStride = getAccessorByteStride(gltf, accessor);
   const count = accessor.count;
   const componentCount = numberOfComponentsForType(accessor.type);
   const componentType = accessor.componentType;
@@ -955,8 +954,8 @@ async function loadAccessorBufferView(
   useQuaternion,
   values,
 ) {
-  // Save a link to the gltfJson, which is removed after bufferViewLoader.load()
-  const { gltfJson } = loader;
+  // Get the stride now, since the gltfJson may be released during the load
+  const byteStride = getAccessorByteStride(loader.gltfJson, accessor);
 
   await bufferViewLoader.load();
   if (loader.isDestroyed()) {
@@ -964,8 +963,8 @@ async function loadAccessorBufferView(
   }
 
   const typedArray = getPackedTypedArray(
-    gltfJson,
     accessor,
+    byteStride,
     bufferViewLoader.typedArray,
   );
 
@@ -1006,16 +1005,16 @@ function loadAccessorTypedArray(loader, accessor) {
 
   const bufferViewLoader = getBufferViewLoader(loader, accessor.bufferView);
 
-  // Save a link to the gltfJson, which is removed after bufferViewLoader.load()
-  const { gltfJson } = loader;
+  // Get the stride now, since the gltfJson may be released during the load
+  const byteStride = getAccessorByteStride(loader.gltfJson, accessor);
 
   const promise = bufferViewLoader.load().then(() => {
     if (loader.isDestroyed()) {
       return;
     }
     const result = getPackedTypedArray(
-      gltfJson,
       accessor,
+      byteStride,
       bufferViewLoader.typedArray,
     );
     values.set(result);
@@ -1285,17 +1284,11 @@ function finalizeSpzAttribute(attribute, vertexDataLoader) {
   }
 }
 
-function finalizeAttribute(
-  gltf,
-  accessor,
-  attribute,
-  vertexDataLoader,
-  loadBuffer,
-) {
+function finalizeAttribute(accessor, attribute, vertexDataLoader, loadBuffer) {
   const bufferViewTypedArray = vertexDataLoader.typedArray;
   attribute.typedArray = getPackedTypedArray(
-    gltf,
     accessor,
+    attribute.byteStride,
     bufferViewTypedArray,
   );
 
@@ -1407,13 +1400,7 @@ function loadAttribute(
       } else if (isSpz) {
         finalizeSpzAttribute(attribute, vertexDataLoader);
       } else {
-        finalizeAttribute(
-          gltf,
-          accessor,
-          attribute,
-          vertexDataLoader,
-          loadBuffer,
-        );
+        finalizeAttribute(accessor, attribute, vertexDataLoader, loadBuffer);
       }
     });
     loader._loaderPromises.push(promise);
