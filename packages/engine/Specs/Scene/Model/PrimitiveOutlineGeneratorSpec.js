@@ -1,6 +1,5 @@
-import { Cartesian3, defined } from "@cesium/core";
+import { Cartesian3 } from "@cesium/core";
 import { PrimitiveOutlineGenerator } from "../../../index.js";
-import createContext from "../../../../../Specs/createContext.js";
 
 describe(
   "Scene/Model/PrimitiveOutlineGenerator",
@@ -463,41 +462,6 @@ describe(
         0, 0, 0, // copy of vertex 6
       ]);
       expect(result).toEqual(expectedVertices);
-    });
-
-    describe("createTexture", function () {
-      let context;
-
-      beforeEach(function () {
-        // recreate the context
-        if (defined(context)) {
-          context.destroyForSpecs();
-        }
-        context = createContext();
-      });
-
-      it("createTexture creates texture on the first run", function () {
-        const cache = context.cache;
-
-        expect(cache.modelOutliningCache).not.toBeDefined();
-
-        const texture = PrimitiveOutlineGenerator.createTexture(context);
-        expect(texture).toBeDefined();
-        expect(cache.modelOutliningCache.outlineTexture).toBe(texture);
-      });
-
-      it("createTexture uses a cached texture on subsequent runs", function () {
-        const cache = context.cache;
-
-        expect(cache.modelOutliningCache).not.toBeDefined();
-
-        const texture = PrimitiveOutlineGenerator.createTexture(context);
-        const texture2 = PrimitiveOutlineGenerator.createTexture(context);
-
-        expect(texture2).toBe(texture);
-        expect(texture).toBeDefined();
-        expect(cache.modelOutliningCache.outlineTexture).toBe(texture);
-      });
     });
   },
   "WebGL",

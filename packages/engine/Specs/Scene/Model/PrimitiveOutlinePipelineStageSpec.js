@@ -8,6 +8,7 @@ import {
   Resource,
   ResourceCache,
 } from "../../../index.js";
+import createContext from "../../../../../Specs/createContext.js";
 import createScene from "../../../../../Specs/createScene.js";
 import ShaderBuilderTester from "../../../../../Specs/ShaderBuilderTester.js";
 import loadModelGpuResources from "./loadModelGpuResources.js";
@@ -144,6 +145,53 @@ describe(
         expect(outlineCoordinates.offsetInBytes).toBe(0);
         expect(outlineCoordinates.strideInBytes).not.toBeDefined();
         expect(outlineCoordinates.normalize).toBe(false);
+      });
+    });
+
+    describe("outline texture", function () {
+      let context;
+
+      beforeEach(function () {
+        context = createContext();
+      });
+
+      afterEach(function () {
+        context.destroyForSpecs();
+      });
+
+      function getOutlineTexture(gpuResources) {
+        const [node] = gpuResources.components.nodes;
+        const [primitive] = node.primitives;
+        const renderResources = mockRenderResources(gpuResources);
+        PrimitiveOutlinePipelineStage.process(renderResources, primitive, {
+          context: context,
+        });
+        return renderResources.uniformMap.model_outlineTexture();
+      }
+
+      it("creates the texture on the first run", async function () {
+        const gpuResources = await loadGltf(boxWithPrimitiveOutline);
+        const cache = context.cache;
+
+        expect(cache.modelOutliningCache).not.toBeDefined();
+
+        const texture = getOutlineTexture(gpuResources);
+        expect(texture).toBeDefined();
+        expect(cache.modelOutliningCache.outlineTexture).toBe(texture);
+      });
+
+      it("uses a cached texture on subsequent runs", async function () {
+        const gpuResources = await loadGltf(boxWithPrimitiveOutline);
+        const cache = context.cache;
+
+        expect(cache.modelOutliningCache).not.toBeDefined();
+
+        const texture = getOutlineTexture(gpuResources);
+        const texture2 = getOutlineTexture(gpuResources);
+
+        expect(texture2).toBe(texture);
+        expect(texture).toBeDefined();
+        expect(cache.modelOutliningCache.outlineTexture).toBe(texture);
       });
     });
   },
