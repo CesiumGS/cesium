@@ -1,4 +1,5 @@
 import { RuntimeError } from "@cesium/core";
+import TaskProcessor from "../../Source/Core/TaskProcessor.js";
 import GltfSpzLoader, {
   estimateSpzMemoryBytes,
   getSpzInfoFromGltf,
@@ -45,6 +46,7 @@ describe("Scene/GltfSpzLoader", function () {
   });
 
   it("loads and decodes the bufferView specified by the SPZ extension", async function () {
+    const raiseEvent = spyOn(TaskProcessor.taskCompletedEvent, "raiseEvent");
     const gltf = {};
     const primitive = {
       attributes: {
@@ -96,6 +98,7 @@ describe("Scene/GltfSpzLoader", function () {
     );
     expect(vertexAttributes.COLOR_0).toEqual(new Uint8Array([0, 0, 0, 0]));
     expect(vertexAttributes._FEATURE_ID_0).toBeUndefined();
+    expect(raiseEvent).toHaveBeenCalledTimes(1);
   });
 
   it("load rejects if the SPZ data can't be decoded", async function () {

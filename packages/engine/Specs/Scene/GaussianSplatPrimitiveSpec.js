@@ -11,7 +11,6 @@ import {
   RequestScheduler,
   CustomShader,
   GaussianSplat3DTileContent,
-  VertexAttributeSemantic,
 } from "../../index.js";
 import GaussianSplatPrimitive from "../../Source/Scene/GaussianSplatPrimitive.js";
 import Cesium3DTilesTester from "../../../../Specs/Cesium3DTilesTester.js";
@@ -323,22 +322,9 @@ describe(
         computedTransform: computedTransform,
         tileset: tilesetMock,
         content: {
-          gltfPrimitive: {
-            attributes: [
-              {
-                semantic: VertexAttributeSemantic.POSITION,
-                typedArray: srcPositions,
-              },
-              {
-                semantic: VertexAttributeSemantic.ROTATION,
-                typedArray: srcRotations,
-              },
-              {
-                semantic: VertexAttributeSemantic.SCALE,
-                typedArray: srcScales,
-              },
-            ],
-          },
+          sourcePositions: srcPositions,
+          sourceRotations: srcRotations,
+          sourceScales: srcScales,
           worldTransform: Matrix4.clone(Matrix4.IDENTITY),
           positions: outPositions,
           rotations: outRotations,
@@ -384,22 +370,9 @@ describe(
         ),
         tileset: tilesetMock,
         content: {
-          gltfPrimitive: {
-            attributes: [
-              {
-                semantic: VertexAttributeSemantic.POSITION,
-                typedArray: srcPositions,
-              },
-              {
-                semantic: VertexAttributeSemantic.ROTATION,
-                typedArray: srcRotations,
-              },
-              {
-                semantic: VertexAttributeSemantic.SCALE,
-                typedArray: srcScales,
-              },
-            ],
-          },
+          sourcePositions: srcPositions,
+          sourceRotations: srcRotations,
+          sourceScales: srcScales,
           worldTransform: Matrix4.clone(Matrix4.IDENTITY),
           positions: outPositions,
           rotations: outRotations,
@@ -455,22 +428,9 @@ describe(
         computedTransform: transform,
         tileset: tilesetMock,
         content: {
-          gltfPrimitive: {
-            attributes: [
-              {
-                semantic: VertexAttributeSemantic.POSITION,
-                typedArray: new Float32Array([1, 2, 3]),
-              },
-              {
-                semantic: VertexAttributeSemantic.ROTATION,
-                typedArray: new Float32Array([0, 0, 0, 1]),
-              },
-              {
-                semantic: VertexAttributeSemantic.SCALE,
-                typedArray: new Float32Array([1, 1, 1]),
-              },
-            ],
-          },
+          sourcePositions: new Float32Array([1, 2, 3]),
+          sourceRotations: new Float32Array([0, 0, 0, 1]),
+          sourceScales: new Float32Array([1, 1, 1]),
           worldTransform: Matrix4.clone(Matrix4.IDENTITY),
           positions: outPositions,
           rotations: outRotations,

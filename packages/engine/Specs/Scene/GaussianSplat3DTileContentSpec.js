@@ -7,8 +7,6 @@ import {
   ResourceCache,
   RequestScheduler,
   GaussianSplat3DTileContent,
-  ModelUtility,
-  VertexAttributeSemantic,
 } from "../../index.js";
 import Cesium3DTilesTester from "../../../../Specs/Cesium3DTilesTester.js";
 import createScene from "../../../../Specs/createScene.js";
@@ -70,30 +68,11 @@ describe(
             const gltfPrimitive = content.gltfPrimitive;
             expect(gltfPrimitive).toBeDefined();
             expect(gltfPrimitive.attributes.length).toBeGreaterThan(0);
-            const positions = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.POSITION,
-            ).typedArray;
 
-            const rotations = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.ROTATION,
-            ).typedArray;
-
-            const scales = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.SCALE,
-            ).typedArray;
-
-            const colors = ModelUtility.getAttributeBySemantic(
-              gltfPrimitive,
-              VertexAttributeSemantic.COLOR,
-            ).typedArray;
-
-            expect(positions.length).toBeGreaterThan(0);
-            expect(rotations.length).toBeGreaterThan(0);
-            expect(scales.length).toBeGreaterThan(0);
-            expect(colors.length).toBeGreaterThan(0);
+            expect(content.sourcePositions.length).toBeGreaterThan(0);
+            expect(content.sourceRotations.length).toBeGreaterThan(0);
+            expect(content.sourceScales.length).toBeGreaterThan(0);
+            expect(content.colors.length).toBeGreaterThan(0);
           });
         },
       );
@@ -199,18 +178,7 @@ describe(
       );
       const content = tile.content;
 
-      const sourcePositions = ModelUtility.getAttributeBySemantic(
-        content.gltfPrimitive,
-        VertexAttributeSemantic.POSITION,
-      ).typedArray;
-      const sourceRotations = ModelUtility.getAttributeBySemantic(
-        content.gltfPrimitive,
-        VertexAttributeSemantic.ROTATION,
-      ).typedArray;
-      const sourceScales = ModelUtility.getAttributeBySemantic(
-        content.gltfPrimitive,
-        VertexAttributeSemantic.SCALE,
-      ).typedArray;
+      const { sourcePositions, sourceRotations, sourceScales } = content;
 
       expect(content.positions).not.toBe(sourcePositions);
       expect(content.rotations).not.toBe(sourceRotations);

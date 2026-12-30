@@ -7,6 +7,7 @@ import {
   RuntimeError,
   defined,
 } from "@cesium/core";
+import TaskProcessor from "../Core/TaskProcessor.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 import { loadSpz } from "@spz-loader/core";
@@ -252,9 +253,15 @@ async function loadResources(loader) {
 
     checkSpzSize(loader);
 
-    const gaussianCloud = await loadSpz(bufferViewLoader.typedArray, {
-      unpackOptions: { coordinateSystem: "UNSPECIFIED" },
-    });
+    let gaussianCloud;
+    try {
+      gaussianCloud = await loadSpz(bufferViewLoader.typedArray, {
+        unpackOptions: { coordinateSystem: "UNSPECIFIED" },
+      });
+    } finally {
+      // Ensure a frame is rendered in requestRenderMode, even if decoding fails
+      TaskProcessor.taskCompletedEvent.raiseEvent();
+    }
 
     if (loader.isDestroyed()) {
       return;

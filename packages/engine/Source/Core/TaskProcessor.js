@@ -394,7 +394,7 @@ TaskProcessor.prototype.destroy = function () {
  *
  * @type {Event}
  *
- * @private
+ * @ignore
  */
 TaskProcessor.taskCompletedEvent = taskCompletedEvent;
 

@@ -34,7 +34,6 @@ import DrawCommand from "../Renderer/DrawCommand.js";
 import VertexArray from "../Renderer/VertexArray.js";
 import BufferUsage from "../Renderer/BufferUsage.js";
 import RenderState from "../Renderer/RenderState.js";
-import VertexAttributeSemantic from "./VertexAttributeSemantic.js";
 import ModelComponents from "./ModelComponents.js";
 import Axis from "./Axis.js";
 import SplitDirection from "./SplitDirection.js";
@@ -1444,7 +1443,6 @@ GaussianSplatPrimitive.prototype.onTileVisible = function (tile) {};
  */
 GaussianSplatPrimitive.transformTile = function (tile) {
   const computedTransform = tile.computedTransform;
-  const gltfPrimitive = tile.content.gltfPrimitive;
   const gaussianSplatPrimitive = tile.tileset.gaussianSplatPrimitive;
 
   if (gaussianSplatPrimitive._rootTransform === undefined) {
@@ -1556,20 +1554,9 @@ GaussianSplatPrimitive.transformTile = function (tile) {
     Math.abs(determinant - 1.0) <= RIGID_TRANSFORM_EPSILON;
   Quaternion.fromRotationMatrix(scratchMatrix3, scratchTransformQuat);
   Quaternion.normalize(scratchTransformQuat, scratchTransformQuat);
-  const attributePositions = ModelUtility.getAttributeBySemantic(
-    gltfPrimitive,
-    VertexAttributeSemantic.POSITION,
-  ).typedArray;
-
-  const attributeRotations = ModelUtility.getAttributeBySemantic(
-    gltfPrimitive,
-    VertexAttributeSemantic.ROTATION,
-  ).typedArray;
-
-  const attributeScales = ModelUtility.getAttributeBySemantic(
-    gltfPrimitive,
-    VertexAttributeSemantic.SCALE,
-  ).typedArray;
+  const attributePositions = tile.content.sourcePositions;
+  const attributeRotations = tile.content.sourceRotations;
+  const attributeScales = tile.content.sourceScales;
 
   const position = scratchTransformPosition;
   const rotation = scratchTransformRotation;
@@ -2127,20 +2114,13 @@ GaussianSplatPrimitive.prototype.update = function (frameState) {
         let offset = 0;
         let requiredLength = 0;
         for (const tile of tiles) {
-          const attribute = getAttributeCallback(tile.content);
-          const componentsPerAttribute = defined(numberOfComponents)
-            ? numberOfComponents
-            : AttributeType.getNumberOfComponents(attribute.type);
-          const buffer = defined(attribute.typedArray)
-            ? attribute.typedArray
-            : attribute;
-          requiredLength += buffer.length;
+          requiredLength += getAttributeCallback(tile.content).length;
           if (!defined(aggregate)) {
             aggregate = acquireAggregateScratchBuffer(
               this,
               key,
               componentDatatype,
-              totalElements * componentsPerAttribute,
+              totalElements * numberOfComponents,
             );
           }
         }
@@ -2150,13 +2130,9 @@ GaussianSplatPrimitive.prototype.update = function (frameState) {
         }
 
         for (const tile of tiles) {
-          const content = tile.content;
-          const attribute = getAttributeCallback(content);
-          const buffer = defined(attribute.typedArray)
-            ? attribute.typedArray
-            : attribute;
-          aggregate.set(buffer, offset);
-          offset += buffer.length;
+          const values = getAttributeCallback(tile.content);
+          aggregate.set(values, offset);
+          offset += values.length;
         }
         return trimAggregateScratchBuffer(aggregate, requiredLength);
       };
@@ -2239,11 +2215,8 @@ GaussianSplatPrimitive.prototype.update = function (frameState) {
       const colors = aggregateAttributeValues(
         "colors",
         ComponentDatatype.UNSIGNED_BYTE,
-        (content) =>
-          ModelUtility.getAttributeBySemantic(
-            content.gltfPrimitive,
-            VertexAttributeSemantic.COLOR,
-          ),
+        (content) => content.colors,
+        4,
       );
 
       // Aggregate feature ID sets from all tiles so custom shaders can
