@@ -175,6 +175,24 @@ describe(
       expect(traversal.textureMemoryByteLength).toEqual(32);
     });
 
+    it("requests another frame when a tile is added", async function () {
+      const { afterRender } = scene.frameState;
+      function updateAndCountFrameRequests() {
+        afterRender.length = 0;
+        traversal.update(scene.frameState, 0, true, false);
+        return afterRender.length;
+      }
+
+      let frameRequests;
+      await pollToPromise(function () {
+        frameRequests = updateAndCountFrameRequests();
+        return traversal.megatextures[0].occupiedCount > 0;
+      });
+
+      expect(frameRequests).toBe(1);
+      expect(updateAndCountFrameRequests()).toBe(0);
+    });
+
     it("tile failed event is raised", async function () {
       traversal._calculateStatistics = true;
       const keyFrameLocation = 0;

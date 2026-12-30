@@ -1016,7 +1016,7 @@ Cesium3DTilesVoxelProvider.prototype.requestData = async function (options) {
     url: gltfRelative.url,
   });
 
-  return VoxelContent.fromGltf(gltfResource);
+  return VoxelContent.fromGltf(gltfResource, this);
 };
 
 export default Cesium3DTilesVoxelProvider;

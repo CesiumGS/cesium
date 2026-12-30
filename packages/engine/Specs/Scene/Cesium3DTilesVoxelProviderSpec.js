@@ -8,6 +8,7 @@ import {
 } from "@cesium/core";
 import {
   Cesium3DTilesVoxelProvider,
+  GltfJsonLoader,
   MetadataComponentType,
   MetadataType,
   Resource,
@@ -15,18 +16,10 @@ import {
   VoxelProvider,
   VoxelShapeType,
 } from "../../index.js";
-import createScene from "../../../../Specs/createScene.js";
-import pollToPromise from "../../../../Specs/pollToPromise.js";
+import generateJsonBuffer from "../../../../Specs/generateJsonBuffer.js";
 
 describe("Scene/Cesium3DTilesVoxelProvider", function () {
-  let scene;
-
-  beforeEach(async function () {
-    scene = createScene();
-  });
-
   afterEach(function () {
-    scene.destroyForSpecs();
     ResourceCache.clearForSpecs();
   });
 
@@ -170,19 +163,8 @@ describe("Scene/Cesium3DTilesVoxelProvider", function () {
   it("requestData works for root tile of ellipsoid tileset", async function () {
     const url = "./Data/Cesium3DTiles/Voxel/VoxelEllipsoid3DTiles/tileset.json";
     const provider = await Cesium3DTilesVoxelProvider.fromUrl(url);
-    const primitive = { provider };
 
-    const content = await provider.requestData({
-      frameState: scene.frameState,
-    });
-
-    await pollToPromise(function () {
-      scene.renderForSpecs();
-      content.update(primitive, scene.frameState);
-      return content.ready;
-    });
-
-    const { metadata } = content;
+    const { metadata } = await provider.requestData();
     expect(metadata.length).toEqual(1);
 
     const { x, y, z } = provider.dimensions;
@@ -195,19 +177,8 @@ describe("Scene/Cesium3DTilesVoxelProvider", function () {
   it("requestData works for root tile of box tileset", async function () {
     const url = "./Data/Cesium3DTiles/Voxel/VoxelBox3DTiles/tileset.json";
     const provider = await Cesium3DTilesVoxelProvider.fromUrl(url);
-    const primitive = { provider };
 
-    const content = await provider.requestData({
-      frameState: scene.frameState,
-    });
-
-    await pollToPromise(function () {
-      scene.renderForSpecs();
-      content.update(primitive, scene.frameState);
-      return content.ready;
-    });
-
-    const { metadata } = content;
+    const { metadata } = await provider.requestData();
     expect(metadata.length).toEqual(1);
 
     const { x, y, z } = provider.dimensions;
@@ -220,19 +191,8 @@ describe("Scene/Cesium3DTilesVoxelProvider", function () {
   it("requestData works for root tile of cylinder tileset", async function () {
     const url = "./Data/Cesium3DTiles/Voxel/VoxelCylinder3DTiles/tileset.json";
     const provider = await Cesium3DTilesVoxelProvider.fromUrl(url);
-    const primitive = { provider };
 
-    const content = await provider.requestData({
-      frameState: scene.frameState,
-    });
-
-    await pollToPromise(function () {
-      scene.renderForSpecs();
-      content.update(primitive, scene.frameState);
-      return content.ready;
-    });
-
-    const { metadata } = content;
+    const { metadata } = await provider.requestData();
     expect(metadata.length).toEqual(1);
 
     const { x, y, z } = provider.dimensions;
@@ -246,22 +206,72 @@ describe("Scene/Cesium3DTilesVoxelProvider", function () {
     const url =
       "./Data/Cesium3DTiles/Voxel/VoxelMultiAttribute3DTiles/tileset.json";
     const provider = await Cesium3DTilesVoxelProvider.fromUrl(url);
-    const primitive = { provider };
 
-    const content = await provider.requestData({
-      frameState: scene.frameState,
-    });
-
-    await pollToPromise(function () {
-      scene.renderForSpecs();
-      content.update(primitive, scene.frameState);
-      return content.ready;
-    });
-
-    const { metadata } = content;
+    const { metadata } = await provider.requestData();
     expect(metadata.length).toBe(3);
     expect(metadata[0][0]).toBe(0.0);
     expect(metadata[1][0]).toBe(0.5);
     expect(metadata[2][0]).toBe(1.0);
+
+    // The metadata are views of the glTF's buffer, not copies
+    const { buffer } = metadata[0];
+    expect(buffer.byteLength).toBe(96);
+    expect(metadata[1].buffer).toBe(buffer);
+    expect(metadata[2].buffer).toBe(buffer);
+  });
+
+  it("requestData separates interleaved attributes", async function () {
+    const directory = "./Data/Cesium3DTiles/Voxel/VoxelMultiAttribute3DTiles";
+    const provider = await Cesium3DTilesVoxelProvider.fromUrl(
+      `${directory}/tileset.json`,
+    );
+
+    // Interleave the values of _c, _b, and _a, in that order
+    const interleaved = new Float32Array(24);
+    for (let i = 0; i < 8; i++) {
+      interleaved.set([i, 10 + i, 20 + i], 3 * i);
+    }
+    const base64 = btoa(
+      String.fromCharCode(...new Uint8Array(interleaved.buffer)),
+    );
+    const gltf = await Resource.fetchJson({
+      url: `${directory}/tiles/0/0/0/0.gltf`,
+    });
+    gltf.buffers[0].uri = `data:application/octet-stream;base64,${base64}`;
+    gltf.bufferViews = [
+      { buffer: 0, byteLength: 96, byteStride: 12, target: 34962 },
+    ];
+    for (let i = 0; i < 3; i++) {
+      gltf.accessors[i].bufferView = 0;
+      gltf.accessors[i].byteOffset = 4 * i;
+    }
+    spyOn(GltfJsonLoader.prototype, "_fetchGltf").and.returnValue(
+      Promise.resolve(generateJsonBuffer(gltf).buffer),
+    );
+
+    const { metadata } = await provider.requestData();
+    expect(metadata).toEqual([
+      new Float32Array([20, 21, 22, 23, 24, 25, 26, 27]),
+      new Float32Array([10, 11, 12, 13, 14, 15, 16, 17]),
+      new Float32Array([0, 1, 2, 3, 4, 5, 6, 7]),
+    ]);
+  });
+
+  it("requestData rejects if attribute values fail to load", async function () {
+    const url = "./Data/Cesium3DTiles/Voxel/VoxelBox3DTiles/tileset.json";
+    const provider = await Cesium3DTilesVoxelProvider.fromUrl(url);
+
+    const fetchArrayBuffer = Resource.prototype.fetchArrayBuffer;
+    spyOn(Resource.prototype, "fetchArrayBuffer").and.callFake(function () {
+      if (this.url.includes("a.bin")) {
+        return Promise.reject(new Error("404 Not Found"));
+      }
+      return fetchArrayBuffer.call(this);
+    });
+
+    await expectAsync(provider.requestData()).toBeRejectedWithError(
+      RuntimeError,
+      /^Failed to load vertex data\n/,
+    );
   });
 });

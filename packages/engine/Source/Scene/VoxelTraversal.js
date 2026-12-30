@@ -596,10 +596,6 @@ function updateKeyframeNodes(that, frameState) {
     }
     if (highPriorityKeyframeNode.state === KeyframeNode.LoadState.PROCESSING) {
       const { content } = highPriorityKeyframeNode;
-      content.update(that._primitive, frameState);
-      if (!content.ready) {
-        continue;
-      }
       if (!validateMetadata(content.metadata, that)) {
         highPriorityKeyframeNode.content = undefined;
         highPriorityKeyframeNode.state = KeyframeNode.LoadState.FAILED;
@@ -629,6 +625,10 @@ function updateKeyframeNodes(that, frameState) {
       highPriorityKeyframeNode.state = KeyframeNode.LoadState.LOADED;
       keyframeNodesInMegatexture[addNodeIndex] = highPriorityKeyframeNode;
       that._primitive.tileLoad.raiseEvent();
+
+      // The children of this tile are requested in the next frame, so ensure
+      // there is one in requestRenderMode
+      frameState.afterRender.push(() => true);
     }
   }
 }
