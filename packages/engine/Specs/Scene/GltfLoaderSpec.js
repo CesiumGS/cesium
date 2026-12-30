@@ -4082,94 +4082,103 @@ describe(
       });
     });
 
-    describe("loadAttributesAsTypedArray", function () {
-      it("loads vertex attributes and indices as typed arrays", function () {
-        const options = {
-          loadAttributesAsTypedArray: true,
-        };
+    describe("data loaders", function () {
+      it("load vertex attributes and indices", async function () {
+        const gltfLoader = new GltfLoader(getOptions(boxInterleaved));
+        gltfLoaders.push(gltfLoader);
+        await gltfLoader.load();
 
-        return loadGltf(boxInterleaved, options).then(function (gltfLoader) {
-          const components = gltfLoader.components;
-          const scene = components.scene;
-          const rootNode = scene.nodes[0];
-          const childNode = rootNode.children[0];
-          const primitive = childNode.primitives[0];
-          const attributes = primitive.attributes;
-          const positionAttribute = getAttribute(
-            attributes,
-            VertexAttributeSemantic.POSITION,
-          );
-          const normalAttribute = getAttribute(
-            attributes,
-            VertexAttributeSemantic.NORMAL,
-          );
+        const components = gltfLoader.components;
+        const scene = components.scene;
+        const rootNode = scene.nodes[0];
+        const childNode = rootNode.children[0];
+        const primitive = childNode.primitives[0];
+        const attributes = primitive.attributes;
+        const positionAttribute = getAttribute(
+          attributes,
+          VertexAttributeSemantic.POSITION,
+        );
+        const normalAttribute = getAttribute(
+          attributes,
+          VertexAttributeSemantic.NORMAL,
+        );
 
-          expect(positionAttribute.buffer).toBeUndefined();
-          expect(positionAttribute.typedArray).toBeDefined();
-          expect(positionAttribute.byteOffset).toBe(0);
-          expect(positionAttribute.byteStride).toBeUndefined();
-          expect(positionAttribute.typedArray.byteLength).toBe(288);
+        // Interleaved attributes share the loader of their buffer view
+        const { vertexDataLoader } = positionAttribute;
+        expect(normalAttribute.vertexDataLoader).toBe(vertexDataLoader);
+        await vertexDataLoader.load();
 
-          expect(normalAttribute.buffer).toBeUndefined();
-          expect(normalAttribute.typedArray).toBeDefined();
-          expect(normalAttribute.byteOffset).toBe(0);
-          expect(normalAttribute.byteStride).toBeUndefined();
-          expect(normalAttribute.typedArray.byteLength).toBe(288);
+        const positions =
+          vertexDataLoader.getPackedTypedArray(positionAttribute);
+        expect(positionAttribute.buffer).toBeUndefined();
+        expect(positionAttribute.byteOffset).toBe(12);
+        expect(positionAttribute.byteStride).toBe(24);
+        expect(positions.byteLength).toBe(288);
 
-          expect(primitive.indices).toBeDefined();
-          expect(primitive.indices.typedArray).toBeDefined();
-        });
+        const normals = vertexDataLoader.getPackedTypedArray(normalAttribute);
+        expect(normalAttribute.buffer).toBeUndefined();
+        expect(normalAttribute.byteOffset).toBe(0);
+        expect(normalAttribute.byteStride).toBe(24);
+        expect(normals.byteLength).toBe(288);
+
+        expect(primitive.indices).toBeDefined();
+        const { indexDataLoader } = primitive.indices;
+        await indexDataLoader.load();
+        expect(indexDataLoader.typedArray.length).toBe(primitive.indices.count);
       });
 
-      it("loads instanced attributes as typed arrays only", function () {
-        const options = {
-          loadAttributesAsTypedArray: true,
-        };
-
-        return loadGltf(boxInstancedTranslationMinMax, options).then(
-          function (gltfLoader) {
-            const components = gltfLoader.components;
-            const scene = components.scene;
-            const rootNode = scene.nodes[0];
-            const primitive = rootNode.primitives[0];
-            const attributes = primitive.attributes;
-            const positionAttribute = getAttribute(
-              attributes,
-              VertexAttributeSemantic.POSITION,
-            );
-            const normalAttribute = getAttribute(
-              attributes,
-              VertexAttributeSemantic.NORMAL,
-            );
-            const instances = rootNode.instances;
-            const instancedAttributes = instances.attributes;
-            const translationAttribute = getAttribute(
-              instancedAttributes,
-              InstanceAttributeSemantic.TRANSLATION,
-            );
-
-            expect(positionAttribute).toBeDefined();
-            expect(normalAttribute).toBeDefined();
-
-            expect(translationAttribute.semantic).toBe(
-              InstanceAttributeSemantic.TRANSLATION,
-            );
-            expect(translationAttribute.componentDatatype).toBe(
-              ComponentDatatype.FLOAT,
-            );
-            expect(translationAttribute.type).toBe(AttributeType.VEC3);
-            expect(translationAttribute.normalized).toBe(false);
-            expect(translationAttribute.count).toBe(4);
-            expect(translationAttribute.min).toEqual(new Cartesian3(-2, -2, 0));
-            expect(translationAttribute.max).toEqual(new Cartesian3(2, 2, 0));
-            expect(translationAttribute.constant).toEqual(Cartesian3.ZERO);
-            expect(translationAttribute.quantization).toBeUndefined();
-            expect(translationAttribute.typedArray).toBeDefined();
-            expect(translationAttribute.buffer).toBeUndefined();
-            expect(translationAttribute.byteOffset).toBe(0);
-            expect(translationAttribute.byteStride).toBeUndefined();
-          },
+      it("load instanced attributes", async function () {
+        const gltfLoader = new GltfLoader(
+          getOptions(boxInstancedTranslationMinMax),
         );
+        gltfLoaders.push(gltfLoader);
+        await gltfLoader.load();
+
+        const components = gltfLoader.components;
+        const scene = components.scene;
+        const rootNode = scene.nodes[0];
+        const primitive = rootNode.primitives[0];
+        const attributes = primitive.attributes;
+        const positionAttribute = getAttribute(
+          attributes,
+          VertexAttributeSemantic.POSITION,
+        );
+        const normalAttribute = getAttribute(
+          attributes,
+          VertexAttributeSemantic.NORMAL,
+        );
+        const instances = rootNode.instances;
+        const instancedAttributes = instances.attributes;
+        const translationAttribute = getAttribute(
+          instancedAttributes,
+          InstanceAttributeSemantic.TRANSLATION,
+        );
+
+        expect(positionAttribute).toBeDefined();
+        expect(normalAttribute).toBeDefined();
+
+        expect(translationAttribute.semantic).toBe(
+          InstanceAttributeSemantic.TRANSLATION,
+        );
+        expect(translationAttribute.componentDatatype).toBe(
+          ComponentDatatype.FLOAT,
+        );
+        expect(translationAttribute.type).toBe(AttributeType.VEC3);
+        expect(translationAttribute.normalized).toBe(false);
+        expect(translationAttribute.count).toBe(4);
+        expect(translationAttribute.min).toEqual(new Cartesian3(-2, -2, 0));
+        expect(translationAttribute.max).toEqual(new Cartesian3(2, 2, 0));
+        expect(translationAttribute.constant).toEqual(Cartesian3.ZERO);
+        expect(translationAttribute.quantization).toBeUndefined();
+        expect(translationAttribute.buffer).toBeUndefined();
+        expect(translationAttribute.byteOffset).toBe(0);
+        expect(translationAttribute.byteStride).toBe(12);
+
+        const { vertexDataLoader } = translationAttribute;
+        await vertexDataLoader.load();
+        expect(
+          vertexDataLoader.getPackedTypedArray(translationAttribute),
+        ).toEqual(new Float32Array([-2, 2, 0, -2, -2, 0, 2, -2, 0, 2, 2, 0]));
       });
     });
 
@@ -5130,9 +5139,11 @@ describe(
     });
 
     it("loads model with KHR_mesh_primitive_restart extension", async function () {
-      const gltfLoader = await loadGltf(meshPrimitiveRestartKhrTestData, {
-        loadAttributesAsTypedArray: true,
-      });
+      const gltfLoader = new GltfLoader(
+        getOptions(meshPrimitiveRestartKhrTestData),
+      );
+      gltfLoaders.push(gltfLoader);
+      await gltfLoader.load();
       const components = gltfLoader.components;
       const primitives = components.nodes[0].primitives;
 
@@ -5144,8 +5155,10 @@ describe(
       // The inline 0xFFFF restart values must survive loading untouched.
       const indices = primitive.indices;
       expect(indices.count).toBe(9);
-      expect(indices.indexDatatype).toBe(IndexDatatype.UNSIGNED_SHORT);
-      expect(Array.from(indices.typedArray)).toEqual([
+      const { indexDataLoader } = indices;
+      await indexDataLoader.load();
+      expect(indexDataLoader.indexDatatype).toBe(IndexDatatype.UNSIGNED_SHORT);
+      expect(Array.from(indexDataLoader.typedArray)).toEqual([
         0, 1, 2, 0xffff, 3, 4, 0xffff, 5, 6,
       ]);
     });

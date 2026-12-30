@@ -49,7 +49,6 @@ class B3dmLoader extends ResourceLoader {
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.X] The forward-axis of the glTF model.
-   * @param {boolean} [options.loadAttributesAsTypedArray=false] If <code>true</code>, load all attributes as typed arrays instead of GPU buffers. If the attributes are interleaved in the glTF they will be de-interleaved in the typed array.
    * @param {boolean} [options.loadAttributesFor2D=false] If <code>true</code>, load the positions buffer and any instanced attribute buffers as typed arrays for accurately projecting models to 2D.
    * @param {boolean} [options.enablePick=false]  If <code>true</code>, load the positions buffer, any instanced attribute buffers, and index buffer as typed arrays for CPU-enabled picking in WebGL1.
    * @param {boolean} [options.loadIndicesForWireframe=false] If <code>true</code>, load the index buffer as a typed array. This is useful for creating wireframe indices in WebGL1.
@@ -70,8 +69,6 @@ class B3dmLoader extends ResourceLoader {
     const incrementallyLoadTextures = options.incrementallyLoadTextures ?? true;
     const upAxis = options.upAxis ?? Axis.Y;
     const forwardAxis = options.forwardAxis ?? Axis.X;
-    const loadAttributesAsTypedArray =
-      options.loadAttributesAsTypedArray ?? false;
     const loadAttributesFor2D = options.loadAttributesFor2D ?? false;
     const enablePick = options.enablePick ?? false;
     const loadIndicesForWireframe = options.loadIndicesForWireframe ?? false;
@@ -94,7 +91,6 @@ class B3dmLoader extends ResourceLoader {
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
-    this._loadAttributesAsTypedArray = loadAttributesAsTypedArray;
     this._loadAttributesFor2D = loadAttributesFor2D;
     this._enablePick = enablePick;
     this._loadIndicesForWireframe = loadIndicesForWireframe;
@@ -202,7 +198,6 @@ class B3dmLoader extends ResourceLoader {
       baseResource: this._baseResource,
       releaseGltfJson: this._releaseGltfJson,
       incrementallyLoadTextures: this._incrementallyLoadTextures,
-      loadAttributesAsTypedArray: this._loadAttributesAsTypedArray,
       loadAttributesFor2D: this._loadAttributesFor2D,
       enablePick: this._enablePick,
       loadIndicesForWireframe: this._loadIndicesForWireframe,

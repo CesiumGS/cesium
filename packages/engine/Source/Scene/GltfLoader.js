@@ -192,7 +192,6 @@ class GltfLoader extends ResourceLoader {
    * @param {boolean} [options.incrementallyLoadTextures=true] Determine if textures may continue to stream in after the glTF is loaded.
    * @param {Axis} [options.upAxis=Axis.Y] The up-axis of the glTF model.
    * @param {Axis} [options.forwardAxis=Axis.Z] The forward-axis of the glTF model.
-   * @param {boolean} [options.loadAttributesAsTypedArray=false] Load all attributes and indices as typed arrays instead of GPU buffers. If the attributes are interleaved in the glTF they will be de-interleaved in the typed array.
    * @param {boolean} [options.loadAttributesFor2D=false] If <code>true</code>, load the positions buffer and any instanced attribute buffers as typed arrays for accurately projecting models to 2D.
    * @param {boolean} [options.enablePick=false]  If <code>true</code>, load the positions buffer, any instanced attribute buffers, and index buffer as typed arrays for CPU-enabled picking in WebGL1.
    * @param {boolean} [options.loadIndicesForWireframe=false] If <code>true</code>, load the index buffer as both a buffer and typed array. The latter is useful for creating wireframe indices in WebGL1.
@@ -212,7 +211,6 @@ class GltfLoader extends ResourceLoader {
       incrementallyLoadTextures = true,
       upAxis = Axis.Y,
       forwardAxis = Axis.Z,
-      loadAttributesAsTypedArray = false,
       loadAttributesFor2D = false,
       enablePick = false,
       loadIndicesForWireframe = false,
@@ -236,7 +234,6 @@ class GltfLoader extends ResourceLoader {
     this._incrementallyLoadTextures = incrementallyLoadTextures;
     this._upAxis = upAxis;
     this._forwardAxis = forwardAxis;
-    this._loadAttributesAsTypedArray = loadAttributesAsTypedArray;
     this._loadAttributesFor2D = loadAttributesFor2D;
     this._enablePick = enablePick;
     this._loadIndicesForWireframe = loadIndicesForWireframe;
@@ -841,7 +838,7 @@ function getVertexAttributeUsage(
   frameState,
 ) {
   // Gaussian splats are sorted and packed on the CPU
-  if (loader._loadAttributesAsTypedArray || loadPlan.needsGaussianSplats) {
+  if (loadPlan.needsGaussianSplats) {
     return { loadBuffer: false, loadTypedArray: true };
   }
 
@@ -890,13 +887,11 @@ function getInstanceAttributeUsage(loader, attribute, hasRotation, frameState) {
     semantic === InstanceAttributeSemantic.TRANSLATION;
 
   // Load the attributes as typed arrays only if:
-  // - loadAttributesAsTypedArray is true
   // - the instances have rotations. This only applies to the transform attributes,
   //   since The instance matrices are computed on the CPU. This avoids the
   //   expensive quaternion -> rotation matrix conversion in the shader.
   // - GPU instancing is not supported.
   const loadAsTypedArrayOnly =
-    loader._loadAttributesAsTypedArray ||
     (hasRotation && isTransformAttribute) ||
     !frameState.context.instancedArrays;
   const loadTypedArrayForPicking =
@@ -928,7 +923,7 @@ function getInstanceAttributeUsage(loader, attribute, hasRotation, frameState) {
  * @private
  */
 function getIndicesUsage(loader, loadPlan, frameState) {
-  if (loader._loadAttributesAsTypedArray || loadPlan.needsGaussianSplats) {
+  if (loadPlan.needsGaussianSplats) {
     return { loadBuffer: false, loadTypedArray: true };
   }
 
