@@ -282,6 +282,31 @@ describe("Scene/Snapping", function () {
       }
     });
 
+    it("snaps to a model whose pick IDs exceed 2^24", async function () {
+      const scene = createScene({ canvas: createCanvas(64, 64) });
+      try {
+        if (!scene.frameState.context.colorBufferFloat) {
+          return;
+        }
+        // Float32 can't represent 2^24 + 1, so a single-channel ID would round.
+        scene.context._nextPickColor[0] = 16777216;
+        const model = await loadAndZoomToModelAsync(
+          { url: "./Data/Models/glTF-2.0/BoxTextured/glTF/BoxTextured.gltf" },
+          scene,
+        );
+        const windowPosition = new Cartesian2(
+          scene.drawingBufferWidth / 2,
+          scene.drawingBufferHeight / 2,
+        );
+        expect(scene).toSnapAndCall(function (result) {
+          expect(result).toBeDefined();
+          expect(result.object.primitive).toBe(model);
+        }, windowPosition);
+      } finally {
+        scene.destroyForSpecs();
+      }
+    });
+
     it("snaps to a model edge when edges are displayed", async function () {
       const scene = createScene({ canvas: createCanvas(64, 64) });
       try {

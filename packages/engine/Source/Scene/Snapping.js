@@ -18,10 +18,10 @@ import SnapFramebuffer from "./SnapFramebuffer.js";
  * dedicated RGBA32F framebuffer instead of the RGBA8 pick framebuffer. Each
  * pixel carries a fuller payload than a pick color:
  * <ul>
- *   <li>R: pick ID (uint32)</li>
+ *   <li>R: low 16 bits of the pick ID</li>
  *   <li>G: isEdge flag (0.0/1.0)</li>
  *   <li>B: linear eye-space depth (meters)</li>
- *   <li>A: unused</li>
+ *   <li>A: high 16 bits of the pick ID</li>
  * </ul>
  * The payload expression is built in PickingPipelineStage (DrawCommand.snapId)
  * and compiled into a snap-derived shader by

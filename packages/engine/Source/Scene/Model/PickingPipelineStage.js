@@ -22,14 +22,14 @@ const PickingPipelineStage = {
  *
  * Channel layout (RGBA32F snap framebuffer):
  * <ul>
- *   <li>R: pick ID, repacked from the RGBA8 pick color to a uint32 via
- *       <code>rgba8UnormToUint32</code> (injected by DerivedCommand.createSnapDerivedCommand).
- *       Implicitly cast to float32, which represents far more pick IDs than occur in practice.</li>
+ *   <li>R: low 16 bits of the pick ID, repacked from the RGBA8 pick color via
+ *       <code>snapPayload</code> (injected by DerivedCommand.createSnapDerivedCommand).</li>
  *   <li>G: isEdge flag (0.0/1.0). <code>isEdge</code> is a ModelFS.glsl global, set by
  *       edge-pass fragments under <code>u_isEdgePass</code>.</li>
  *   <li>B: linear eye-space depth (<code>-v_positionEC.z</code>, meters). Eye space is
  *       global across multifrustum and independent of log-depth encoding.</li>
- *   <li>A: unused</li>
+ *   <li>A: high 16 bits of the pick ID. Float32 is exact only up to 2^24, and
+ *       pick IDs are never reused, so the ID is split across two channels.</li>
  * </ul>
  *
  * @param {string} pickId The GLSL expression for the RGBA8 pick color.
@@ -38,7 +38,7 @@ const PickingPipelineStage = {
  * @private
  */
 function snapIdFromPickId(pickId) {
-  return `vec4(rgba8UnormToUint32(${pickId}), isEdge ? 1.0 : 0.0, -v_positionEC.z, 0.0)`;
+  return `snapPayload(${pickId}, isEdge, -v_positionEC.z)`;
 }
 
 /**
