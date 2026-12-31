@@ -621,6 +621,17 @@ ShaderProgram.prototype.destroy = function () {
 
 ShaderProgram.prototype.finalDestroy = function () {
   this._gl.deleteProgram(this._program);
+  this._cachedShader = undefined;
+  this._vertexShaderSource = undefined;
+  this._vertexShaderText = undefined;
+  this._fragmentShaderSource = undefined;
+  this._fragmentShaderText = undefined;
+  this._uniformsByName = undefined;
+  this._uniforms = undefined;
+  this._automaticUniforms = undefined;
+  this._manualUniforms = undefined;
+  this._gl = undefined;
+  this._program = undefined;
   return destroyObject(this);
 };
 export default ShaderProgram;

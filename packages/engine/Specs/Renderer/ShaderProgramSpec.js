@@ -560,6 +560,32 @@ describe(
         sp._bind();
       }).toThrowDeveloperError();
     });
+
+    it("clears context and shader references on finalDestroy", function () {
+      const vs = "in vec4 position; void main() { gl_Position = position; }";
+      const fs = "void main() { out_FragColor = vec4(1.0); }";
+      const program = ShaderProgram.fromCache({
+        context: context,
+        vertexShaderSource: vs,
+        fragmentShaderSource: fs,
+      });
+
+      program.destroy();
+      context.shaderCache.destroyReleasedShaderPrograms();
+
+      expect(program.isDestroyed()).toBe(true);
+      expect(program._cachedShader).toBeUndefined();
+      expect(program._vertexShaderSource).toBeUndefined();
+      expect(program._vertexShaderText).toBeUndefined();
+      expect(program._fragmentShaderSource).toBeUndefined();
+      expect(program._fragmentShaderText).toBeUndefined();
+      expect(program._uniformsByName).toBeUndefined();
+      expect(program._uniforms).toBeUndefined();
+      expect(program._automaticUniforms).toBeUndefined();
+      expect(program._manualUniforms).toBeUndefined();
+      expect(program._gl).toBeUndefined();
+      expect(program._program).toBeUndefined();
+    });
   },
   "WebGL",
 );

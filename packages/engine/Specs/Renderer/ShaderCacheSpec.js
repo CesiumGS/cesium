@@ -364,6 +364,13 @@ describe(
 
       expect(sp.isDestroyed()).toEqual(true);
       expect(cache.isDestroyed()).toEqual(true);
+      expect(cache._shaders).toEqual({});
+      expect(cache._shadersToRelease).toEqual({});
+      expect(cache._numberOfShaders).toEqual(0);
+      expect(cache._context).toBeUndefined();
+      expect(sp._cachedShader).toBeUndefined();
+      expect(sp._gl).toBeUndefined();
+      expect(sp._program).toBeUndefined();
     });
 
     it("is not destroyed", function () {
