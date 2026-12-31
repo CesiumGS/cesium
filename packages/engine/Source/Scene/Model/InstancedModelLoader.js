@@ -53,6 +53,8 @@ class InstancedModelLoader extends ResourceLoader {
       new GltfLoader(/** @type {*} */ (options.gltfLoaderOptions))
     );
     this._components = undefined;
+    this._componentTransform = undefined;
+    this._center = undefined;
     this._unloaded = false;
   }
 
@@ -101,6 +103,28 @@ class InstancedModelLoader extends ResourceLoader {
   }
 
   /**
+   * The glTF's own transform.
+   *
+   * @type {Matrix4|undefined}
+   * @readonly
+   * @private
+   */
+  get componentTransform() {
+    return this._componentTransform;
+  }
+
+  /**
+   * The point instance translations are relative to.
+   *
+   * @type {Cartesian3|undefined}
+   * @readonly
+   * @private
+   */
+  get center() {
+    return this._center;
+  }
+
+  /**
    * Loads the resource.
    * @returns {Promise<InstancedModelLoader>} A promise which resolves to the loader when the resource loading is completed.
    * @private
@@ -129,7 +153,8 @@ class InstancedModelLoader extends ResourceLoader {
 
     if (!defined(this._components)) {
       const components = this._gltfLoader.components;
-      addInstances(components, this._instanceTransforms);
+      this._componentTransform = Matrix4.clone(components.transform);
+      this._center = addInstances(components, this._instanceTransforms);
       this._components = components;
       this._instanceTransforms = undefined;
     }
@@ -165,6 +190,7 @@ const scratchScale = new Cartesian3();
 /**
  * @param {*} components The loaded {@link ModelComponents.Components}.
  * @param {Matrix4[]} transforms
+ * @returns {Cartesian3} The center of the instance translations.
  * @ignore
  */
 function addInstances(components, transforms) {
@@ -246,6 +272,8 @@ function addInstances(components, transforms) {
     );
     node.instances = instances;
   }
+
+  return center;
 }
 
 /**

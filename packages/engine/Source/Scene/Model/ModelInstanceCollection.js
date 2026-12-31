@@ -1,6 +1,7 @@
 // @ts-check
 
 import {
+  Cartesian3,
   Check,
   DeveloperError,
   Event,
@@ -21,6 +22,9 @@ import ModelUtility from "./ModelUtility.js";
 /** @import Axis from "../Axis.js"; */
 
 const scratchRotationScale = new Matrix3();
+const scratchTransform = new Matrix4();
+const scratchTranslation = new Cartesian3();
+const scratchScale = new Cartesian3();
 
 /**
  * <div class="notice">
@@ -40,12 +44,18 @@ const scratchRotationScale = new Matrix3();
 class ModelInstanceCollection {
   /**
    * @privateParam {Model} model The instanced model.
-   * @privateParam {number} length The number of instances.
+   * @privateParam {Matrix4[]} modelMatrices The model matrix of each instance.
    */
-  constructor(/** @type {Model} */ model, /** @type {number} */ length) {
+  constructor(
+    /** @type {Model} */ model,
+    /** @type {Matrix4[]} */ modelMatrices,
+  ) {
     // Requires Model conversion to ES6 class.
     this._model = /** @type {*} */ (model);
-    this._length = length;
+    this._modelMatrices = modelMatrices;
+    this._modelMatricesDirty = false;
+    /** @type {Float32Array|undefined} */
+    this._transformsTypedArray = undefined;
     this._readyEvent = new Event();
 
     this._model.readyEvent.addEventListener(() => {
@@ -74,7 +84,7 @@ class ModelInstanceCollection {
    * @readonly
    */
   get length() {
-    return this._length;
+    return this._modelMatrices.length;
   }
 
   /**
@@ -126,6 +136,48 @@ class ModelInstanceCollection {
   }
 
   /**
+   * Gets the model matrix of an instance.
+   *
+   * @param {number} index The index of the instance.
+   * @param {Matrix4} [result] The object onto which to store the result.
+   * @returns {Matrix4} The modified result parameter or a new Matrix4 instance if one was not provided.
+   */
+  getModelMatrix(index, result) {
+    //>>includeStart('debug', pragmas.debug);
+    Check.typeOf.number.greaterThanOrEquals("index", index, 0);
+    Check.typeOf.number.lessThan("index", index, this.length);
+    //>>includeEnd('debug');
+
+    return Matrix4.clone(this._modelMatrices[index], result);
+  }
+
+  /**
+   * Sets the model matrix of an instance without reloading the model.
+   *
+   * @param {number} index The index of the instance.
+   * @param {Matrix4} modelMatrix The 4x4 transformation matrix that transforms the instance from model to world coordinates. Must have a positive scale on every axis.
+   */
+  setModelMatrix(index, modelMatrix) {
+    //>>includeStart('debug', pragmas.debug);
+    Check.typeOf.number.greaterThanOrEquals("index", index, 0);
+    Check.typeOf.number.lessThan("index", index, this.length);
+    Check.typeOf.object("modelMatrix", modelMatrix);
+    if (
+      Matrix3.determinant(
+        Matrix4.getMatrix3(modelMatrix, scratchRotationScale),
+      ) <= 0.0
+    ) {
+      throw new DeveloperError(
+        "modelMatrix must have a positive scale on every axis.",
+      );
+    }
+    //>>includeEnd('debug');
+
+    Matrix4.clone(modelMatrix, this._modelMatrices[index]);
+    this._modelMatricesDirty = true;
+  }
+
+  /**
    * Called when {@link Viewer} or {@link CesiumWidget} render the scene to
    * get the draw commands needed to render this primitive.
    * <p>
@@ -138,6 +190,10 @@ class ModelInstanceCollection {
    * @exception {RuntimeError} Failed to load external reference.
    */
   update(frameState) {
+    if (this._modelMatricesDirty && this._model.ready) {
+      updateInstanceTransforms(this);
+      this._modelMatricesDirty = false;
+    }
     this._model.update(frameState);
   }
 
@@ -231,8 +287,10 @@ class ModelInstanceCollection {
     }
     //>>includeEnd('debug');
 
+    const modelMatrices = new Array(instances.length);
     const instanceTransforms = new Array(instances.length);
     for (let i = 0; i < instances.length; i++) {
+      modelMatrices[i] = Matrix4.clone(instances[i].modelMatrix);
       instanceTransforms[i] = Matrix4.clone(instances[i].modelMatrix);
     }
 
@@ -273,8 +331,91 @@ class ModelInstanceCollection {
       }
     }
 
-    return new ModelInstanceCollection(model, instances.length);
+    return new ModelInstanceCollection(model, modelMatrices);
   }
+}
+
+/**
+ * Uploads the model matrices to the instance buffers and updates the bounds.
+ *
+ * @param {ModelInstanceCollection} collection
+ * @ignore
+ */
+function updateInstanceTransforms(collection) {
+  const model = collection._model;
+  const loader = model._loader;
+  const center = loader.center;
+  const componentTransform = loader.componentTransform;
+  const modelMatrices = collection._modelMatrices;
+  const count = modelMatrices.length;
+
+  const typedArray =
+    collection._transformsTypedArray ?? new Float32Array(count * 12);
+  collection._transformsTypedArray = typedArray;
+
+  const translationMin = new Cartesian3(
+    Number.POSITIVE_INFINITY,
+    Number.POSITIVE_INFINITY,
+    Number.POSITIVE_INFINITY,
+  );
+  const translationMax = Cartesian3.negate(translationMin, new Cartesian3());
+  let scaleMax = 0.0;
+
+  for (let i = 0; i < count; i++) {
+    const transform = Matrix4.multiplyTransformation(
+      modelMatrices[i],
+      componentTransform,
+      scratchTransform,
+    );
+    // Relative to the center the instances were loaded with.
+    const translation = Cartesian3.subtract(
+      Matrix4.getTranslation(transform, scratchTranslation),
+      center,
+      scratchTranslation,
+    );
+
+    const offset = i * 12;
+    typedArray[offset + 0] = transform[0];
+    typedArray[offset + 1] = transform[4];
+    typedArray[offset + 2] = transform[8];
+    typedArray[offset + 3] = translation.x;
+    typedArray[offset + 4] = transform[1];
+    typedArray[offset + 5] = transform[5];
+    typedArray[offset + 6] = transform[9];
+    typedArray[offset + 7] = translation.y;
+    typedArray[offset + 8] = transform[2];
+    typedArray[offset + 9] = transform[6];
+    typedArray[offset + 10] = transform[10];
+    typedArray[offset + 11] = translation.z;
+
+    Cartesian3.minimumByComponent(translationMin, translation, translationMin);
+    Cartesian3.maximumByComponent(translationMax, translation, translationMax);
+
+    const scale = Matrix4.getScale(transform, scratchScale);
+    scaleMax = Math.max(scaleMax, scale.x, scale.y, scale.z);
+  }
+
+  const runtimeNodes = model.sceneGraph._runtimeNodes;
+  for (let i = 0; i < runtimeNodes.length; i++) {
+    const runtimeNode = runtimeNodes[i];
+    const buffer = runtimeNode?.instancingTransformsBuffer;
+    if (!defined(buffer)) {
+      continue;
+    }
+    buffer.copyFromArrayView(typedArray);
+    runtimeNode.instancingTranslationMin = Cartesian3.clone(
+      translationMin,
+      runtimeNode.instancingTranslationMin,
+    );
+    runtimeNode.instancingTranslationMax = Cartesian3.clone(
+      translationMax,
+      runtimeNode.instancingTranslationMax,
+    );
+    runtimeNode.instancingScaleMax = scaleMax;
+  }
+
+  // Recomputes the bounding volumes.
+  model.resetDrawCommands();
 }
 
 /**
