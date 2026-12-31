@@ -741,5 +741,35 @@ describe("Scene/CreditDisplay", function () {
         false,
       );
     });
+
+    it("removes its injected style element when destroyed", function () {
+      const rootNode = container.getRootNode();
+      const styleRoot =
+        rootNode instanceof ShadowRoot ? rootNode : document.head;
+      const initialStyleCount = styleRoot.querySelectorAll("style").length;
+
+      creditDisplay = new CreditDisplay(container);
+      const secondContainer = document.createElement("div");
+      container.parentNode.appendChild(secondContainer);
+      const secondCreditDisplay = new CreditDisplay(secondContainer);
+
+      expect(styleRoot.querySelectorAll("style").length).toBe(
+        initialStyleCount + 2,
+      );
+
+      creditDisplay.destroy();
+      creditDisplay = undefined;
+
+      expect(styleRoot.querySelectorAll("style").length).toBe(
+        initialStyleCount + 1,
+      );
+
+      secondCreditDisplay.destroy();
+      secondContainer.remove();
+
+      expect(styleRoot.querySelectorAll("style").length).toBe(
+        initialStyleCount,
+      );
+    });
   }
 });
