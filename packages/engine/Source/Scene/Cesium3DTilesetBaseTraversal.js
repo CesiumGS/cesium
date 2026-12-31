@@ -140,7 +140,12 @@ function updateAndPushChildren(tile, stack, frameState) {
       } else if (!child.hasRenderableContent) {
         childRefines = executeEmptyTraversal(child, frameState);
       } else {
-        childRefines = child.contentAvailable;
+        // A failed tile is not requested again. With a data provider's codec, treat it
+        // like a missing tile so that it doesn't hold back its siblings forever. Other
+        // tilesets keep showing the parent instead of a hole.
+        childRefines =
+          child.contentAvailable ||
+          (child.contentFailed && defined(tileset._runtimeContentCodec));
       }
       refines = refines && childRefines;
     }

@@ -2,6 +2,7 @@ import {
   MVTDataProvider,
   Math as CesiumMath,
   Rectangle,
+  RequestErrorEvent,
   Resource,
   WebMercatorTilingScheme,
 } from "../../index.js";
@@ -106,6 +107,41 @@ describe(
       expect(provider.featureLayers.getByName("roads").length).toBe(1);
       expect(provider.featureLayers.getByName("water").length).toBe(1);
       expect(provider.featureLayers.getByName("empty")).toEqual([]);
+    });
+
+    it("shows the other tiles when a tile request fails", async function () {
+      const provider = await MVTDataProvider.fromUrl(
+        "http://example.invalid/{z}/{x}/{y}.mvt",
+        { minZoom: 0, maxZoom: 1 },
+      );
+      const tileset = provider.tileset;
+      tileset.maximumScreenSpaceError = 0.0;
+      const tile = encodeTile([encodePointLayer("roads", 1)]);
+      spyOn(Resource._Implementations, "loadWithXhr").and.callFake(
+        function (url, responseType, method, data, headers, deferred) {
+          if (url.includes("/1/0/0.mvt")) {
+            deferred.reject(new RequestErrorEvent(500));
+          } else {
+            deferred.resolve(tile);
+          }
+        },
+      );
+      const failedSpy = jasmine.createSpy("tileFailed");
+      tileset.tileFailed.addEventListener(failedSpy);
+
+      scene.primitives.add(provider);
+      await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+      scene.renderForSpecs();
+
+      const level0 = tileset.root.children[0];
+      const visibleSiblings = level0.children.filter(
+        (child) => child.contentReady && child.isVisible,
+      );
+      expect(failedSpy).toHaveBeenCalledTimes(1);
+      expect(visibleSiblings.length).toBeGreaterThan(0);
+      expect(tileset._selectedTiles).toEqual(
+        jasmine.arrayWithExactContents(visibleSiblings),
+      );
     });
   },
   "WebGL",
