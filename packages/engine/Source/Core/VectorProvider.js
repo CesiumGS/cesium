@@ -86,7 +86,7 @@ collectionPackers.set(BufferPolygonCollection, {
 });
 
 /**
- * @typedef {object} VectorProviderConstructorOptions
+ * @typedef {object} VectorProvider.ConstructorOptions
  * @property {TilingScheme} tilingScheme
  * @property {boolean} [antialias=true] Whether to fade draped polyline edges over the pixel
  * straddling them. Disabling this is faster but leaves the edges aliased.
@@ -98,8 +98,8 @@ collectionPackers.set(BufferPolygonCollection, {
 /**
  * @ignore
  */
-class VectorProvider {
-  /** @param {VectorProviderConstructorOptions} options */
+export class VectorProvider {
+  /** @param {VectorProvider.ConstructorOptions} options */
   constructor(options) {
     /** @private */
     this._tilingScheme = options.tilingScheme;
@@ -344,9 +344,18 @@ class VectorProvider {
    *   surface the data is baked for, either {@link HeightReference.CLAMP_TO_TERRAIN} or
    *   {@link HeightReference.CLAMP_TO_3D_TILE}. Only collections draped onto that surface are
    *   included.
+   * @param {boolean} [markedThisFrameOnly=false] Whether to skip collections
+   *   not marked this frame. See {@link VectorProvider#requestDataForRectangle}.
    * @returns {VectorTileData}
    */
-  requestTileData(x, y, level, context, targetHeightReference) {
+  requestTileData(
+    x,
+    y,
+    level,
+    context,
+    targetHeightReference,
+    markedThisFrameOnly = false,
+  ) {
     const tileRectangle = this._tilingScheme.tileXYToRectangle(
       x,
       y,
@@ -357,6 +366,7 @@ class VectorProvider {
       tileRectangle,
       context,
       targetHeightReference,
+      markedThisFrameOnly,
     );
   }
 
@@ -370,9 +380,18 @@ class VectorProvider {
    *   surface the data is baked for, either {@link HeightReference.CLAMP_TO_TERRAIN} or
    *   {@link HeightReference.CLAMP_TO_3D_TILE}. Only collections draped onto that surface are
    *   included.
+   * @param {boolean} [markedThisFrameOnly=false] Whether to skip collections
+   *   not marked this frame. They are pruned when the next frame begins, so
+   *   data baked without them is not stale then. Only use once every
+   *   collection has been marked for the frame.
    * @returns {VectorTileData}
    */
-  requestDataForRectangle(rectangle, context, targetHeightReference) {
+  requestDataForRectangle(
+    rectangle,
+    context,
+    targetHeightReference,
+    markedThisFrameOnly = false,
+  ) {
     const tilingScheme = this._tilingScheme;
     const heightReferenceByCollection = this._heightReferenceByCollection;
 
@@ -389,6 +408,9 @@ class VectorProvider {
 
     for (const [collection, heightReference] of heightReferenceByCollection) {
       if (!targetsSurface(heightReference, targetHeightReference)) {
+        continue;
+      }
+      if (markedThisFrameOnly && !this._markedThisFrame.has(collection)) {
         continue;
       }
 
@@ -475,6 +497,21 @@ class VectorProvider {
       this._tilingScheme,
       this.minimumTileScreenPixels,
     );
+  }
+
+  /**
+   * Whether a tile's baked data no longer reflects the collections draped onto
+   * it. A tile overlapping a dirty region is not stale when it was baked after
+   * the change that recorded the region, as a tile first drawn later in the
+   * frame of the change is.
+   *
+   * @param {VectorTileData} data
+   * @param {HeightReference} targetHeightReference Either
+   *   {@link HeightReference.CLAMP_TO_TERRAIN} or {@link HeightReference.CLAMP_TO_3D_TILE}.
+   * @returns {boolean}
+   */
+  isTileDataStale(data, targetHeightReference) {
+    return this._isStale(data, data.rectangle, targetHeightReference);
   }
 
   /**
@@ -602,20 +639,9 @@ class VectorProvider {
     }
 
     for (const collection of this._heightReferenceByCollection.keys()) {
-      const cache = this._collectionDataCache.get(collection);
-      if (!defined(cache)) {
+      if (!this._collectionDataCache.has(collection)) {
         // Never extracted; new tiles bake on request.
         continue;
-      }
-      if (cache.version === collection._version) {
-        continue;
-      }
-      // Re-bake the previously baked region; content may have moved away from it.
-      if (defined(cache.rectangle)) {
-        this._dirtyRegions.push({
-          rectangle: Rectangle.clone(cache.rectangle),
-          maximumWidth: cache.maximumWidth,
-        });
       }
 
       // Guaranteed by the VectorProvider.isSupported check in markForFrame.
@@ -623,15 +649,16 @@ class VectorProvider {
         collectionPackers.get(collection.constructor)
       );
 
-      // Extract first, so a stroke that widened reaches tiles its old width missed.
       this._getCollectionDataCached(collection, packer.packCollectionData);
-      this._markCollectionRegionDirty(collection);
     }
   }
 
   /**
    * Returns the collection's {@link VectorCollectionData} snapshot,
-   * re-extracted when the collection has changed.
+   * re-extracted when the collection has changed. Re-extracting records dirty
+   * regions, so tiles baked from the previous snapshot are re-baked whenever
+   * the change is picked up, including by a tile requested later in a frame
+   * than {@link VectorProvider#update}.
    *
    * @param {BufferPrimitiveCollection<BufferPrimitive>} collection
    * @param {PackCollectionData} packCollectionData
@@ -645,6 +672,14 @@ class VectorProvider {
       return cache;
     }
 
+    // Re-bake the previously baked region; content may have moved away from it.
+    if (defined(cache) && defined(cache.rectangle)) {
+      this._dirtyRegions.push({
+        rectangle: Rectangle.clone(cache.rectangle),
+        maximumWidth: cache.maximumWidth,
+      });
+    }
+
     const ellipsoid = this.ellipsoid;
     const data = packCollectionData(collection, ellipsoid, cache);
 
@@ -654,6 +689,11 @@ class VectorProvider {
       data.rectangle,
     );
     this._collectionDataCache.set(collection, data);
+
+    // Marked after extracting, so a stroke that widened reaches tiles its old width missed.
+    if (defined(cache)) {
+      this._markCollectionRegionDirty(collection);
+    }
 
     return data;
   }

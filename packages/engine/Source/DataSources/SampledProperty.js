@@ -411,7 +411,7 @@ SampledProperty.prototype.getValue = function (time, result) {
       }
       if (this._forwardExtrapolationType === ExtrapolationType.HOLD) {
         index = timesLength - 1;
-        return innerType.unpack(values, index * innerType.packedLength, result);
+        return innerType.unpack(values, index * this._packedLength, result);
       }
     }
 

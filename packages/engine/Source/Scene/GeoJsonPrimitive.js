@@ -33,7 +33,7 @@ import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
 /** @import VectorProvider from "../Core/VectorProvider.js"; */
 
 /**
- * @typedef {object} GeoJsonPrimitiveConstructorOptions
+ * @typedef {object} GeoJsonPrimitive.ConstructorOptions
  * @property {object} [geoJson]
  * @property {Resource|string} [url]
  * @property {Ellipsoid} [ellipsoid=Ellipsoid.default]
@@ -87,9 +87,9 @@ import BufferPrimitiveCollection from "./BufferPrimitiveCollection.js";
  *
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
  */
-class GeoJsonPrimitive {
+export class GeoJsonPrimitive {
   /**
-   * @param {GeoJsonPrimitiveConstructorOptions} [options]
+   * @param {GeoJsonPrimitive.ConstructorOptions} [options]
    */
   constructor(options) {
     options = options ?? Frozen.EMPTY_OBJECT;
@@ -236,7 +236,7 @@ class GeoJsonPrimitive {
    * Loads GeoJSON from a URL or {@link Resource}.
    *
    * @param {Resource|string} url
-   * @param {GeoJsonPrimitiveConstructorOptions} [options]
+   * @param {GeoJsonPrimitive.ConstructorOptions} [options]
    * @returns {Promise<GeoJsonPrimitive>}
    */
   static async fromUrl(url, options) {
@@ -264,7 +264,7 @@ class GeoJsonPrimitive {
    * Creates a loader directly from a parsed GeoJSON object.
    *
    * @param {object} geoJson
-   * @param {GeoJsonPrimitiveConstructorOptions} [options]
+   * @param {GeoJsonPrimitive.ConstructorOptions} [options]
    * @returns {GeoJsonPrimitive}
    */
   static fromGeoJson(geoJson, options) {
@@ -280,7 +280,7 @@ class GeoJsonPrimitive {
    * Temporary, for development only, until a vector styling API can draw feature layers.
    *
    * @param {GeoJsonFeatureLayerProvider} provider
-   * @param {GeoJsonPrimitiveConstructorOptions} [options]
+   * @param {GeoJsonPrimitive.ConstructorOptions} [options]
    * @returns {GeoJsonPrimitive}
    *
    * @private

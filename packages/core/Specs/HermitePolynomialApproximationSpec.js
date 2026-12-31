@@ -72,6 +72,22 @@ describe("Core/HermitePolynomialApproximation", function () {
     );
   });
 
+  it("interpolating keeps higher-order terms when another component is constant", function () {
+    const xs = [-1, 0, 1];
+    // Three components per sample: x², x and a constant 0.
+    const ys = [];
+    for (let i = 0; i < xs.length; i++) {
+      ys.push(xs[i] * xs[i], xs[i], 0);
+    }
+    const result = HermitePolynomialApproximation.interpolateOrderZero(
+      -0.5,
+      xs,
+      ys,
+      3,
+    );
+    expect(result).toEqual([0.25, -0.5, 0]);
+  });
+
   it("interpolates constant values with zero derivatives", function () {
     const result = HermitePolynomialApproximation.interpolate(
       0.5,

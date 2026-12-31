@@ -360,7 +360,7 @@ describe(
       );
     });
 
-    it("process throws if draco fails to load", async function () {
+    it("load throws if draco fails to load", async function () {
       spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
         Promise.resolve(dracoArrayBuffer),
       );
@@ -381,10 +381,7 @@ describe(
         loadBuffer: true,
       });
 
-      await indexBufferLoader.load();
-      await expectAsync(
-        waitForLoaderProcess(indexBufferLoader, scene),
-      ).toBeRejectedWithError(
+      await expectAsync(indexBufferLoader.load()).toBeRejectedWithError(
         RuntimeError,
         "Failed to load index buffer\nFailed to load Draco\nDraco decode failed",
       );
@@ -553,15 +550,9 @@ describe(
         Promise.resolve(arrayBuffer),
       );
 
-      // Simulate decodeBufferView not being ready for a few frames
-      const processCallsTotal = 3;
-      let processCallsCount = 0;
-      spyOn(DracoLoader, "decodeBufferView").and.callFake(function () {
-        if (processCallsCount++ === processCallsTotal) {
-          return Promise.resolve(decodeDracoResults);
-        }
-        return undefined;
-      });
+      spyOn(DracoLoader, "decodeBufferView").and.returnValue(
+        Promise.resolve(decodeDracoResults),
+      );
 
       const indexBufferLoader = new GltfIndexBufferLoader({
         resourceCache: ResourceCache,
@@ -745,33 +736,25 @@ describe(
         loadBuffer: true,
       });
 
-      spyOn(Resource.prototype, "fetchArrayBuffer").and.callFake(function () {
-        // After we resolve, process again, then destroy
-        setTimeout(function () {
-          indexBufferLoader.destroy();
-        }, 1);
-        return Promise.resolve(arrayBuffer);
-      });
+      spyOn(Resource.prototype, "fetchArrayBuffer").and.returnValue(
+        Promise.resolve(arrayBuffer),
+      );
 
       const decodeBufferView = spyOn(
         DracoLoader,
         "decodeBufferView",
       ).and.callFake(function () {
-        return new Promise(function (resolve, reject) {
-          if (rejectPromise) {
-            reject(new Error("Draco decode failed"));
-          } else {
-            resolve(decodeDracoResults);
-          }
-        });
+        indexBufferLoader.destroy();
+        if (rejectPromise) {
+          return Promise.reject(new Error("Draco decode failed"));
+        }
+        return Promise.resolve(decodeDracoResults);
       });
 
       expect(indexBufferLoader.buffer).not.toBeDefined();
 
-      await indexBufferLoader.load(); // Destroy is called in mock function above
-      await expectAsync(
-        waitForLoaderProcess(indexBufferLoader, scene),
-      ).toBeResolved();
+      // Destroy is called in mock function above
+      await expectAsync(indexBufferLoader.load()).toBeResolved();
       expect(decodeBufferView).toHaveBeenCalled(); // Make sure the decode actually starts
 
       expect(indexBufferLoader.buffer).not.toBeDefined();
