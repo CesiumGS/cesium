@@ -1531,6 +1531,36 @@ describe(
       expect(statistics.numberOfCommands).toEqual(3);
     });
 
+    it("replacement refinement - selects root when a child fails to load", async function () {
+      // Check that the root is shown instead of a hole in place of the failed child
+      //
+      //          C
+      //     C  C  C  C (fails to load)
+      //
+      viewAllTiles();
+      const originalLoadJson = Cesium3DTileset.loadJson;
+      spyOn(Cesium3DTileset, "loadJson").and.callFake(
+        async function (tilesetUrl) {
+          const tilesetJson = await originalLoadJson(tilesetUrl);
+          tilesetJson.root.refine = "REPLACE";
+          tilesetJson.root.children[3].content.uri = "missing.b3dm";
+          return tilesetJson;
+        },
+      );
+
+      const tileset = await Cesium3DTileset.fromUrl(tilesetUrl, options);
+      tileset.skipLevelOfDetail = false;
+      const failedSpy = jasmine.createSpy("listenerSpy");
+      tileset.tileFailed.addEventListener(failedSpy);
+      scene.primitives.add(tileset);
+      await Cesium3DTilesTester.waitForTilesLoaded(scene, tileset);
+      scene.renderForSpecs();
+
+      const root = tileset.root;
+      expect(failedSpy).toHaveBeenCalledTimes(1);
+      expect(tileset._selectedTiles).toEqual([root]);
+    });
+
     it("replacement refinement - refines past an empty tile reached through a placeholder", async function () {
       // A tileset with a content parent, one content child, and one child pointing to
       // an external tileset whose root is empty (content only deeper). The empty region
