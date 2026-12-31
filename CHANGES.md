@@ -38,6 +38,12 @@
 - Fixed draped vectors flickering on terrain tiles as they first appear, such as when zooming over a vector tileset. [#14209](https://github.com/CesiumGS/cesium/pull/14209)
 - Fixed processing of CZML position lists to properly use `referenceFrame` when present. [#14153](https://github.com/CesiumGS/cesium/issues/14153)
 
+### @cesium/widgets
+
+#### Fixes :wrench:
+
+- Fixed an error when zooming or panning the `Timeline` past the years 1 or 9999. The timeline now stays within these years, and no longer moves when zooming out at its maximum span. [#13769](https://github.com/CesiumGS/cesium/issues/13769)
+
 ## 1.148.1 - 2026-12-02
 
 ### @cesium/engine
