@@ -317,6 +317,14 @@ export class Indices {
     this.count = undefined;
 
     /**
+     * The index that separates strips, loops, or fans in KHR_mesh_primitive_restart.
+     *
+     * @type {number|undefined}
+     * @ignore
+     */
+    this.restartIndex = undefined;
+
+    /**
      * An index buffer containing indices.
      *
      * @type {Buffer}

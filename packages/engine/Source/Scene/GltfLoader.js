@@ -1521,6 +1521,19 @@ function loadIndices(
   const indices = new Indices();
   indices.count = accessor.count;
 
+  // KHR_mesh_primitive_restart applies to all indexed strips, loops, and
+  // fans in the asset, without a per-primitive extension object.
+  const mode = primitive.mode;
+  if (
+    (mode === PrimitiveType.LINE_STRIP ||
+      mode === PrimitiveType.LINE_LOOP ||
+      mode === PrimitiveType.TRIANGLE_STRIP ||
+      mode === PrimitiveType.TRIANGLE_FAN) &&
+    loader.gltfJson.extensionsRequired?.includes("KHR_mesh_primitive_restart")
+  ) {
+    indices.restartIndex = getPrimitiveRestartValue(accessor.componentType);
+  }
+
   const loadAttributesAsTypedArray = loader._loadAttributesAsTypedArray;
   // Load the index buffer as a typed array to generate wireframes or pick in WebGL1.
   const loadForCpuOperations =
@@ -2209,7 +2222,7 @@ function getEdgeVisibilityMaterialColor(loader, materialIndex) {
   return new Cartesian4(1.0, 1.0, 1.0, 1.0);
 }
 
-function getLineStringPrimitiveRestartValue(componentType) {
+function getPrimitiveRestartValue(componentType) {
   switch (componentType) {
     case ComponentDatatype.UNSIGNED_BYTE:
       return 255;
@@ -2219,7 +2232,7 @@ function getLineStringPrimitiveRestartValue(componentType) {
       return 4294967295;
     default:
       throw new RuntimeError(
-        "EXT_mesh_primitive_edge_visibility line strings indices must use unsigned scalar component types.",
+        "Primitive restart indices must use unsigned scalar component types.",
       );
   }
 }
@@ -2244,9 +2257,7 @@ function loadEdgeVisibilityLineStrings(
     }
 
     const indices = loadAccessorTypedArray(loader, accessor);
-    const restartIndex = getLineStringPrimitiveRestartValue(
-      accessor.componentType,
-    );
+    const restartIndex = getPrimitiveRestartValue(accessor.componentType);
     const materialIndex = defined(definition.material)
       ? definition.material
       : defaultMaterialIndex;
