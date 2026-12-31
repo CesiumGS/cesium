@@ -389,4 +389,41 @@ describe("Scene/GlobeSurfaceTile", function () {
       });
     });
   });
+
+  describe("_freeVertexArray", function () {
+    it("removes cached index buffer entry when reference count reaches zero", function () {
+      const cache = {};
+      const contextId = "context-1";
+      const indexBuffer = {
+        referenceCount: 2,
+        _indexBufferCache: cache,
+        _indexBufferContextId: contextId,
+        isDestroyed: jasmine.createSpy("isDestroyed").and.returnValue(false),
+        destroy: jasmine.createSpy("destroy"),
+      };
+      cache[contextId] = indexBuffer;
+
+      const va1 = {
+        indexBuffer: indexBuffer,
+        isDestroyed: jasmine.createSpy("isDestroyed").and.returnValue(false),
+        destroy: jasmine.createSpy("destroy"),
+      };
+      const va2 = {
+        indexBuffer: indexBuffer,
+        isDestroyed: jasmine.createSpy("isDestroyed").and.returnValue(false),
+        destroy: jasmine.createSpy("destroy"),
+      };
+
+      GlobeSurfaceTile._freeVertexArray(va1);
+      expect(va1.destroy).toHaveBeenCalledTimes(1);
+      expect(indexBuffer.destroy).not.toHaveBeenCalled();
+      expect(cache[contextId]).toBe(indexBuffer);
+
+      GlobeSurfaceTile._freeVertexArray(va2);
+      expect(va2.destroy).toHaveBeenCalledTimes(1);
+      expect(indexBuffer.destroy).toHaveBeenCalledTimes(1);
+      expect(cache[contextId]).toBeUndefined();
+      expect(indexBuffer._indexBufferCache).toBeUndefined();
+    });
+  });
 });

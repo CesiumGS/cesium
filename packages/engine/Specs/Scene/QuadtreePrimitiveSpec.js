@@ -639,6 +639,7 @@ describe("Scene/QuadtreePrimitive", function () {
           "showTileThisFrame",
           "computeDistanceToTile",
           "canRefine",
+          "cancelReprojections",
           "isDestroyed",
           "destroy",
         ]);
@@ -1538,6 +1539,57 @@ describe("Scene/QuadtreePrimitive", function () {
 
         expect(secondCount).toBeGreaterThan(firstCount);
         quadtree.endFrame(scene.frameState);
+      });
+
+      it("frees tiles and clears height callbacks on destroy", function () {
+        const tileProvider = jasmine.createSpyObj("tileProvider", [
+          "getQuadtree",
+          "setQuadtree",
+          "getReady",
+          "getTilingScheme",
+          "getErrorEvent",
+          "initialize",
+          "updateForNewRegion",
+          "beginUpdate",
+          "endUpdate",
+          "getLevelMaximumGeometricError",
+          "loadTile",
+          "computeTileVisibility",
+          "showTileThisFrame",
+          "computeDistanceToTile",
+          "canRefine",
+          "cancelReprojections",
+          "isDestroyed",
+          "destroy",
+        ]);
+        tileProvider.tilingScheme = new GeographicTilingScheme();
+        tileProvider.errorEvent = new EventHelper();
+        tileProvider.computeTileVisibility.and.returnValue(Visibility.FULL);
+        tileProvider.computeDistanceToTile.and.returnValue(1e-15);
+        tileProvider.canRefine.and.returnValue(false);
+
+        const quadtree = new QuadtreePrimitive({
+          tileProvider: tileProvider,
+        });
+
+        quadtree.beginFrame(scene.frameState);
+        quadtree.render(scene.frameState);
+        quadtree.endFrame(scene.frameState);
+
+        const rootTile = quadtree._levelZeroTiles[0];
+        spyOn(rootTile, "freeResources").and.callThrough();
+        rootTile.customData.add({ positionCartographic: new Cartographic() });
+        quadtree._addHeightCallbacks.push({});
+        quadtree._removeHeightCallbacks.push({});
+
+        quadtree.destroy();
+
+        expect(rootTile.freeResources).toHaveBeenCalledTimes(1);
+        expect(quadtree._levelZeroTiles).toBeUndefined();
+        expect(quadtree._addHeightCallbacks.length).toBe(0);
+        expect(quadtree._removeHeightCallbacks.length).toBe(0);
+        expect(tileProvider.destroy).toHaveBeenCalledTimes(1);
+        expect(quadtree.isDestroyed()).toBe(true);
       });
     },
     "WebGL",
