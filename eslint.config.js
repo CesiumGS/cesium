@@ -1,5 +1,6 @@
 import globals from "globals";
 import html from "eslint-plugin-html";
+import { importX } from "eslint-plugin-import-x";
 import jsdoc from "eslint-plugin-jsdoc";
 import nodePlugin from "eslint-plugin-n";
 import configCesium from "@cesium/eslint-config";
@@ -7,10 +8,14 @@ import reactHooks from "eslint-plugin-react-hooks";
 import { reactRefresh } from "eslint-plugin-react-refresh";
 import tseslint from "typescript-eslint";
 import seatbelt from "eslint-seatbelt";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+const { workspaces } = JSON.parse(
+  readFileSync(join(__dirname, "package.json")),
+);
 
 export default [
   tseslint.configs.base,
@@ -119,21 +124,27 @@ export default [
       "new-cap": ["error", { capIsNew: true }],
     },
   },
-  {
+  ...workspaces.map((workspace) => {
+    const { name } = JSON.parse(
+      readFileSync(join(__dirname, workspace, "package.json")),
+    );
     // Sources in a package may only import packages declared in that package's
     // own package.json. Published files may not import devDependencies.
-    files: ["packages/**/*.{js,mjs,cjs,ts,tsx}"],
-    ignores: [
-      "**/*.d.ts",
-      // Build scripts are run from the repo root, so use its devDependencies
-      "packages/*/scripts/**/*",
-    ],
-    plugins: { n: nodePlugin },
-    rules: {
-      "n/no-extraneous-import": "error",
-      "n/no-unpublished-import": "error",
-    },
-  },
+    return {
+      files: [`${workspace}/**/*.{js,mjs,cjs,ts,tsx}`],
+      // Build scripts use the root devDependencies.
+      ignores: ["**/*.d.ts", "packages/*/scripts/**/*"],
+      plugins: { n: nodePlugin, "import-x": importX },
+      rules: {
+        // Allow self-imports in workspaces without an exports field.
+        "import-x/no-extraneous-dependencies": [
+          "error",
+          { whitelist: [name], includeTypes: true },
+        ],
+        "n/no-unpublished-import": "error",
+      },
+    };
+  }),
   {
     // The core rule reports parameter names in function types as unused.
     // The core rule also reports interfaces and namespaces that share a name.
