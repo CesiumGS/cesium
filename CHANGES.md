@@ -23,6 +23,7 @@
 - Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
 - Added support for the `3DTILES_content_conditional` extension. [#12977](https://github.com/CesiumGS/cesium/pull/12977)
 - Added experimental `ModelInstanceCollection` for drawing many copies of a glTF model with GPU instancing. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
+- Added experimental `ModelSymbolizer` for drawing point features of a `VectorStyle` as glTF models, with `size`, `heading`, `pitch`, `roll`, `forward`, and `offset` options. Added experimental `ModelVectorPrimitive`, which draws the points of each model url with one `ModelInstanceCollection`, and `ModelInstanceOptions.size`. [#14162](https://github.com/CesiumGS/cesium/pull/14162)
 
 #### Fixes :wrench:
 
