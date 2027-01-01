@@ -1,4 +1,3 @@
-import { Monaco } from "@monaco-editor/react";
 import { languages, Range } from "monaco-editor";
 
 function createSandcastleSnippets(range: Range): languages.CompletionItem[] {
@@ -62,8 +61,8 @@ Sandcastle.addToolbarMenu(\${1:options});`,
 
 // Largely based on the completion provider example:
 // https://microsoft.github.io/monaco-editor/playground.html?source=v0.52.2#example-extending-language-services-completion-provider-example
-export function setupSandcastleSnippets(monaco: Monaco) {
-  monaco.languages.registerCompletionItemProvider("javascript", {
+export function setupSandcastleSnippets() {
+  languages.registerCompletionItemProvider("javascript", {
     provideCompletionItems(model, position) {
       const word = model.getWordUntilPosition(position);
       const range = new Range(

@@ -1,4 +1,4 @@
-import { Editor, Monaco, OnChange, loader } from "@monaco-editor/react";
+import { Editor, OnChange, loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import {
   RefObject,
@@ -18,12 +18,15 @@ import { Icon } from "@stratakit/foundations";
 import { play, textAlignLeft } from "./icons";
 import { setupSandcastleSnippets } from "./setupSandcastleSnippets";
 
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
-import JsonWorker from "monaco-editor/esm/vs/language/json/json.worker?worker";
-import CssWorker from "monaco-editor/esm/vs/language/css/css.worker?worker";
-import HtmlWorker from "monaco-editor/esm/vs/language/html/html.worker?worker";
-import TsWorker from "monaco-editor/esm/vs/language/typescript/ts.worker?worker";
+import EditorWorker from "monaco-editor/editor/editor.worker?worker";
+import JsonWorker from "monaco-editor/language/json/json.worker?worker";
+import CssWorker from "monaco-editor/language/css/css.worker?worker";
+import HtmlWorker from "monaco-editor/language/html/html.worker?worker";
+import TsWorker from "monaco-editor/language/typescript/ts.worker?worker";
 import { availableFonts, SettingsContext } from "./SettingsContext";
+
+// The Monaco type from @monaco-editor/react resolves to any with Monaco 0.58.
+type Monaco = typeof monaco;
 
 // this setup is needed for Vite to properly build/load the workers
 // see the readme https://github.com/suren-atoyan/monaco-react#loader-config
@@ -166,15 +169,12 @@ function SandcastleEditor({
     ]);
   }
 
-  function handleEditorWillMount(monaco: Monaco) {
-    // here is the monaco instance
-    // do something before editor is mounted
-
-    monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
-      target: monaco.languages.typescript.ScriptTarget.ESNext,
+  function handleEditorWillMount() {
+    monaco.typescript.javascriptDefaults.setCompilerOptions({
+      target: monaco.typescript.ScriptTarget.ESNext,
       allowNonTsExtensions: true,
       // Resolves imports of the workspace packages to their types under file:///node_modules/
-      moduleResolution: monaco.languages.typescript.ModuleResolutionKind.NodeJs,
+      moduleResolution: monaco.typescript.ModuleResolutionKind.NodeJs,
     });
 
     monaco.languages.registerDocumentFormattingEditProvider("javascript", {
@@ -189,8 +189,8 @@ function SandcastleEditor({
       },
     });
 
-    monaco.languages.html.htmlDefaults.setModeConfiguration({
-      ...monaco.languages.html.htmlDefaults,
+    monaco.html.htmlDefaults.setModeConfiguration({
+      ...monaco.html.htmlDefaults.modeConfiguration,
       // we have to disable the defaults for html for our custom prettier formatter to be run
       documentFormattingEdits: false,
       documentRangeFormattingEdits: false,
@@ -206,11 +206,11 @@ function SandcastleEditor({
       },
     });
 
-    setupSandcastleSnippets(monaco);
-    setTypes(monaco);
+    setupSandcastleSnippets();
+    setTypes();
   }
 
-  async function setTypes(monaco: Monaco) {
+  async function setTypes() {
     // https://microsoft.github.io/monaco-editor/playground.html?source=v0.52.2#example-extending-language-services-configure-javascript-defaults
 
     const typeImportPaths = __VITE_TYPE_IMPORT_PATHS__ ?? {};
@@ -261,7 +261,7 @@ function SandcastleEditor({
           const typesContent = transformTypes
             ? transformTypes(responseText)
             : responseText;
-          monaco.languages.typescript.javascriptDefaults.addExtraLib(
+          monaco.typescript.javascriptDefaults.addExtraLib(
             typesContent,
             filename,
           );
