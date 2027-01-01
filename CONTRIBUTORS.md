@@ -487,3 +487,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to contribute to Cesiu
 - [Mike](https://github.com/dev1837457)
 - [Anas Dahani](https://github.com/anasdahani220)
 - [Rithesh Kumar](https://github.com/RitheshKumar26)
+- [Samuel Estes](https://github.com/estes-sj)
