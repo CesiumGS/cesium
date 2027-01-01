@@ -69,7 +69,7 @@
     "@types/karma": "^6.3.9",
     "@types/yargs": "^17.0.35",
     "@types/yazl": "^3.3.1",
-    "chokidar": "^5.0.0",
+    "chokidar": "^6.0.1",
     "cloc": "^2.12.0-cloc",
     "compression": "^1.7.4",
     "esbuild": "^0.28.2",
@@ -104,7 +104,7 @@
     "lebab": "^3.2.8",
     "markdownlint-cli": "^0.50.0",
     "open": "^11.0.2",
-    "prettier": "3.10.1",
+    "prettier": "3.10.3",
     "prismjs": "^1.28.0",
     "tsd-jsdoc": "^2.5.0",
     "typescript": "^6.0.2",
@@ -161,7 +161,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": ">=22.17.0"
+      "version": ">=22.19.0"
     },
     "packageManager": {
       "name": "npm",
