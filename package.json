@@ -103,7 +103,7 @@
     "lebab": "^3.2.8",
     "markdownlint-cli": "^0.50.0",
     "open": "^11.0.2",
-    "prettier": "3.10.1",
+    "prettier": "3.10.3",
     "prismjs": "^1.28.0",
     "tsd-jsdoc": "^2.5.0",
     "typescript": "^6.0.2",
