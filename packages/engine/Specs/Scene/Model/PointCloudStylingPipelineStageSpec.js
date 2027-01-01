@@ -14,6 +14,7 @@ import {
   PointCloudStylingPipelineStage,
   PointCloudShading,
   ShaderBuilder,
+  StructuralMetadata,
   _shadersPointCloudStylingStageVS,
   VertexAttributeSemantic,
 } from "../../../index.js";
@@ -619,6 +620,7 @@ describe(
             maximumScreenSpaceError: 16,
           },
         },
+        structuralMetadata: new StructuralMetadata({ schema: {} }),
         featureTableId: 0,
         featureTables: [
           {

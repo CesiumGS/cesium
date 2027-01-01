@@ -765,6 +765,23 @@ describe(
         expect(renderOptions).notToRender([0, 0, 0, 255]);
       });
 
+      it("renders pnts with color style using batch table properties", async function () {
+        const tileset = await Cesium3DTilesTester.loadTileset(
+          scene,
+          pointCloudBatchedUrl,
+        );
+
+        // The condition is true for every feature
+        tileset.style = new Cesium3DTileStyle({
+          color: "${id} < 8 ? color('red') : color('lime')",
+        });
+        expect(renderOptions).toRenderAndCall(function (rgba) {
+          expect(rgba[0]).toBeGreaterThan(0);
+          expect(rgba[1]).toBe(0);
+          expect(rgba[2]).toBe(0);
+        });
+      });
+
       it("renders pnts with show style", async function () {
         const tileset = await Cesium3DTilesTester.loadTileset(
           scene,
