@@ -37,6 +37,7 @@
 - Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
 - Fixed draped vectors flickering on terrain tiles as they first appear, such as when zooming over a vector tileset. [#14209](https://github.com/CesiumGS/cesium/pull/14209)
 - Fixed processing of CZML position lists to properly use `referenceFrame` when present. [#14153](https://github.com/CesiumGS/cesium/issues/14153)
+- Fixed textures on large ground primitives, such as KML `GroundOverlay`s, being misaligned in 3D by up to tens of kilometers. [#12943](https://github.com/CesiumGS/cesium/issues/12943)
 
 ## 1.148.1 - 2026-12-02
 
@@ -119,7 +120,6 @@
 - Fixed the TypeScript types of `Camera.frustum`, which now accepts an `OrthographicOffCenterFrustum`, and of `TextureUniform`'s `typedArray`, which now accepts any typed array. [#14030](https://github.com/CesiumGS/cesium/pull/14030)
 - Fixed the TypeScript types of `KmlDataSource` load options to accept a `Resource` for `sourceUri`. [#13945](https://github.com/CesiumGS/cesium/pull/13945)
 - Fixed ETC2 compressed texture support never being detected. [#14075](https://github.com/CesiumGS/cesium/pull/14075)
-- Fixed textures on large ground primitives, such as KML `GroundOverlay`s, being misaligned in 3D by up to tens of kilometers. Texture coordinates now use geodetic latitude and longitude, matching 2D and Google Earth. [#12943](https://github.com/CesiumGS/cesium/issues/12943)
 
 ## 1.147 - 2026-11-02
 
