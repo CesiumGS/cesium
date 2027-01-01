@@ -1,7 +1,21 @@
-import { Check, Frozen, RuntimeError, defined } from "@cesium/core";
+// @ts-check
+
+import {
+  Check,
+  Frozen,
+  Math as CesiumMath,
+  RuntimeError,
+  defined,
+} from "@cesium/core";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
 import { loadSpz } from "@spz-loader/core";
+
+/** @import { TypedArray } from "@cesium/core"; */
+/** @import { Gltf2, KHR_gaussian_splatting_compression_spz_2 } from "@cesium/gltf"; */
+/** @import { GaussianCloud } from "@spz-loader/core"; */
+/** @import Resource from "../Core/Resource.js"; */
+/** @import ResourceCache from "./ResourceCache.js"; */
 
 // Cumulative number of SH coefficient floats per splat per channel for each
 // degree. Degree 0 has no extra SH data (base color is stored separately in
@@ -21,10 +35,9 @@ const BASE_FLOATS_PER_SPLAT = 14;
 const WASM_MEMORY_LIMIT_BYTES = 1.6 * 1024 * 1024 * 1024;
 
 // glTF attribute semantics whose values are produced by SPZ decompression.
-// This must stay in sync with the SPZ routing in GltfVertexBufferLoader. Opacity
-// is not listed separately: it is carried in COLOR_0's alpha channel. Spherical
-// harmonics attributes use the SH_DEGREE_* naming and are matched in
-// isSpzSemantic below.
+// This must stay in sync with getVertexAttribute below. Opacity is not listed
+// separately: it is carried in COLOR_0's alpha channel. Spherical harmonics
+// attributes use the SH_DEGREE_* naming and are matched in isSpzSemantic below.
 const spzProvidedSemantics = new Set([
   "POSITION",
   "KHR_gaussian_splatting:SCALE",
@@ -36,10 +49,10 @@ const spzProvidedSemantics = new Set([
 
 /**
  * Returns whether the given glTF attribute semantic is one whose values are
- * provided by SPZ decompression (see the SPZ routing in
- * {@link GltfVertexBufferLoader}). This is the single source of truth for the
- * SPZ-provided semantic set so the loader gate and the vertex buffer routing
- * cannot drift.
+ * provided by SPZ decompression. This is the single source of truth for the
+ * SPZ-provided semantic set: {@link GltfLoader} uses it to choose which
+ * attributes to load from SPZ, and {@link GltfSpzLoader} uses it to choose
+ * which attributes to convert.
  *
  * @param {string} gltfSemantic The glTF attribute semantic, e.g. "POSITION".
  * @returns {boolean} <code>true</code> if SPZ decoding provides this semantic.
@@ -66,8 +79,8 @@ function isSpzSemantic(gltfSemantic) {
  * the primitive. Returns <code>undefined</code> if the required information
  * is unavailable.
  * </p>
- * @param {object} gltf The glTF JSON object.
- * @param {object} primitive The glTF primitive object.
+ * @param {Gltf2} gltf The glTF JSON object.
+ * @param {Gltf2.Mesh.Primitive} primitive The glTF primitive object.
  * @returns {{ numPoints: number, shDegree: number }|undefined}
  * @private
  */
@@ -127,9 +140,9 @@ class GltfSpzLoader extends ResourceLoader {
   /**
    * @param {object} options Object with the following properties:
    * @param {ResourceCache} options.resourceCache The {@link ResourceCache} (to avoid circular dependencies).
-   * @param {object} options.gltf The glTF JSON.
-   * @param {object} options.primitive The primitive containing the SPZ extension.
-   * @param {object} options.spz The SPZ extension object.
+   * @param {Gltf2} options.gltf The glTF JSON.
+   * @param {Gltf2.Mesh.Primitive} options.primitive The primitive containing the SPZ extension.
+   * @param {KHR_gaussian_splatting_compression_spz_2.Mesh.Primitive} options.spz The SPZ extension object.
    * @param {Resource} options.gltfResource The {@link Resource} containing the glTF.
    * @param {Resource} options.baseResource The {@link Resource} that paths in the glTF JSON are relative to.
    * @param {string} [options.cacheKey] The cache key of the resource.
@@ -163,7 +176,7 @@ class GltfSpzLoader extends ResourceLoader {
     this._spz = spz;
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
-    this._decodedData = undefined;
+    this._vertexAttributes = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
   }
@@ -172,26 +185,26 @@ class GltfSpzLoader extends ResourceLoader {
    * The cache key of the resource.
    * @type {string}
    * @readonly
-   * @private
+   * @ignore
    */
   get cacheKey() {
     return this._cacheKey;
   }
 
   /**
-   * The decoded SPZ data.
-   * @type {object}
+   * The decoded vertex attributes, by glTF attribute semantic.
+   * @type {Object<string, TypedArray>}
    * @readonly
-   * @private
+   * @ignore
    */
-  get decodedData() {
-    return this._decodedData;
+  get vertexAttributes() {
+    return this._vertexAttributes;
   }
 
   /**
    * Loads and decodes the SPZ resource.
    * @returns {Promise<GltfSpzLoader>} A promise which resolves to the loader when the SPZ data is decoded.
-   * @private
+   * @ignore
    */
   async load() {
     if (defined(this._promise)) {
@@ -205,7 +218,7 @@ class GltfSpzLoader extends ResourceLoader {
 
   /**
    * Unloads the SPZ resource and frees associated resources.
-   * @private
+   * @ignore
    */
   unload() {
     if (defined(this._bufferViewLoader)) {
@@ -213,12 +226,17 @@ class GltfSpzLoader extends ResourceLoader {
     }
 
     this._bufferViewLoader = undefined;
-    this._decodedData = undefined;
+    this._vertexAttributes = undefined;
     this._gltf = undefined;
     this._primitive = undefined;
   }
 }
 
+/**
+ * @param {GltfSpzLoader} loader The loader.
+ * @returns {Promise<GltfSpzLoader>} A promise which resolves to the loader when the SPZ data is decoded.
+ * @private
+ */
 async function loadResources(loader) {
   const resourceCache = loader._resourceCache;
   try {
@@ -245,11 +263,14 @@ async function loadResources(loader) {
       return;
     }
 
+    const vertexAttributes = getVertexAttributes(
+      loader._primitive,
+      gaussianCloud,
+    );
+
     loader.unload();
 
-    loader._decodedData = {
-      gcloud: gaussianCloud,
-    };
+    loader._vertexAttributes = vertexAttributes;
     loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
@@ -261,11 +282,133 @@ async function loadResources(loader) {
   }
 }
 
+/**
+ * @param {GltfSpzLoader} spzLoader The loader.
+ * @param {Error} error The error that caused the failure.
+ * @private
+ */
 function handleError(spzLoader, error) {
   spzLoader.unload();
   spzLoader._state = ResourceLoaderState.FAILED;
   const errorMessage = "Failed to load SPZ";
   throw spzLoader.getError(errorMessage, error);
+}
+
+/**
+ * @param {Gltf2.Mesh.Primitive} primitive The primitive containing the SPZ extension.
+ * @param {GaussianCloud} gaussianCloud The decoded SPZ data.
+ * @returns {Object<string, TypedArray>} The values of each attribute that SPZ decoding provides, by glTF attribute semantic.
+ * @private
+ */
+function getVertexAttributes(primitive, gaussianCloud) {
+  return Object.fromEntries(
+    Object.keys(primitive.attributes)
+      .filter(isSpzSemantic)
+      .map((semantic) => [
+        semantic,
+        getVertexAttribute(semantic, gaussianCloud),
+      ]),
+  );
+}
+
+/**
+ * @param {string} attribute A spherical harmonics attribute semantic.
+ * @returns {string} The semantic's prefix, up to and including <code>SH_DEGREE_</code>.
+ * @private
+ */
+function getShAttributePrefix(attribute) {
+  const prefix = attribute.startsWith("KHR_gaussian_splatting:")
+    ? "KHR_gaussian_splatting:"
+    : "_";
+  return `${prefix}SH_DEGREE_`;
+}
+
+/**
+ * @param {string} attribute A spherical harmonics attribute semantic, e.g. <code>KHR_gaussian_splatting:SH_DEGREE_1_COEF_0</code>.
+ * @returns {{l: number, n: number}} The degree and coefficient index.
+ * @private
+ */
+function extractSHDegreeAndCoef(attribute) {
+  const prefix = getShAttributePrefix(attribute);
+  const separator = "_COEF_";
+
+  const lStart = prefix.length;
+  const coefIndex = attribute.indexOf(separator, lStart);
+
+  const l = parseInt(attribute.slice(lStart, coefIndex), 10);
+  const n = parseInt(attribute.slice(coefIndex + separator.length), 10);
+
+  return { l, n };
+}
+
+/**
+ * @param {string} semantic A glTF attribute semantic that SPZ decoding provides.
+ * @param {GaussianCloud} gaussianCloud The decoded SPZ data.
+ * @returns {TypedArray} The attribute's values.
+ * @private
+ */
+function getVertexAttribute(semantic, gaussianCloud) {
+  if (semantic === "POSITION") {
+    return gaussianCloud.positions;
+  }
+
+  if (semantic === "KHR_gaussian_splatting:SCALE" || semantic === "_SCALE") {
+    return gaussianCloud.scales;
+  }
+
+  if (
+    semantic === "KHR_gaussian_splatting:ROTATION" ||
+    semantic === "_ROTATION"
+  ) {
+    return gaussianCloud.rotations;
+  }
+
+  if (semantic === "COLOR_0") {
+    const colors = gaussianCloud.colors;
+    const alphas = gaussianCloud.alphas;
+    const typedArray = new Uint8Array((colors.length / 3) * 4);
+    for (let i = 0; i < colors.length / 3; i++) {
+      typedArray[i * 4] = CesiumMath.clamp(colors[i * 3] * 255.0, 0.0, 255.0);
+      typedArray[i * 4 + 1] = CesiumMath.clamp(
+        colors[i * 3 + 1] * 255.0,
+        0.0,
+        255.0,
+      );
+      typedArray[i * 4 + 2] = CesiumMath.clamp(
+        colors[i * 3 + 2] * 255.0,
+        0.0,
+        255.0,
+      );
+      typedArray[i * 4 + 3] = CesiumMath.clamp(alphas[i] * 255.0, 0.0, 255.0);
+    }
+    return typedArray;
+  }
+
+  const { l, n } = extractSHDegreeAndCoef(semantic);
+  const sphericalHarmonicDegree = gaussianCloud.shDegree;
+  let stride = 0;
+  const base = [0, 9, 24];
+  switch (sphericalHarmonicDegree) {
+    case 1:
+      stride = 9;
+      break;
+    case 2:
+      stride = 24;
+      break;
+    case 3:
+      stride = 45;
+      break;
+  }
+  const count = gaussianCloud.numPoints;
+  const sh = gaussianCloud.sh;
+  const typedArray = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const idx = i * stride + base[l - 1] + n * 3;
+    typedArray[i * 3] = sh[idx];
+    typedArray[i * 3 + 1] = sh[idx + 1];
+    typedArray[i * 3 + 2] = sh[idx + 2];
+  }
+  return typedArray;
 }
 
 /**

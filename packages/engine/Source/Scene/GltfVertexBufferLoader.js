@@ -1,17 +1,11 @@
-import {
-  AttributeType,
-  Check,
-  DeveloperError,
-  Frozen,
-  Math as CesiumMath,
-  defined,
-} from "@cesium/core";
+import { Check, DeveloperError, Frozen, defined } from "@cesium/core";
 import Buffer from "../Renderer/Buffer.js";
 import BufferUsage from "../Renderer/BufferUsage.js";
 import JobType from "./JobType.js";
-import ModelComponents from "./ModelComponents.js";
 import ResourceLoader from "./ResourceLoader.js";
 import ResourceLoaderState from "./ResourceLoaderState.js";
+
+/** @import { Quantization } from "./ModelComponents.js"; */
 
 /**
  * Loads a vertex buffer from a glTF buffer view.
@@ -165,7 +159,7 @@ class GltfVertexBufferLoader extends ResourceLoader {
    * The typed array containing vertex buffer data. This is only defined when <code>loadAsTypedArray</code> is true.
    *
    *
-   * @type {Uint8Array}
+   * @type {TypedArray}
    * @readonly
    * @private
    */
@@ -177,7 +171,7 @@ class GltfVertexBufferLoader extends ResourceLoader {
    * Information about the quantized vertex attribute after Draco decode.
    *
    *
-   * @type {ModelComponents.Quantization}
+   * @type {Quantization}
    * @readonly
    * @private
    */
@@ -297,57 +291,6 @@ function hasDracoCompression(draco, semantic) {
   );
 }
 
-function getQuantizationInformation(
-  dracoQuantization,
-  componentDatatype,
-  componentCount,
-  type,
-) {
-  const quantizationBits = dracoQuantization.quantizationBits;
-  const normalizationRange = (1 << quantizationBits) - 1;
-  const normalizationDivisor = 1.0 / normalizationRange;
-
-  const quantization = new ModelComponents.Quantization();
-  quantization.componentDatatype = componentDatatype;
-  quantization.octEncoded = dracoQuantization.octEncoded;
-  quantization.octEncodedZXY = true;
-  quantization.type = type;
-
-  if (quantization.octEncoded) {
-    quantization.type = AttributeType.VEC2;
-    quantization.normalizationRange = normalizationRange;
-  } else {
-    const MathType = AttributeType.getMathType(type);
-    if (MathType === Number) {
-      const dimensions = dracoQuantization.range;
-      quantization.quantizedVolumeOffset = dracoQuantization.minValues[0];
-      quantization.quantizedVolumeDimensions = dimensions;
-      quantization.normalizationRange = normalizationRange;
-      quantization.quantizedVolumeStepSize = dimensions * normalizationDivisor;
-    } else {
-      quantization.quantizedVolumeOffset = MathType.unpack(
-        dracoQuantization.minValues,
-      );
-      quantization.normalizationRange = MathType.unpack(
-        new Array(componentCount).fill(normalizationRange),
-      );
-      const packedDimensions = new Array(componentCount).fill(
-        dracoQuantization.range,
-      );
-      quantization.quantizedVolumeDimensions =
-        MathType.unpack(packedDimensions);
-
-      // Computing the step size
-      const packedSteps = packedDimensions.map(function (dimension) {
-        return dimension * normalizationDivisor;
-      });
-      quantization.quantizedVolumeStepSize = MathType.unpack(packedSteps);
-    }
-  }
-
-  return quantization;
-}
-
 async function loadFromSpz(vertexBufferLoader) {
   vertexBufferLoader._state = ResourceLoaderState.LOADING;
   const resourceCache = vertexBufferLoader._resourceCache;
@@ -377,99 +320,11 @@ async function loadFromSpz(vertexBufferLoader) {
   }
 }
 
-function getShAttributePrefix(attribute) {
-  const prefix = attribute.startsWith("KHR_gaussian_splatting:")
-    ? "KHR_gaussian_splatting:"
-    : "_";
-  return `${prefix}SH_DEGREE_`;
-}
-
-function extractSHDegreeAndCoef(attribute) {
-  const prefix = getShAttributePrefix(attribute);
-  const separator = "_COEF_";
-
-  const lStart = prefix.length;
-  const coefIndex = attribute.indexOf(separator, lStart);
-
-  const l = parseInt(attribute.slice(lStart, coefIndex), 10);
-  const n = parseInt(attribute.slice(coefIndex + separator.length), 10);
-
-  return { l, n };
-}
-
 function processSpz(vertexBufferLoader) {
   vertexBufferLoader._state = ResourceLoaderState.PROCESSING;
   const spzLoader = vertexBufferLoader._spzLoader;
-
-  const gcloudData = spzLoader.decodedData.gcloud;
-
-  if (vertexBufferLoader._attributeSemantic === "POSITION") {
-    vertexBufferLoader._typedArray = gcloudData.positions;
-  } else if (
-    vertexBufferLoader._attributeSemantic === "KHR_gaussian_splatting:SCALE" ||
-    vertexBufferLoader._attributeSemantic === "_SCALE"
-  ) {
-    vertexBufferLoader._typedArray = gcloudData.scales;
-  } else if (
-    vertexBufferLoader._attributeSemantic ===
-      "KHR_gaussian_splatting:ROTATION" ||
-    vertexBufferLoader._attributeSemantic === "_ROTATION"
-  ) {
-    vertexBufferLoader._typedArray = gcloudData.rotations;
-  } else if (vertexBufferLoader._attributeSemantic === "COLOR_0") {
-    const colors = gcloudData.colors;
-    const alphas = gcloudData.alphas;
-    vertexBufferLoader._typedArray = new Uint8Array((colors.length / 3) * 4);
-    for (let i = 0; i < colors.length / 3; i++) {
-      vertexBufferLoader._typedArray[i * 4] = CesiumMath.clamp(
-        colors[i * 3] * 255.0,
-        0.0,
-        255.0,
-      );
-      vertexBufferLoader._typedArray[i * 4 + 1] = CesiumMath.clamp(
-        colors[i * 3 + 1] * 255.0,
-        0.0,
-        255.0,
-      );
-      vertexBufferLoader._typedArray[i * 4 + 2] = CesiumMath.clamp(
-        colors[i * 3 + 2] * 255.0,
-        0.0,
-        255.0,
-      );
-      vertexBufferLoader._typedArray[i * 4 + 3] = CesiumMath.clamp(
-        alphas[i] * 255.0,
-        0.0,
-        255.0,
-      );
-    }
-  } else if (vertexBufferLoader._attributeSemantic.includes("SH_DEGREE_")) {
-    const { l, n } = extractSHDegreeAndCoef(
-      vertexBufferLoader._attributeSemantic,
-    );
-    const sphericalHarmonicDegree = gcloudData.shDegree;
-    let stride = 0;
-    const base = [0, 9, 24];
-    switch (sphericalHarmonicDegree) {
-      case 1:
-        stride = 9;
-        break;
-      case 2:
-        stride = 24;
-        break;
-      case 3:
-        stride = 45;
-        break;
-    }
-    const count = gcloudData.numPoints;
-    const sh = gcloudData.sh;
-    vertexBufferLoader._typedArray = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const idx = i * stride + base[l - 1] + n * 3;
-      vertexBufferLoader._typedArray[i * 3] = sh[idx];
-      vertexBufferLoader._typedArray[i * 3 + 1] = sh[idx + 1];
-      vertexBufferLoader._typedArray[i * 3 + 2] = sh[idx + 2];
-    }
-  }
+  vertexBufferLoader._typedArray =
+    spzLoader.vertexAttributes[vertexBufferLoader._attributeSemantic];
 }
 
 async function loadFromDraco(vertexBufferLoader) {
@@ -505,29 +360,11 @@ function processDraco(vertexBufferLoader) {
   vertexBufferLoader._state = ResourceLoaderState.PROCESSING;
   const dracoLoader = vertexBufferLoader._dracoLoader;
 
-  // Get the typed array and quantization information
-  const decodedVertexAttributes = dracoLoader.decodedData.vertexAttributes;
   const attributeSemantic = vertexBufferLoader._attributeSemantic;
-  const dracoAttribute = decodedVertexAttributes[attributeSemantic];
-  const accessorId = vertexBufferLoader._accessorId;
-  const accessor = vertexBufferLoader._gltf.accessors[accessorId];
-  const type = accessor.type;
-  const typedArray = dracoAttribute.array;
-  const dracoQuantization = dracoAttribute.data.quantization;
-  if (defined(dracoQuantization)) {
-    vertexBufferLoader._quantization = getQuantizationInformation(
-      dracoQuantization,
-      dracoAttribute.data.componentDatatype,
-      dracoAttribute.data.componentsPerAttribute,
-      type,
-    );
-  }
-
-  vertexBufferLoader._typedArray = new Uint8Array(
-    typedArray.buffer,
-    typedArray.byteOffset,
-    typedArray.byteLength,
-  );
+  vertexBufferLoader._typedArray =
+    dracoLoader.vertexAttributes[attributeSemantic];
+  vertexBufferLoader._quantization =
+    dracoLoader.quantizations[attributeSemantic];
 }
 
 async function loadFromBufferView(vertexBufferLoader) {

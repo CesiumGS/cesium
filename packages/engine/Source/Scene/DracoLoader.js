@@ -1,6 +1,70 @@
+// @ts-check
+
 import { Queue, RuntimeError, defined } from "@cesium/core";
 import FeatureDetection from "../Core/FeatureDetection.js";
 import TaskProcessor from "../Core/TaskProcessor.js";
+
+/** @import { TypedArray } from "@cesium/core"; */
+/** @import { Gltf2 } from "@cesium/gltf"; */
+
+/**
+ * The parameters for decoding a Draco-compressed glTF buffer view.
+ *
+ * @typedef {object} DracoBufferViewDecodeParameters
+ * @property {Uint8Array} array The typed array containing the buffer view data.
+ * @property {Gltf2.BufferView} bufferView The glTF buffer view object.
+ * @property {Object<string, number>} compressedAttributes The compressed attributes.
+ * @property {boolean} dequantizeInShader Whether POSITION and NORMAL attributes should be dequantized on the GPU.
+ * @property {string[]} attributesToSkipTransform The Draco attribute types to leave quantized when <code>dequantizeInShader</code> is <code>true</code>.
+ * @ignore
+ */
+
+/**
+ * The parameters for decoding a Draco-compressed point cloud.
+ *
+ * @typedef {object} DracoPointCloudDecodeParameters
+ * @property {Uint8Array} buffer The Draco-compressed point cloud data.
+ * @property {Object<string, number>} properties The Draco attribute IDs, by property name.
+ * @property {boolean} dequantizeInShader Whether POSITION and NORMAL attributes should be dequantized on the GPU.
+ * @private
+ */
+
+/**
+ * The quantization of a decoded attribute whose values are still quantized.
+ *
+ * @typedef {object} DracoQuantization
+ * @property {number} quantizationBits The number of bits per quantized component.
+ * @property {number[]} [minValues] The minimum value of each component. Only defined when <code>octEncoded</code> is <code>false</code>.
+ * @property {number} [range] The range of the quantized values. Only defined when <code>octEncoded</code> is <code>false</code>.
+ * @property {boolean} octEncoded Whether the values are oct-encoded unit vectors.
+ * @ignore
+ */
+
+/**
+ * An attribute decoded from Draco-compressed data.
+ *
+ * @typedef {object} DracoDecodedAttribute
+ * @property {TypedArray} array The decoded values.
+ * @property {object} data The layout of the decoded values.
+ * @property {number} data.componentsPerAttribute The number of components per value.
+ * @property {number} data.componentDatatype The {@link ComponentDatatype} of the components.
+ * @property {number} data.byteOffset The byte offset of the attribute in the Draco data.
+ * @property {number} data.byteStride The number of bytes between consecutive values.
+ * @property {boolean} data.normalized Whether integer components are normalized.
+ * @property {DracoQuantization} [data.quantization] The quantization, if the values are still quantized.
+ * @ignore
+ */
+
+/**
+ * A mesh decoded from a Draco-compressed glTF buffer view.
+ *
+ * @typedef {object} DracoDecodedMesh
+ * @property {object} indexArray The decoded indices.
+ * @property {Uint16Array|Uint32Array} indexArray.typedArray The indices.
+ * @property {number} indexArray.numberOfIndices The number of indices.
+ * @property {Object<string, DracoDecodedAttribute>} attributeData The decoded attributes, by glTF attribute semantic.
+ * @private
+ */
 
 /**
  * @private
@@ -24,9 +88,9 @@ class DracoLoader {
    * and queued decodes start in order as decoder workers become available.
    * @private
    *
-   * @param {object} parameters The decode parameters.
+   * @param {DracoPointCloudDecodeParameters} parameters The decode parameters.
    * @param {function(): boolean} [isCancelled] Returns <code>true</code> when the result is no longer needed. A queued decode that is cancelled before it starts is dropped, and its promise rejects.
-   * @returns {Promise} A promise that resolves to the decoded point cloud.
+   * @returns {Promise<Object<string, DracoDecodedAttribute>>} A promise that resolves to the decoded attributes, by property name.
    *
    * @exception {RuntimeError} Draco decoder could not be initialized.
    */
@@ -38,15 +102,11 @@ class DracoLoader {
    * Decodes a buffer view. A decode that can't start right away waits in a queue,
    * and queued decodes start in order as decoder workers become available.
    *
-   * @param {object} options Object with the following properties:
-   * @param {Uint8Array} options.array The typed array containing the buffer view data.
-   * @param {object} options.bufferView The glTF buffer view object.
-   * @param {Object<string, number>} options.compressedAttributes The compressed attributes.
-   * @param {boolean} options.dequantizeInShader Whether POSITION and NORMAL attributes should be dequantized on the GPU.
+   * @param {DracoBufferViewDecodeParameters} options The decode parameters.
    * @param {function(): boolean} [isCancelled] Returns <code>true</code> when the result is no longer needed. A queued decode that is cancelled before it starts is dropped, and its promise rejects.
    *
-   * @returns {Promise} A promise that resolves to the decoded indices and attributes.
-   * @private
+   * @returns {Promise<DracoDecodedMesh>} A promise that resolves to the decoded indices and attributes.
+   * @ignore
    *
    * @exception {RuntimeError} Draco decoder could not be initialized.
    */
@@ -84,10 +144,11 @@ async function initializeDecoder(processor) {
 /**
  * Adds a decode to the queue and starts it if a decoder worker is available.
  *
- * @param {object} parameters The parameters to send to the decoder worker.
+ * @template T
+ * @param {DracoBufferViewDecodeParameters|DracoPointCloudDecodeParameters} parameters The parameters to send to the decoder worker.
  * @param {Transferable[]} transferableObjects Objects to transfer to the worker.
  * @param {function(): boolean} [isCancelled] Returns <code>true</code> when the result is no longer needed.
- * @returns {Promise} A promise that resolves to the decoded data.
+ * @returns {Promise<T>} A promise that resolves to the decoded data.
  * @private
  */
 function queueDecode(parameters, transferableObjects, isCancelled) {

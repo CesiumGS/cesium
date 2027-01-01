@@ -105,7 +105,7 @@ class GltfBufferViewLoader extends ResourceLoader {
    *
    * @type {Uint8Array}
    * @readonly
-   * @private
+   * @ignore
    */
   get typedArray() {
     return this._typedArray;
@@ -114,7 +114,7 @@ class GltfBufferViewLoader extends ResourceLoader {
   /**
    * Loads the resource.
    * @returns {Promise<GltfBufferViewLoader>} A promise which resolves to the loader when the resource loading is completed.
-   * @private
+   * @ignore
    */
   async load() {
     if (defined(this._promise)) {

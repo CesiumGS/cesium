@@ -46,7 +46,13 @@ describe("Scene/GltfSpzLoader", function () {
 
   it("loads and decodes the bufferView specified by the SPZ extension", async function () {
     const gltf = {};
-    const primitive = {};
+    const primitive = {
+      attributes: {
+        POSITION: 0,
+        COLOR_0: 1,
+        _FEATURE_ID_0: 2,
+      },
+    };
     const spz = {
       bufferView: 1,
     };
@@ -84,7 +90,12 @@ describe("Scene/GltfSpzLoader", function () {
       gltfResource: gltfResource,
       baseResource: baseResource,
     });
-    expect(loader.decodedData.gcloud.numPoints).toBe(1);
+    const vertexAttributes = loader.vertexAttributes;
+    expect(vertexAttributes.POSITION).toEqual(
+      new Float32Array([0.0, 0.0, 0.0]),
+    );
+    expect(vertexAttributes.COLOR_0).toEqual(new Uint8Array([0, 0, 0, 0]));
+    expect(vertexAttributes._FEATURE_ID_0).toBeUndefined();
   });
 
   it("load rejects if the SPZ data can't be decoded", async function () {

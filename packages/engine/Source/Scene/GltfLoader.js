@@ -1171,14 +1171,7 @@ function finalizeDracoAttribute(
   }
 
   if (loadTypedArray) {
-    const componentDatatype = defined(vertexBufferLoader.quantization)
-      ? vertexBufferLoader.quantization.componentDatatype
-      : attribute.componentDatatype;
-
-    attribute.typedArray = ComponentDatatype.createArrayBufferView(
-      componentDatatype,
-      vertexBufferLoader.typedArray.buffer,
-    );
+    attribute.typedArray = vertexBufferLoader.typedArray;
   }
 }
 
@@ -1195,11 +1188,8 @@ function finalizeSpzAttribute(
     attribute.buffer = vertexBufferLoader.buffer;
   }
 
-  if (loadTypedArray && defined(vertexBufferLoader.typedArray)) {
-    attribute.typedArray = ComponentDatatype.createArrayBufferView(
-      attribute.componentDatatype,
-      vertexBufferLoader.typedArray.buffer,
-    );
+  if (loadTypedArray) {
+    attribute.typedArray = vertexBufferLoader.typedArray;
   }
 
   if (attribute.semantic === VertexAttributeSemantic.POSITION) {
