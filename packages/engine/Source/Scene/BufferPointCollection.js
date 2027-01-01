@@ -6,25 +6,21 @@ import BufferPoint from "./BufferPoint.js";
 import renderPoints from "./renderBufferPointCollection.js";
 import BufferPointMaterial from "./BufferPointMaterial.js";
 
-/** @import BlendOption from "./BlendOption.js"; */
-/** @import { BoundingSphere } from "@cesium/core"; */
-/** @import { ComponentDatatype } from "@cesium/core"; */
-/** @import { Matrix4 } from "@cesium/core"; */
 /** @import FrameState from "./FrameState.js"; */
-/** @import { BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
-/** @import { TypedArray } from "@cesium/core"; */
+/** @import { BufferPrimitiveOptions, BufferPrimitiveCollectionOptions } from "./BufferPrimitiveCollection.js"; */
+/** @import { Intersection, TypedArray } from "@cesium/core"; */
 
 const { DirtyFlags } = BufferPrimitiveCollection;
 
 /**
  * @typedef {object} BufferPointOptions
- * @property {Matrix4} [modelMatrix=Matrix4.IDENTITY] Transforms geometry from model to world coordinates.
- * @property {boolean} [show=true]
  * @property {BufferPointMaterial} [material=BufferPointMaterial.DEFAULT_MATERIAL]
- * @property {number} [featureId]
- * @property {object} [pickObject]
  * @property {Cartesian3} [position=Cartesian3.ZERO]
  * @experimental This feature is not final and is subject to change without Cesium's standard deprecation policy.
+ */
+
+/**
+ * @typedef {object} BufferPointCollectionOptions
  */
 
 /**
@@ -60,19 +56,7 @@ const { DirtyFlags } = BufferPrimitiveCollection;
  */
 class BufferPointCollection extends BufferPrimitiveCollection {
   /**
-   * @param {object} options
-   * @param {Matrix4} [options.modelMatrix=Matrix4.IDENTITY] Transforms geometry from model to world coordinates.
-   * @param {number} [options.primitiveCountMax=BufferPrimitiveCollection.DEFAULT_CAPACITY]
-   * @param {ComponentDatatype} [options.positionDatatype=ComponentDatatype.DOUBLE]
-   * @param {boolean} [options.positionNormalized=false]
-   * @param {boolean} [options.show=true]
-   * @param {boolean} [options.allowPicking=false] When <code>true</code>, primitives are pickable with {@link Scene#pick}. When <code>false</code>, memory and initialization cost are lower.
-   * @param {BoundingSphere} [options.boundingVolume] Bounding volume, in world space, for the collection. When
-   *    unspecified, a bounding volume is computed automatically and updated when primitive positions change. When
-   *    specified, users are responsible for updating bounding volume as needed. Pre-computing the bounding volume
-   *    manually, and updating it only as needed, will improve performance for larger dynamic collections.
-   * @param {boolean} [options.debugShowBoundingVolume=false]
-   * @param {BlendOption} [options.blendOption=BlendOption.TRANSLUCENT] Determines how primitives in the collection are blended with the scene. Must be {@link BlendOption.OPAQUE} or {@link BlendOption.TRANSLUCENT}; {@link BlendOption.OPAQUE_AND_TRANSLUCENT} is not supported.
+   * @param {Intersection<BufferPrimitiveCollectionOptions, BufferPointCollectionOptions>} [options]
    */
   constructor(options = Frozen.EMPTY_OBJECT) {
     super({ ...options, vertexCountMax: options.primitiveCountMax });
@@ -113,7 +97,7 @@ class BufferPointCollection extends BufferPrimitiveCollection {
    * calls, prefer to reuse a single BufferPoint instance rather than
    * allocating a new instance on each call.
    *
-   * @param {BufferPointOptions} options
+   * @param {Intersection<BufferPrimitiveOptions, BufferPointOptions>} options
    * @param {BufferPoint} result
    * @returns {BufferPoint}
    * @override

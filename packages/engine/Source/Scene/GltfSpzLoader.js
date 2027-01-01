@@ -163,12 +163,9 @@ class GltfSpzLoader extends ResourceLoader {
     this._spz = spz;
     this._cacheKey = cacheKey;
     this._bufferViewLoader = undefined;
-    this._bufferViewTypedArray = undefined;
-    this._decodePromise = undefined;
     this._decodedData = undefined;
     this._state = ResourceLoaderState.UNLOADED;
     this._promise = undefined;
-    this._spzError = undefined;
   }
 
   /**
@@ -192,8 +189,8 @@ class GltfSpzLoader extends ResourceLoader {
   }
 
   /**
-   * Loads the SPZ resource.
-   * @returns {Promise<Resource>} A promise that resolves to the resource when the SPZ is loaded.
+   * Loads and decodes the SPZ resource.
+   * @returns {Promise<GltfSpzLoader>} A promise which resolves to the loader when the SPZ data is decoded.
    * @private
    */
   async load() {
@@ -207,77 +204,6 @@ class GltfSpzLoader extends ResourceLoader {
   }
 
   /**
-   * Processes the SPZ resource.
-   * @param {FrameState} frameState The frame state.
-   * @private
-   */
-  process(frameState) {
-    //>>includeStart('debug', pragmas.debug);
-    Check.typeOf.object("frameState", frameState);
-    //>>includeEnd('debug');
-
-    if (this._state === ResourceLoaderState.READY) {
-      return true;
-    }
-
-    if (this._state !== ResourceLoaderState.PROCESSING) {
-      return false;
-    }
-
-    if (defined(this._spzError)) {
-      handleError(this, this._spzError);
-    }
-
-    if (!defined(this._bufferViewTypedArray)) {
-      return false;
-    }
-
-    if (defined(this._decodePromise)) {
-      return false;
-    }
-
-    // Reject oversized SPZ payloads before invoking the WASM decoder.
-    // The spz-loader WASM module has a hard 2 GB memory ceiling; exceeding
-    // it causes an unrecoverable Aborted() call with no useful diagnostic.
-    // See: https://github.com/CesiumGS/cesium/issues/13283
-    //
-    // The SPZ binary is gzip-compressed, so its header cannot be read
-    // directly. Point count and SH degree are therefore derived from the
-    // glTF JSON, which is available at this stage.
-    const spzInfo = getSpzInfoFromGltf(this._gltf, this._primitive);
-    if (defined(spzInfo)) {
-      const estimatedBytes = estimateSpzMemoryBytes(
-        spzInfo.numPoints,
-        spzInfo.shDegree,
-      );
-      if (estimatedBytes > WASM_MEMORY_LIMIT_BYTES) {
-        const estimatedMB = Math.round(estimatedBytes / (1024 * 1024));
-        handleError(
-          this,
-          new RuntimeError(
-            `SPZ data too large to decode: ${spzInfo.numPoints.toLocaleString()} splats ` +
-              `with spherical harmonics degree ${spzInfo.shDegree} would require ` +
-              `approximately ${estimatedMB} MB, which exceeds the WASM memory limit. ` +
-              `Consider using a lower spherical harmonics degree or splitting the ` +
-              `dataset into smaller tiles.`,
-          ),
-        );
-        return false;
-      }
-    }
-
-    const decodePromise = loadSpz(this._bufferViewTypedArray, {
-      unpackOptions: { coordinateSystem: "UNSPECIFIED" },
-    });
-
-    if (!defined(decodePromise)) {
-      return false;
-    }
-
-    this._decodePromise = processDecode(this, decodePromise);
-  }
-
-  /**
    * Unloads the SPZ resource and frees associated resources.
    * @private
    */
@@ -287,7 +213,6 @@ class GltfSpzLoader extends ResourceLoader {
     }
 
     this._bufferViewLoader = undefined;
-    this._bufferViewTypedArray = undefined;
     this._decodedData = undefined;
     this._gltf = undefined;
     this._primitive = undefined;
@@ -310,8 +235,22 @@ async function loadResources(loader) {
       return;
     }
 
-    loader._bufferViewTypedArray = bufferViewLoader.typedArray;
-    loader._state = ResourceLoaderState.PROCESSING;
+    checkSpzSize(loader);
+
+    const gaussianCloud = await loadSpz(bufferViewLoader.typedArray, {
+      unpackOptions: { coordinateSystem: "UNSPECIFIED" },
+    });
+
+    if (loader.isDestroyed()) {
+      return;
+    }
+
+    loader.unload();
+
+    loader._decodedData = {
+      gcloud: gaussianCloud,
+    };
+    loader._state = ResourceLoaderState.READY;
     return loader;
   } catch (error) {
     if (loader.isDestroyed()) {
@@ -329,26 +268,39 @@ function handleError(spzLoader, error) {
   throw spzLoader.getError(errorMessage, error);
 }
 
-async function processDecode(loader, decodePromise) {
-  try {
-    const gcloud = await decodePromise;
-    if (loader.isDestroyed()) {
-      return;
-    }
+/**
+ * Rejects oversized SPZ payloads before invoking the WASM decoder.
+ * The spz-loader WASM module has a hard 2 GB memory ceiling; exceeding
+ * it causes an unrecoverable Aborted() call with no useful diagnostic.
+ * See: https://github.com/CesiumGS/cesium/issues/13283
+ * <p>
+ * The SPZ binary is gzip-compressed, so its header cannot be read
+ * directly. Point count and SH degree are therefore derived from the
+ * glTF JSON.
+ * </p>
+ *
+ * @param {GltfSpzLoader} loader The loader.
+ * @private
+ */
+function checkSpzSize(loader) {
+  const spzInfo = getSpzInfoFromGltf(loader._gltf, loader._primitive);
+  if (!defined(spzInfo)) {
+    return;
+  }
 
-    loader.unload();
-
-    loader._decodedData = {
-      gcloud: gcloud,
-    };
-    loader._state = ResourceLoaderState.READY;
-    return loader._baseResource;
-  } catch (error) {
-    if (loader.isDestroyed()) {
-      return;
-    }
-
-    loader._spzError = error;
+  const estimatedBytes = estimateSpzMemoryBytes(
+    spzInfo.numPoints,
+    spzInfo.shDegree,
+  );
+  if (estimatedBytes > WASM_MEMORY_LIMIT_BYTES) {
+    const estimatedMB = Math.round(estimatedBytes / (1024 * 1024));
+    throw new RuntimeError(
+      `SPZ data too large to decode: ${spzInfo.numPoints.toLocaleString()} splats ` +
+        `with spherical harmonics degree ${spzInfo.shDegree} would require ` +
+        `approximately ${estimatedMB} MB, which exceeds the WASM memory limit. ` +
+        `Consider using a lower spherical harmonics degree or splitting the ` +
+        `dataset into smaller tiles.`,
+    );
   }
 }
 

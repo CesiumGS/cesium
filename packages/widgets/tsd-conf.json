@@ -16,6 +16,7 @@
     "./Tools/jsdoc/cesiumTags",
     "./Tools/jsdoc/ignoreLocalDoclets",
     "./Tools/jsdoc/keepInternalTag",
+    "./Tools/jsdoc/fixExportedDeclarations",
     "tsd-jsdoc/dist/plugin"
   ],
   "templates": {

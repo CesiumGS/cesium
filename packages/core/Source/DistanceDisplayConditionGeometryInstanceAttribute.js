@@ -1,6 +1,10 @@
+// @ts-check
+
 import ComponentDatatype from "./ComponentDatatype.js";
 import defined from "./defined.js";
 import DeveloperError from "./DeveloperError.js";
+
+/** @import DistanceDisplayCondition from "./DistanceDisplayCondition.js"; */
 
 /**
  * Value and type information for per-instance geometry attribute that determines if the geometry instance has a distance display condition.

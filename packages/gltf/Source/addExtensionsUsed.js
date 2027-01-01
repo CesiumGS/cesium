@@ -1,11 +1,13 @@
 import { defined } from "@cesium/core";
 import addToArray from "./addToArray.js";
 
+/** @import { Gltf2 } from "../SchemaTypes/index.js"; */
+
 /**
  * Adds an extension to gltf.extensionsUsed if it does not already exist.
  * Initializes extensionsUsed if it is not defined.
  *
- * @param {object} gltf A javascript object containing a glTF asset.
+ * @param {Gltf2} gltf A javascript object containing a glTF asset.
  * @param {string} extension The extension to add.
  *
  * @private

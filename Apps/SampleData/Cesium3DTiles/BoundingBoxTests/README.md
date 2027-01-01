@@ -35,7 +35,7 @@ async function createTileset(exampleName) {
     currentTileset = undefined;
   }
   // Create the tileset, and move it to a certain position on the globe
-  currentTileset = await Cesium.Cesium3DTileset.fromGltf(
+  currentTileset = await Cesium.Cesium3DTileset.fromUrl(
     `http://localhost:8003/2.0/BoundingBoxTests/${exampleName}/root.tileset.gltf`,
     {
       debugShowBoundingVolume: true,

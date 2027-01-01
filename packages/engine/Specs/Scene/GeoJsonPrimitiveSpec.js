@@ -256,6 +256,15 @@ describe("Scene/GeoJsonPrimitive", function () {
       );
     });
 
+    it("looks up own feature properties from pick objects", function () {
+      const provider = GeoJsonFeatureLayerProvider.fromGeoJson(geoJson);
+      const primitive = GeoJsonPrimitive.fromProvider(provider);
+      const pickObject = primitive.points.get(0, new BufferPoint()).pickObject;
+
+      expect(pickObject.getPropertyInherited("kind")).toBe("tower");
+      expect(pickObject.getPropertyInherited("constructor")).toBeUndefined();
+    });
+
     it("draws nothing while the layer is hidden", function () {
       const provider = GeoJsonFeatureLayerProvider.fromGeoJson(geoJson);
       const layer = provider.featureLayers.get(0);

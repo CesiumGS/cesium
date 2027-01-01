@@ -1067,6 +1067,46 @@ describe("DataSources/SampledProperty", function () {
     expect(property.getValue(time4)).toBeUndefined();
   });
 
+  it("getValue holds the last sample's value forward when the property has derivatives", function () {
+    const property = new SampledProperty(Cartesian3, [Cartesian3]);
+    property.setInterpolationOptions({
+      interpolationAlgorithm: HermitePolynomialApproximation,
+      interpolationDegree: 1,
+    });
+    property.forwardExtrapolationType = ExtrapolationType.HOLD;
+
+    const time0 = new JulianDate(0, 0);
+    const time1 = new JulianDate(0, 10);
+    const time2 = new JulianDate(0, 15);
+    property.addSample(time0, new Cartesian3(1, 2, 3), [
+      new Cartesian3(10, 20, 30),
+    ]);
+    property.addSample(time1, new Cartesian3(4, 5, 6), [
+      new Cartesian3(40, 50, 60),
+    ]);
+
+    expect(property.getValue(time1)).toEqual(new Cartesian3(4, 5, 6));
+    expect(property.getValue(time2)).toEqual(new Cartesian3(4, 5, 6));
+  });
+
+  it("getValue holds the first sample's value backward when the property has derivatives", function () {
+    const property = new SampledProperty(Cartesian3, [Cartesian3]);
+    property.backwardExtrapolationType = ExtrapolationType.HOLD;
+
+    const time0 = new JulianDate(0, 10);
+    const time1 = new JulianDate(0, 20);
+    property.addSample(time0, new Cartesian3(1, 2, 3), [
+      new Cartesian3(10, 20, 30),
+    ]);
+    property.addSample(time1, new Cartesian3(4, 5, 6), [
+      new Cartesian3(40, 50, 60),
+    ]);
+
+    expect(property.getValue(new JulianDate(0, 5))).toEqual(
+      new Cartesian3(1, 2, 3),
+    );
+  });
+
   it("getValue returns undefined for empty extrapolated property", function () {
     const sampledPosition = new SampledProperty(Cartesian3);
     sampledPosition.backwardExtrapolationType = ExtrapolationType.HOLD;
