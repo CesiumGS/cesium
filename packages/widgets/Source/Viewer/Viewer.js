@@ -108,7 +108,7 @@ function getCesium3DTileFeatureName(feature) {
 function pickEntity(viewer, e) {
   const picked = viewer.scene.pick(e.position);
   if (defined(picked)) {
-    const id = picked.id ?? picked.primitive.id;
+    const id = picked.id ?? picked.primitive?.id;
     if (id instanceof Entity) {
       return id;
     }

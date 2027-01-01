@@ -168,6 +168,7 @@ import ModelImagery from "./ModelImagery.js";
  * @privateParam {number} [options.maximumScale] The maximum scale size of a model. An upper limit for minimumPixelSize.
  * @privateParam {object} [options.id] A user-defined object to return when the model is picked with {@link Scene#pick}.
  * @privateParam {boolean} [options.allowPicking=true] When <code>true</code>, each primitive is pickable with {@link Scene#pick}.
+ * @privateParam {object[]} [options.instancePickObjects] The objects to return when instances are picked with {@link Scene#pick}, indexed by instance ID.
  * @privateParam {boolean} [options.clampAnimations=true] Determines if the model's animations should hold a pose over frames where no keyframes are specified.
  * @privateParam {ShadowMode} [options.shadows=ShadowMode.ENABLED] Determines whether the model casts or receives shadows from light sources.
  * @privateParam {boolean} [options.debugShowBoundingVolume=false] For debugging only. Draws the bounding sphere for each draw command in the model.
@@ -594,6 +595,14 @@ function Model(options) {
    * @private
    */
   this.pickObject = options.pickObject;
+
+  /**
+   * Used for picking instances, indexed by instance ID.
+   *
+   * @type {object[]|undefined}
+   * @private
+   */
+  this._instancePickObjects = options.instancePickObjects;
 }
 
 function handleError(model, error) {

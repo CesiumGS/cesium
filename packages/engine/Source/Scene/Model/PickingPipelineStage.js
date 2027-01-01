@@ -103,6 +103,13 @@ PickingPipelineStage.process = function (
 function buildPickObject(renderResources, instanceId) {
   const model = renderResources.model;
 
+  const instancePickObject = defined(instanceId)
+    ? model._instancePickObjects?.[instanceId]
+    : undefined;
+  if (defined(instancePickObject)) {
+    return instancePickObject;
+  }
+
   // Primitives that wrap Model may define the pickObject differently.
   if (defined(model.pickObject)) {
     return model.pickObject;
