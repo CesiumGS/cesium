@@ -38,6 +38,7 @@
 - Fixed draped vectors flickering on terrain tiles as they first appear, such as when zooming over a vector tileset. [#14209](https://github.com/CesiumGS/cesium/pull/14209)
 - Fixed processing of CZML position lists to properly use `referenceFrame` when present. [#14153](https://github.com/CesiumGS/cesium/issues/14153)
 - Fixed textures on large ground primitives, such as KML `GroundOverlay`s, being misaligned in 3D by up to tens of kilometers. [#12943](https://github.com/CesiumGS/cesium/issues/12943)
+- Fixed `Cesium3DTileStyle` drawing wrong colors or hiding all points on point clouds that have a property table or batch table. Each point is now drawn with the `color` and `show` of its feature. [#TBD](https://github.com/CesiumGS/cesium/pull/TBD)
 
 ## 1.148.1 - 2026-12-02
 

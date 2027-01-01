@@ -67,19 +67,21 @@ PointCloudStylingPipelineStage.process = function (
 
   // Point cloud styling will only be applied on the GPU if there is
   // no batch table. If a batch table exists, then:
-  //  - the property attribute will not be defined
+  //  - there are no property attributes
   //  - the model will be using a feature table
 
   const structuralMetadata = model.structuralMetadata;
   const propertyAttributes = defined(structuralMetadata)
     ? structuralMetadata.propertyAttributes
     : undefined;
+  const hasPropertyAttributes =
+    defined(propertyAttributes) && defined(propertyAttributes[0]);
 
   const hasFeatureTable =
     defined(model.featureTableId) &&
     model.featureTables[model.featureTableId].featuresLength > 0;
 
-  const hasBatchTable = !defined(propertyAttributes) && hasFeatureTable;
+  const hasBatchTable = !hasPropertyAttributes && hasFeatureTable;
 
   let hasShowStyle = false;
   if (defined(style) && !hasBatchTable) {
