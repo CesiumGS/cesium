@@ -128,6 +128,8 @@ export default [
     const { name } = JSON.parse(
       readFileSync(join(__dirname, workspace, "package.json")),
     );
+    // Sources in a package may only import packages declared in that package's
+    // own package.json. Published files may not import devDependencies.
     return {
       files: [`${workspace}/**/*.{js,mjs,cjs,ts,tsx}`],
       // Build scripts use the root devDependencies.
@@ -135,7 +137,10 @@ export default [
       plugins: { n: nodePlugin, "import-x": importX },
       rules: {
         // Allow self-imports in workspaces without an exports field.
-        "import-x/no-extraneous-dependencies": ["error", { whitelist: [name] }],
+        "import-x/no-extraneous-dependencies": [
+          "error",
+          { whitelist: [name], includeTypes: true },
+        ],
         "n/no-unpublished-import": "error",
       },
     };
