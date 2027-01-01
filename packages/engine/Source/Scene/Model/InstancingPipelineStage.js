@@ -1,6 +1,7 @@
 import {
   AttributeCompression,
   AttributeType,
+  BoundingSphere,
   Cartesian3,
   ComponentDatatype,
   FixedFrameTransforms,
@@ -20,6 +21,7 @@ import LegacyInstancingStageVS from "../../Shaders/Model/LegacyInstancingStageVS
 import InstanceAttributeSemantic from "../InstanceAttributeSemantic.js";
 import SceneMode from "../SceneMode.js";
 import SceneTransforms from "../SceneTransforms.js";
+import VertexAttributeSemantic from "../VertexAttributeSemantic.js";
 import ModelUtility from "./ModelUtility.js";
 
 const modelViewScratch = new Matrix4();
@@ -455,6 +457,43 @@ function computeReferencePoint2D(renderResources, frameState) {
   );
 }
 
+const scratchInstancePosition = new Cartesian3();
+
+function computeInstancingBoundingSphere2D(runtimeNode, projectedTransforms) {
+  // Bound the primitives of the node about their local origin.
+  let primitiveRadius = 0.0;
+  const primitives = runtimeNode.node.primitives;
+  for (let i = 0; i < primitives.length; i++) {
+    const positionAttribute = ModelUtility.getAttributeBySemantic(
+      primitives[i],
+      VertexAttributeSemantic.POSITION,
+    );
+    primitiveRadius = Math.max(
+      primitiveRadius,
+      Cartesian3.magnitude(positionAttribute.min),
+      Cartesian3.magnitude(positionAttribute.max),
+    );
+  }
+
+  const referencePoint = runtimeNode.instancingReferencePoint2D;
+  const count = projectedTransforms.length;
+  const positions = new Array(count);
+  let scaleMax = 0.0;
+  for (let i = 0; i < count; i++) {
+    const transform = projectedTransforms[i];
+    positions[i] = Cartesian3.add(
+      Matrix4.getTranslation(transform, scratchInstancePosition),
+      referencePoint,
+      new Cartesian3(),
+    );
+    scaleMax = Math.max(scaleMax, Matrix4.getMaximumScale(transform));
+  }
+
+  const boundingSphere = BoundingSphere.fromPoints(positions);
+  boundingSphere.radius += primitiveRadius * scaleMax;
+  return boundingSphere;
+}
+
 function transformsToTypedArray(transforms) {
   const elements = 12;
   const count = transforms.length;
@@ -771,6 +810,11 @@ function processTransformMatrixAttributes(
       runtimeNode.transformsTypedArray = transformsTypedArray;
     }
 
+    // The transforms are projected again when the scene morphs to 2D or CV.
+    if (model._projectTo2D && !frameState.scene3DOnly) {
+      runtimeNode.instancingTransforms = transforms;
+    }
+
     runtimeNode.instancingTransformsBuffer = buffer;
   }
 
@@ -798,11 +842,12 @@ function processTransformMatrixAttributes(
 
   let buffer2D = runtimeNode.instancingTransformsBuffer2D;
   if (!defined(buffer2D)) {
+    const instancingTransforms = runtimeNode.instancingTransforms;
     const projectedTransforms = projectTransformsTo2D(
-      transforms,
+      instancingTransforms,
       renderResources,
       frameStateCV,
-      transforms,
+      instancingTransforms.map(() => new Matrix4()),
     );
     const projectedTypedArray = transformsToTypedArray(projectedTransforms);
 
@@ -812,6 +857,10 @@ function processTransformMatrixAttributes(
     model._modelResources.push(buffer2D);
 
     runtimeNode.instancingTransformsBuffer2D = buffer2D;
+    runtimeNode.instancingBoundingSphere2D = computeInstancingBoundingSphere2D(
+      runtimeNode,
+      projectedTransforms,
+    );
   }
 
   const attributeString2D = "Transform2D";

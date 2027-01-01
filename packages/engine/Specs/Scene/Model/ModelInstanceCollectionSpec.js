@@ -555,6 +555,187 @@ describe(
         expect(cacheEntry.referenceCount).toBe(0);
       }
     });
+
+    describe("2D and Columbus view", function () {
+      // About 470 km apart.
+      const near = [-75.59777, 40.03883];
+      const far = [-70.0, 40.03883];
+
+      let scene2D;
+      let sceneCV;
+
+      beforeAll(function () {
+        scene2D = createScene();
+        scene2D.morphTo2D(0.0);
+        sceneCV = createScene();
+        sceneCV.morphToColumbusView(0.0);
+      });
+
+      afterAll(function () {
+        scene2D.destroyForSpecs();
+        sceneCV.destroyForSpecs();
+      });
+
+      afterEach(function () {
+        scene2D.primitives.removeAll();
+        sceneCV.primitives.removeAll();
+      });
+
+      function createInstance(degrees) {
+        return {
+          modelMatrix: Matrix4.multiplyByUniformScale(
+            FixedFrameTransforms.eastNorthUpToFixedFrame(
+              Cartesian3.fromDegrees(degrees[0], degrees[1]),
+            ),
+            50.0,
+            new Matrix4(),
+          ),
+        };
+      }
+
+      it("renders each instance at its position in 2D when projectTo2D is true", async function () {
+        const collection = await ModelInstanceCollection.fromGltfAsync({
+          url: boxUrl,
+          instances: [createInstance(near), createInstance(far)],
+          projectTo2D: true,
+        });
+        scene2D.primitives.add(collection);
+        await pollToPromise(function () {
+          scene2D.renderForSpecs();
+          return collection.ready;
+        });
+
+        scene2D.camera.setView({
+          destination: Cartesian3.fromDegrees(near[0], near[1], 1000.0),
+        });
+        expect({ scene: scene2D, time }).notToRender(background);
+
+        scene2D.camera.setView({
+          destination: Cartesian3.fromDegrees(far[0], far[1], 1000.0),
+        });
+        expect({ scene: scene2D, time }).notToRender(background);
+
+        scene2D.camera.setView({
+          destination: Cartesian3.fromDegrees(-73.0, near[1], 1000.0),
+        });
+        expect({ scene: scene2D, time }).toRender(background);
+      });
+
+      it("picks each instance in 2D when projectTo2D is true", async function () {
+        const collection = await ModelInstanceCollection.fromGltfAsync({
+          url: boxUrl,
+          instances: [createInstance(near), createInstance(far)],
+          projectTo2D: true,
+        });
+        scene2D.primitives.add(collection);
+        await pollToPromise(function () {
+          scene2D.renderForSpecs();
+          return collection.ready;
+        });
+
+        scene2D.camera.setView({
+          destination: Cartesian3.fromDegrees(near[0], near[1], 1000.0),
+        });
+        expect(scene2D).toPickAndCall(function (result) {
+          expect(result.primitive).toBe(collection);
+          expect(result.instanceId).toBe(0);
+        });
+
+        scene2D.camera.setView({
+          destination: Cartesian3.fromDegrees(far[0], far[1], 1000.0),
+        });
+        expect(scene2D).toPickAndCall(function (result) {
+          expect(result.primitive).toBe(collection);
+          expect(result.instanceId).toBe(1);
+        });
+      });
+
+      it("renders each instance at its position in Columbus view when projectTo2D is true", async function () {
+        const collection = await ModelInstanceCollection.fromGltfAsync({
+          url: boxUrl,
+          instances: [createInstance(near), createInstance(far)],
+          projectTo2D: true,
+        });
+        sceneCV.primitives.add(collection);
+        await pollToPromise(function () {
+          sceneCV.renderForSpecs();
+          return collection.ready;
+        });
+
+        sceneCV.camera.setView({
+          destination: Cartesian3.fromDegrees(near[0], near[1], 1000.0),
+        });
+        expect({ scene: sceneCV, time }).notToRender(background);
+
+        sceneCV.camera.setView({
+          destination: Cartesian3.fromDegrees(far[0], far[1], 1000.0),
+        });
+        expect({ scene: sceneCV, time }).notToRender(background);
+
+        sceneCV.camera.setView({
+          destination: Cartesian3.fromDegrees(-73.0, near[1], 1000.0),
+        });
+        expect({ scene: sceneCV, time }).toRender(background);
+      });
+
+      it("picks each instance in Columbus view when projectTo2D is true", async function () {
+        const collection = await ModelInstanceCollection.fromGltfAsync({
+          url: boxUrl,
+          instances: [createInstance(near), createInstance(far)],
+          projectTo2D: true,
+        });
+        sceneCV.primitives.add(collection);
+        await pollToPromise(function () {
+          sceneCV.renderForSpecs();
+          return collection.ready;
+        });
+
+        sceneCV.camera.setView({
+          destination: Cartesian3.fromDegrees(near[0], near[1], 1000.0),
+        });
+        expect(sceneCV).toPickAndCall(function (result) {
+          expect(result.primitive).toBe(collection);
+          expect(result.instanceId).toBe(0);
+        });
+
+        sceneCV.camera.setView({
+          destination: Cartesian3.fromDegrees(far[0], far[1], 1000.0),
+        });
+        expect(sceneCV).toPickAndCall(function (result) {
+          expect(result.primitive).toBe(collection);
+          expect(result.instanceId).toBe(1);
+        });
+      });
+
+      it("renders in 2D after loading in 3D when projectTo2D is true", async function () {
+        const scene3D = createScene();
+        const collection = await ModelInstanceCollection.fromGltfAsync({
+          url: boxUrl,
+          instances: [createInstance(near), createInstance(far)],
+          projectTo2D: true,
+        });
+        scene3D.primitives.add(collection);
+        await pollToPromise(function () {
+          scene3D.renderForSpecs();
+          return collection.ready;
+        });
+
+        scene3D.morphTo2D(0.0);
+        scene3D.camera.setView({
+          destination: Cartesian3.fromDegrees(far[0], far[1], 1000.0),
+        });
+        expect({ scene: scene3D, time }).notToRender(background);
+
+        scene3D.morphTo3D(0.0);
+        scene3D.camera.lookAt(
+          Cartesian3.fromDegrees(far[0], far[1]),
+          new HeadingPitchRange(0.0, -CesiumMath.PI_OVER_TWO, 500.0),
+        );
+        expect({ scene: scene3D, time }).notToRender(background);
+
+        scene3D.destroyForSpecs();
+      });
+    });
   },
   "WebGL",
 );
