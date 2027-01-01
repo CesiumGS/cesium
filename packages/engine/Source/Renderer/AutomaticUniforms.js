@@ -1056,9 +1056,11 @@ const AutomaticUniforms = {
   }),
 
   /**
-   * An automatic GLSL uniform containing the ellipsoid radii of curvature at the camera position.
-   * The .x component is the prime vertical radius of curvature (east-west direction)
-   * .y is the meridional radius of curvature (north-south direction)
+   * An automatic GLSL uniform containing the reciprocals of the ellipsoid's radii of
+   * curvature at the point on the ellipsoid below the camera, in inverse meters.
+   * The <code>x</code> component is the reciprocal of the prime vertical radius of
+   * curvature (east-west direction), and <code>y</code> is the reciprocal of the
+   * meridional radius of curvature (north-south direction).
    * This uniform is only valid when the {@link SceneMode} is <code>SCENE3D</code>.
    */
   czm_eyeEllipsoidCurvature: new AutomaticUniform({
