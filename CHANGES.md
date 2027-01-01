@@ -22,19 +22,23 @@
 - Added `ModelPrimitive` and `ModelNode.primitives` for programmatic access to a model's primitives, including a per-primitive `show` flag. [#13971](https://github.com/CesiumGS/cesium/pull/13971)
 - Added `ModelPrimitive.geometryReader` and `ModelPrimitive.geometryWriter` to facilitate reading and writing of a primitive's vertex attributes, via the new `GeometryReader` and `GeometryWriter` interfaces. [#13984](https://github.com/CesiumGS/cesium/pull/13984)
 - Added support for the `3DTILES_content_conditional` extension. [#12977](https://github.com/CesiumGS/cesium/pull/12977)
+- Added experimental `ModelInstanceCollection` for drawing many copies of a glTF model with GPU instancing. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
 
 #### Fixes :wrench:
 
 - Fixed `MVTDataProvider` polygons with holes being draped with the holes of other polygons, which drew spurious wedges and bands over terrain. [#14201](https://github.com/CesiumGS/cesium/pull/14201)
 - Fixed `Scene.pickPosition` re-executing stale rendering commands with `Scene.pickTranslucentDepth` enabled, which could cause errors when those commands used destroyed resources. [#13979](https://github.com/CesiumGS/cesium/pull/13979)
+- Fixed instanced models being clipped or culled when their instances are rotated, because their bounding volume ignored instance rotation and scale. [#13915](https://github.com/CesiumGS/cesium/pull/13915)
 - Fixed 3D Tiles replacement refinement so that empty tiles no longer block a parent tile from refining. This was previously limited to vector tilesets. [#12683](https://github.com/CesiumGS/cesium/issues/12683)
 - Fixed camera controllers continuing to move with leftover inertia after being re-enabled, and `HybridScreenSpacePanCameraController.enabled` not enabling or disabling the map and elevator controllers it switches between. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `ScreenSpaceZoomCameraController.usePointerPosition` having no effect and zooming in the wrong direction when nothing is picked near the ellipsoid surface. Fixed `ScreenSpaceTiltOrbitCameraController` misbehaving with damping enabled when `orbitMagnitude` or `tiltMagnitude` is negative; negative values now reverse the orbit or tilt direction. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
 - Fixed `ScreenSpaceZoomCameraController.minimumZoomDistance` not limiting zoom; the camera, including its momentum, now slows to a stop at that distance from the zoom target. [#14036](https://github.com/CesiumGS/cesium/pull/14036)
+- Fixed polylines thinning toward sharp corners, and thinning or disappearing next to a segment that is seen end-on, such as a vertical segment from above. [#5231](https://github.com/CesiumGS/cesium/issues/5231)
 - Fixed `EXT_structural_metadata` property tables not being available to custom shaders when a property's buffer view is longer than `count × elementSize`. The trailing bytes are now ignored with a warning, matching the CPU reader. [#14006](https://github.com/CesiumGS/cesium/pull/14006)
 - Fixed `SampledProperty` and `SampledPositionProperty` returning data from an earlier sample when forward extrapolation is `ExtrapolationType.HOLD` and the property has derivatives. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
 - Fixed draped vectors flickering on terrain tiles as they first appear, such as when zooming over a vector tileset. [#14209](https://github.com/CesiumGS/cesium/pull/14209)
-- Fixed polylines thinning toward sharp corners, and thinning or disappearing next to a segment that is seen end-on, such as a vertical segment from above. [#5231](https://github.com/CesiumGS/cesium/issues/5231)
+- Fixed processing of CZML position lists to properly use `referenceFrame` when present. [#14153](https://github.com/CesiumGS/cesium/issues/14153)
+- Fixed textures on large ground primitives, such as KML `GroundOverlay`s, being misaligned in 3D by up to tens of kilometers. [#12943](https://github.com/CesiumGS/cesium/issues/12943)
 
 ## 1.148.1 - 2026-12-02
 

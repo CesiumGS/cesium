@@ -648,6 +648,20 @@ function intervalFromString(intervalString) {
   return TimeInterval.fromIso8601(iso8601Scratch);
 }
 
+function combineIntervals(interval, constrainedInterval) {
+  if (!defined(constrainedInterval)) {
+    return interval;
+  }
+  if (!defined(interval)) {
+    return constrainedInterval;
+  }
+  return TimeInterval.intersect(
+    interval,
+    constrainedInterval,
+    scratchTimeInterval,
+  );
+}
+
 function wrapPropertyInInfiniteInterval(property) {
   const interval = Iso8601.MAXIMUM_INTERVAL.clone();
   interval.data = property;
@@ -677,18 +691,10 @@ function processProperty(
   sourceUri,
   entityCollection,
 ) {
-  let combinedInterval = intervalFromString(packetData.interval);
-  if (defined(constrainedInterval)) {
-    if (defined(combinedInterval)) {
-      combinedInterval = TimeInterval.intersect(
-        combinedInterval,
-        constrainedInterval,
-        scratchTimeInterval,
-      );
-    } else {
-      combinedInterval = constrainedInterval;
-    }
-  }
+  let combinedInterval = combineIntervals(
+    intervalFromString(packetData.interval),
+    constrainedInterval,
+  );
 
   let packedLength;
   let unwrappedInterval;
@@ -918,18 +924,10 @@ function processPositionProperty(
   sourceUri,
   entityCollection,
 ) {
-  let combinedInterval = intervalFromString(packetData.interval);
-  if (defined(constrainedInterval)) {
-    if (defined(combinedInterval)) {
-      combinedInterval = TimeInterval.intersect(
-        combinedInterval,
-        constrainedInterval,
-        scratchTimeInterval,
-      );
-    } else {
-      combinedInterval = constrainedInterval;
-    }
-  }
+  let combinedInterval = combineIntervals(
+    intervalFromString(packetData.interval),
+    constrainedInterval,
+  );
 
   const numberOfDerivatives = defined(packetData.cartesianVelocity) ? 1 : 0;
   const packedLength = Cartesian3.packedLength * (numberOfDerivatives + 1);
@@ -1170,7 +1168,7 @@ function processShapePacketData(
       object,
       propertyName,
       packetData.references,
-      packetData.interval,
+      intervalFromString(packetData.interval),
       entityCollection,
       PropertyArray,
       CompositeProperty,
@@ -1205,18 +1203,10 @@ function processMaterialProperty(
   sourceUri,
   entityCollection,
 ) {
-  let combinedInterval = intervalFromString(packetData.interval);
-  if (defined(constrainedInterval)) {
-    if (defined(combinedInterval)) {
-      combinedInterval = TimeInterval.intersect(
-        combinedInterval,
-        constrainedInterval,
-        scratchTimeInterval,
-      );
-    } else {
-      combinedInterval = constrainedInterval;
-    }
-  }
+  const combinedInterval = combineIntervals(
+    intervalFromString(packetData.interval),
+    constrainedInterval,
+  );
 
   let property = object[propertyName];
   let existingMaterial;
@@ -1722,24 +1712,48 @@ function processReferencesArrayPacketData(
     return createReferenceProperty(entityCollection, reference);
   });
 
+  processPropertyArray(
+    object,
+    propertyName,
+    properties,
+    interval,
+    PropertyArrayType,
+    CompositePropertyArrayType,
+  );
+}
+
+function processPropertyArray(
+  object,
+  propertyName,
+  properties,
+  interval,
+  PropertyArrayType,
+  CompositePropertyArrayType,
+  referenceFrame,
+) {
+  const propertyArray = defined(referenceFrame)
+    ? new PropertyArrayType(properties, referenceFrame)
+    : new PropertyArrayType(properties);
+
   if (defined(interval)) {
-    interval = intervalFromString(interval);
     let property = object[propertyName];
     if (!(property instanceof CompositePropertyArrayType)) {
       // If the property was not already a CompositeProperty,
       // create a CompositeProperty but preserve the existing data.
 
       // Create the composite and add the old property, wrapped in an infinite interval.
-      const composite = new CompositePropertyArrayType();
+      const composite = defined(referenceFrame)
+        ? new CompositePropertyArrayType(referenceFrame)
+        : new CompositePropertyArrayType();
       composite.intervals.addInterval(wrapPropertyInInfiniteInterval(property));
 
       object[propertyName] = property = composite;
     }
 
-    interval.data = new PropertyArrayType(properties);
+    interval.data = propertyArray;
     property.intervals.addInterval(interval);
   } else {
-    object[propertyName] = new PropertyArrayType(properties);
+    object[propertyName] = propertyArray;
   }
 }
 
@@ -1755,7 +1769,7 @@ function processArrayPacketData(
       object,
       propertyName,
       references,
-      packetData.interval,
+      intervalFromString(packetData.interval),
       entityCollection,
       PropertyArray,
       CompositeProperty,
@@ -1798,41 +1812,64 @@ function processPositionArrayPacketData(
   packetData,
   entityCollection,
 ) {
+  const interval = intervalFromString(packetData.interval);
+  const hasInterval =
+    defined(interval) && !interval.equals(Iso8601.MAXIMUM_INTERVAL);
+  if (packetData.delete === true) {
+    // If deleting this property for all time, we can simply set to undefined and return.
+    if (!hasInterval) {
+      object[propertyName] = undefined;
+      return;
+    }
+
+    // Deleting depends on the type of property we have.
+    return removePositionPropertyData(object[propertyName], interval);
+  }
+
   const references = packetData.references;
   if (defined(references)) {
     processReferencesArrayPacketData(
       object,
       propertyName,
       references,
-      packetData.interval,
+      interval,
       entityCollection,
       PositionPropertyArray,
       CompositePositionProperty,
     );
   } else {
+    let positions;
+    let referenceFrame;
     if (defined(packetData.cartesian)) {
-      packetData.array = Cartesian3.unpackArray(packetData.cartesian);
+      positions = Cartesian3.unpackArray(packetData.cartesian);
+      if (defined(packetData.referenceFrame)) {
+        referenceFrame = ReferenceFrame[packetData.referenceFrame];
+      }
+      referenceFrame = referenceFrame ?? ReferenceFrame.FIXED;
     } else if (defined(packetData.cartographicRadians)) {
-      packetData.array = Cartesian3.fromRadiansArrayHeights(
+      positions = Cartesian3.fromRadiansArrayHeights(
         packetData.cartographicRadians,
         Ellipsoid.default,
       );
     } else if (defined(packetData.cartographicDegrees)) {
-      packetData.array = Cartesian3.fromDegreesArrayHeights(
+      positions = Cartesian3.fromDegreesArrayHeights(
         packetData.cartographicDegrees,
         Ellipsoid.default,
       );
     }
 
-    if (defined(packetData.array)) {
-      processPacketData(
-        Array,
+    if (defined(positions)) {
+      const properties = positions.map(function (position) {
+        return new ConstantPositionProperty(position, referenceFrame);
+      });
+      processPropertyArray(
         object,
         propertyName,
-        packetData,
-        undefined,
-        undefined,
-        entityCollection,
+        properties,
+        hasInterval ? interval : undefined,
+        PositionPropertyArray,
+        CompositePositionProperty,
+        referenceFrame,
       );
     }
   }
@@ -1893,7 +1930,7 @@ function processPositionArrayOfArraysPacketData(
         tempObj,
         "positions",
         referenceArray,
-        packetData.interval,
+        intervalFromString(packetData.interval),
         entityCollection,
         PositionPropertyArray,
         CompositePositionProperty,
@@ -3455,18 +3492,10 @@ function processNodeTransformations(
   sourceUri,
   entityCollection,
 ) {
-  let combinedInterval = intervalFromString(nodeTransformationsData.interval);
-  if (defined(constrainedInterval)) {
-    if (defined(combinedInterval)) {
-      combinedInterval = TimeInterval.intersect(
-        combinedInterval,
-        constrainedInterval,
-        scratchTimeInterval,
-      );
-    } else {
-      combinedInterval = constrainedInterval;
-    }
-  }
+  const combinedInterval = combineIntervals(
+    intervalFromString(nodeTransformationsData.interval),
+    constrainedInterval,
+  );
 
   let nodeTransformations = model.nodeTransformations;
   const nodeNames = Object.keys(nodeTransformationsData);
@@ -3532,18 +3561,10 @@ function processArticulations(
   sourceUri,
   entityCollection,
 ) {
-  let combinedInterval = intervalFromString(articulationsData.interval);
-  if (defined(constrainedInterval)) {
-    if (defined(combinedInterval)) {
-      combinedInterval = TimeInterval.intersect(
-        combinedInterval,
-        constrainedInterval,
-        scratchTimeInterval,
-      );
-    } else {
-      combinedInterval = constrainedInterval;
-    }
-  }
+  const combinedInterval = combineIntervals(
+    intervalFromString(articulationsData.interval),
+    constrainedInterval,
+  );
 
   let articulations = model.articulations;
   const keys = Object.keys(articulationsData);
