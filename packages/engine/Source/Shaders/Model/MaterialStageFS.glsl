@@ -81,7 +81,7 @@ NormalInfo getNormalInfo(ProcessedAttributes attributes)
     #endif
 
     #ifdef HAS_DOUBLE_SIDED_MATERIAL
-        if (czm_backFacing()) {
+        if (czm_backFacing() != u_modelWindingReversed) {
             tangent *= -1.0;
             bitangent *= -1.0;
             normal *= -1.0;
@@ -174,7 +174,7 @@ vec3 computeNormal(ProcessedAttributes attributes)
     #endif
 
     #ifdef HAS_DOUBLE_SIDED_MATERIAL
-        if (czm_backFacing()) {
+        if (czm_backFacing() != u_modelWindingReversed) {
             normal = -normal;
         }
     #endif
