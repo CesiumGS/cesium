@@ -75,7 +75,7 @@ PointCloudStylingPipelineStage.process = function (
     ? structuralMetadata.propertyAttributes
     : undefined;
   const hasPropertyAttributes =
-    defined(propertyAttributes) && defined(propertyAttributes[0]);
+    defined(propertyAttributes) && propertyAttributes.length > 0;
 
   const hasFeatureTable =
     defined(model.featureTableId) &&
