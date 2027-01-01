@@ -103,7 +103,7 @@ SceneMode2DPipelineStage.process = function (
     model._modelResources.push(buffer2D);
 
     // Unload the typed array. This is just a pointer to the array in
-    // the vertex buffer loader, so if the typed array is shared by
+    // the vertex data loader, so if the typed array is shared by
     // multiple primitives (i.e. multiple instances of the same mesh),
     // this will not affect the other primitives.
     positionAttribute.typedArray = undefined;

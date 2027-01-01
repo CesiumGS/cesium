@@ -274,6 +274,7 @@ class GltfLoader extends ResourceLoader {
     this._texturesPromises = [];
     this._textureCallbacks = [];
     this._bufferViewLoaders = [];
+    this._dataLoaders = [];
     this._geometryLoaders = [];
     this._geometryCallbacks = [];
     this._structuralMetadataLoader = undefined;
@@ -708,60 +709,61 @@ function gatherPostProcessBuffers(loader, primitiveLoadPlan) {
   }
 }
 
-function getVertexBufferLoader(
+function getVertexDataLoader(
   loader,
   accessorId,
   semantic,
   primitive,
   draco,
   spzExtension,
-  loadBuffer,
-  loadTypedArray,
-  frameState,
 ) {
   const gltf = loader.gltfJson;
   const accessor = gltf.accessors[accessorId];
   const bufferViewId = accessor.bufferView;
 
-  const vertexBufferLoader = ResourceCache.getVertexBufferLoader({
+  const vertexDataLoader = ResourceCache.getVertexDataLoader({
     gltf: gltf,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
     bufferViewId: bufferViewId,
     primitive: primitive,
     draco: draco,
     spz: spzExtension,
     attributeSemantic: semantic,
     accessorId: accessorId,
+  });
+
+  return vertexDataLoader;
+}
+
+function getVertexBufferLoader(loader, vertexDataLoader, frameState) {
+  const vertexBufferLoader = ResourceCache.getVertexBufferLoader({
+    vertexDataLoader: vertexDataLoader,
+    frameState: frameState,
     asynchronous: loader._asynchronous,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
   });
 
   return vertexBufferLoader;
 }
 
-function getIndexBufferLoader(
-  loader,
-  accessorId,
-  primitive,
-  draco,
-  loadBuffer,
-  loadTypedArray,
-  frameState,
-) {
-  const indexBufferLoader = ResourceCache.getIndexBufferLoader({
+function getIndexDataLoader(loader, accessorId, primitive, draco) {
+  const indexDataLoader = ResourceCache.getIndexDataLoader({
     gltf: loader.gltfJson,
     accessorId: accessorId,
     gltfResource: loader._gltfResource,
     baseResource: loader._baseResource,
-    frameState: frameState,
     primitive: primitive,
     draco: draco,
+  });
+
+  return indexDataLoader;
+}
+
+function getIndexBufferLoader(loader, indexDataLoader, frameState) {
+  const indexBufferLoader = ResourceCache.getIndexBufferLoader({
+    indexDataLoader: indexDataLoader,
+    frameState: frameState,
     asynchronous: loader._asynchronous,
-    loadBuffer: loadBuffer,
-    loadTypedArray: loadTypedArray,
   });
 
   return indexBufferLoader;
@@ -1154,43 +1156,13 @@ function isClassificationAttribute(attributeSemantic) {
   return isPositionAttribute || isFeatureIdAttribute || isTexcoordAttribute;
 }
 
-function finalizeDracoAttribute(
-  attribute,
-  vertexBufferLoader,
-  loadBuffer,
-  loadTypedArray,
-) {
-  // The accessor's byteOffset and byteStride should be ignored for draco.
-  // Each attribute is tightly packed in its own buffer after decode.
-  attribute.byteOffset = 0;
-  attribute.byteStride = undefined;
-  attribute.quantization = vertexBufferLoader.quantization;
-
-  if (loadBuffer) {
-    attribute.buffer = vertexBufferLoader.buffer;
-  }
-
-  if (loadTypedArray) {
-    attribute.typedArray = vertexBufferLoader.typedArray;
-  }
+function finalizeDracoAttribute(attribute, vertexDataLoader) {
+  attribute.quantization = vertexDataLoader.quantization;
+  attribute.typedArray = vertexDataLoader.typedArray;
 }
 
-function finalizeSpzAttribute(
-  attribute,
-  vertexBufferLoader,
-  loadBuffer,
-  loadTypedArray,
-) {
-  attribute.byteOffset = 0;
-  attribute.byteStride = undefined;
-
-  if (loadBuffer) {
-    attribute.buffer = vertexBufferLoader.buffer;
-  }
-
-  if (loadTypedArray) {
-    attribute.typedArray = vertexBufferLoader.typedArray;
-  }
+function finalizeSpzAttribute(attribute, vertexDataLoader) {
+  attribute.typedArray = vertexDataLoader.typedArray;
 
   if (attribute.semantic === VertexAttributeSemantic.POSITION) {
     const findMinMaxXY = (flatArray) => {
@@ -1228,29 +1200,22 @@ function finalizeAttribute(
   gltf,
   accessor,
   attribute,
-  vertexBufferLoader,
+  vertexDataLoader,
   loadBuffer,
-  loadTypedArray,
 ) {
-  if (loadBuffer) {
-    attribute.buffer = vertexBufferLoader.buffer;
-  }
+  const bufferViewTypedArray = vertexDataLoader.typedArray;
+  attribute.typedArray = getPackedTypedArray(
+    gltf,
+    accessor,
+    bufferViewTypedArray,
+  );
 
-  if (loadTypedArray) {
-    const bufferViewTypedArray = vertexBufferLoader.typedArray;
-    attribute.typedArray = getPackedTypedArray(
-      gltf,
-      accessor,
-      bufferViewTypedArray,
-    );
-
-    if (!loadBuffer) {
-      // If the buffer isn't loaded, then the accessor's byteOffset and
-      // byteStride should be ignored, since values are only available in a
-      // tightly packed typed array
-      attribute.byteOffset = 0;
-      attribute.byteStride = undefined;
-    }
+  if (!loadBuffer) {
+    // If the buffer isn't loaded, then the accessor's byteOffset and
+    // byteStride should be ignored, since values are only available in a
+    // tightly packed typed array
+    attribute.byteOffset = 0;
+    attribute.byteStride = undefined;
   }
 }
 
@@ -1298,56 +1263,75 @@ function loadAttribute(
     return attribute;
   }
 
-  const vertexBufferLoader = getVertexBufferLoader(
+  const isDraco =
+    defined(draco) &&
+    defined(draco.attributes) &&
+    defined(draco.attributes[gltfSemantic]);
+  const isSpz = defined(effectiveSpz);
+
+  if (isDraco || isSpz) {
+    // The accessor's byteOffset and byteStride should be ignored for Draco
+    // and SPZ. Each attribute is tightly packed in its own buffer after decode.
+    attribute.byteOffset = 0;
+    attribute.byteStride = undefined;
+  }
+
+  const vertexDataLoader = getVertexDataLoader(
     loader,
     accessorId,
     gltfSemantic,
     primitive,
     draco,
     effectiveSpz,
-    loadBuffer,
-    loadTypedArray,
-    frameState,
   );
 
-  const index = loader._geometryLoaders.length;
-  loader._geometryLoaders.push(vertexBufferLoader);
-  const promise = vertexBufferLoader.load();
-  loader._loaderPromises.push(promise);
+  if (loadBuffer) {
+    const vertexBufferLoader = getVertexBufferLoader(
+      loader,
+      vertexDataLoader,
+      frameState,
+    );
 
-  // This can only execute once vertexBufferLoader.process() has run and returns true
-  // Save this finish callback by the loader index so it can be called
-  // in process().
-  loader._geometryCallbacks[index] = () => {
-    if (
-      defined(draco) &&
-      defined(draco.attributes) &&
-      defined(draco.attributes[gltfSemantic])
-    ) {
-      finalizeDracoAttribute(
-        attribute,
-        vertexBufferLoader,
-        loadBuffer,
-        loadTypedArray,
-      );
-    } else if (defined(effectiveSpz)) {
-      finalizeSpzAttribute(
-        attribute,
-        vertexBufferLoader,
-        loadBuffer,
-        loadTypedArray,
-      );
-    } else {
-      finalizeAttribute(
-        gltf,
-        accessor,
-        attribute,
-        vertexBufferLoader,
-        loadBuffer,
-        loadTypedArray,
-      );
-    }
-  };
+    const index = loader._geometryLoaders.length;
+    loader._geometryLoaders.push(vertexBufferLoader);
+
+    // This can only execute once vertexBufferLoader.process() has run and returns true
+    // Save this finish callback by the loader index so it can be called
+    // in process().
+    loader._geometryCallbacks[index] = () => {
+      attribute.buffer = vertexBufferLoader.buffer;
+      if (isDraco) {
+        attribute.quantization = vertexBufferLoader.quantization;
+      }
+    };
+  }
+
+  if (loadTypedArray) {
+    loader._dataLoaders.push(vertexDataLoader);
+    const promise = vertexDataLoader.load().then(() => {
+      if (loader.isDestroyed() || vertexDataLoader.isDestroyed()) {
+        return;
+      }
+
+      if (isDraco) {
+        finalizeDracoAttribute(attribute, vertexDataLoader);
+      } else if (isSpz) {
+        finalizeSpzAttribute(attribute, vertexDataLoader);
+      } else {
+        finalizeAttribute(
+          gltf,
+          accessor,
+          attribute,
+          vertexDataLoader,
+          loadBuffer,
+        );
+      }
+    });
+    loader._loaderPromises.push(promise);
+  } else {
+    // The vertex buffer loader holds its own reference to the data loader
+    ResourceCache.unload(vertexDataLoader);
+  }
 
   return attribute;
 }
@@ -1487,6 +1471,16 @@ function loadInstancedAttribute(
   );
 }
 
+async function loadIndicesTypedArray(loader, indices, indexDataLoader) {
+  await indexDataLoader.load();
+  if (loader.isDestroyed() || indexDataLoader.isDestroyed()) {
+    return;
+  }
+
+  indices.indexDatatype = indexDataLoader.indexDatatype;
+  indices.typedArray = indexDataLoader.typedArray;
+}
+
 function loadIndices(
   loader,
   accessorId,
@@ -1539,28 +1533,39 @@ function loadIndices(
   const loadBuffer = needsPostProcessing ? false : outputBuffer;
   const loadTypedArray = needsPostProcessing ? true : outputTypedArray;
 
-  const indexBufferLoader = getIndexBufferLoader(
+  const indexDataLoader = getIndexDataLoader(
     loader,
     accessorId,
     primitive,
     draco,
-    loadBuffer,
-    loadTypedArray,
-    frameState,
   );
 
-  const index = loader._geometryLoaders.length;
-  loader._geometryLoaders.push(indexBufferLoader);
-  const promise = indexBufferLoader.load();
-  loader._loaderPromises.push(promise);
-  // This can only execute once indexBufferLoader.process() has run and returns true
-  // Save this finish callback by the loader index so it can be called
-  // in process().
-  loader._geometryCallbacks[index] = () => {
-    indices.indexDatatype = indexBufferLoader.indexDatatype;
-    indices.buffer = indexBufferLoader.buffer;
-    indices.typedArray = indexBufferLoader.typedArray;
-  };
+  if (loadBuffer) {
+    const indexBufferLoader = getIndexBufferLoader(
+      loader,
+      indexDataLoader,
+      frameState,
+    );
+
+    const index = loader._geometryLoaders.length;
+    loader._geometryLoaders.push(indexBufferLoader);
+    // This can only execute once indexBufferLoader.process() has run and returns true
+    // Save this finish callback by the loader index so it can be called
+    // in process().
+    loader._geometryCallbacks[index] = () => {
+      indices.indexDatatype = indexBufferLoader.indexDatatype;
+      indices.buffer = indexBufferLoader.buffer;
+    };
+  }
+
+  if (loadTypedArray) {
+    loader._dataLoaders.push(indexDataLoader);
+    const promise = loadIndicesTypedArray(loader, indices, indexDataLoader);
+    loader._loaderPromises.push(promise);
+  } else {
+    // The index buffer loader holds its own reference to the data loader
+    ResourceCache.unload(indexDataLoader);
+  }
 
   const indicesPlan = new PrimitiveLoadPlan.IndicesLoadPlan(indices);
   indicesPlan.loadBuffer = outputBuffer;
@@ -3332,6 +3337,14 @@ function unloadBufferViewLoaders(loader) {
       ResourceCache.unload(bufferViewLoaders[i]);
   }
   loader._bufferViewLoaders.length = 0;
+
+  const dataLoaders = loader._dataLoaders;
+  for (let i = 0; i < dataLoaders.length; ++i) {
+    if (!dataLoaders[i].isDestroyed()) {
+      ResourceCache.unload(dataLoaders[i]);
+    }
+  }
+  loader._dataLoaders.length = 0;
 }
 
 function unloadGeometry(loader) {

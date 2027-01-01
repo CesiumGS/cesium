@@ -61,6 +61,9 @@ function ModelStatistics() {
   // This is to prevent double-counting cached assets.
   this._bufferIdSet = {};
 
+  // A weak set, so the statistics don't keep released CPU memory alive.
+  this._arrayBufferSet = new WeakSet();
+
   /**
    * The mapping from `texture.id` strings to the byte length of the
    * respective texture
@@ -118,8 +121,30 @@ ModelStatistics.prototype.clear = function () {
   this.propertyTablesByteLength = 0;
 
   this._bufferIdSet = {};
+  this._arrayBufferSet = new WeakSet();
   this._textureIdByteLengths = {};
   this._batchTextureIdMap.removeAll();
+};
+
+/**
+ * Counts the memory of the allocation that holds a typed array on the CPU.
+ * Typed arrays may be views into a larger allocation, or share one, so each
+ * allocation is counted once.
+ *
+ * @param {TypedArray} typedArray The typed array associated with the model.
+ *
+ * @private
+ */
+ModelStatistics.prototype.addTypedArray = function (typedArray) {
+  //>>includeStart('debug', pragmas.debug);
+  Check.typeOf.object("typedArray", typedArray);
+  //>>includeEnd('debug');
+
+  const arrayBuffer = typedArray.buffer;
+  if (!this._arrayBufferSet.has(arrayBuffer)) {
+    this.geometryByteLength += arrayBuffer.byteLength;
+    this._arrayBufferSet.add(arrayBuffer);
+  }
 };
 
 /**
