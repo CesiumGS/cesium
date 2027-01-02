@@ -231,6 +231,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for details on how to contribute to Cesiu
   - [Jos-Elliot Jeapes](https://github.com/appybara13)
 - [EBP Schweiz AG](https://ebp.global)
   - [Urs Honegger](https://github.com/uhon)
+- [Voltplot](https://voltplot.com)
+  - [Hannes Lipusch](https://github.com/hanneslipusch)
 
 ## [Individual CLA](Documentation/Contributors/CLAs/individual-contributor-license-agreement-v1.0.pdf)
 

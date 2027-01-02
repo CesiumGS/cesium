@@ -161,6 +161,16 @@ vec4 getPolylineWindowCoordinatesEC(vec4 positionEC, vec4 prevEC, vec4 nextEC, f
         vec2 v = leftWC;
         float sinAngle = abs(u.x * v.y - u.y * v.x);
         expandWidth = clamp(expandWidth / sinAngle, 0.0, width * 2.0);
+
+        // Cut the corner square where its miter passes 2 widths, or where a long segment meets a neighbor under a pixel away,
+        // such as a vertical segment seen from above. A clamped miter would narrow the whole segment.
+        float prevLength = distance(clippedPrevWC.xy, clippedPositionWC.xy);
+        float nextLength = distance(clippedNextWC.xy, clippedPositionWC.xy);
+        if (sinAngle < 0.25 || (min(prevLength, nextLength) < 1.0 && max(prevLength, nextLength) > width * czm_pixelRatio))
+        {
+            leftWC = thisSegmentLeftWC;
+            expandWidth = width * 0.5;
+        }
     }
 
     vec2 offset = leftWC * expandDirection * expandWidth * czm_pixelRatio;
