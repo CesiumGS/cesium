@@ -31,6 +31,7 @@ import {
   GlobeSurfaceShaderSet,
   GlobeSurfaceTileProvider,
   HeightReference,
+  ImageryLayer,
   ImageryLayerCollection,
   Model,
   QuadtreeTile,
@@ -198,6 +199,49 @@ describe(
               expect(tile.data.imagery.length).toEqual(0);
             },
           );
+        });
+
+        it("removing a layer as it becomes ready removes it from all tiles", async function () {
+          await updateUntilDone(scene.globe);
+
+          let resolveProvider;
+          const layer = ImageryLayer.fromProviderAsync(
+            new Promise((resolve) => {
+              resolveProvider = resolve;
+            }),
+          );
+          scene.imageryLayers.add(layer);
+          const layer2 = scene.imageryLayers.addImageryProvider(
+            await SingleTileImageryProvider.fromUrl("Data/Images/Green4x4.png"),
+          );
+
+          // Becoming ready adds TileImagery instances for the layer after those of layer2,
+          // so on each tile they are not next to the layer's placeholder.
+          const removed = new Promise((resolve) => {
+            layer.readyEvent.addEventListener(() => {
+              scene.imageryLayers.remove(layer);
+              resolve();
+            });
+          });
+          resolveProvider(
+            await SingleTileImageryProvider.fromUrl("Data/Images/Red16x16.png"),
+          );
+          await removed;
+
+          let tileCount = 0;
+          scene.globe._surface.forEachLoadedTile(function (tile) {
+            ++tileCount;
+            const imageryLayers = tile.data.imagery.map(
+              (tileImagery) =>
+                (tileImagery.readyImagery ?? tileImagery.loadingImagery)
+                  .imageryLayer,
+            );
+            expect(imageryLayers.includes(layer)).toBe(false);
+            expect(imageryLayers.includes(layer2)).toBe(true);
+          });
+          expect(tileCount).toBeGreaterThan(0);
+
+          await updateUntilDone(scene.globe);
         });
 
         it("adding a layer adds it to all tiles after update", async function () {
