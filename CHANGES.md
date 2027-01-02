@@ -7,6 +7,7 @@
 #### Fixes :wrench:
 
 - Fixed `HermitePolynomialApproximation.interpolateOrderZero` dropping higher-order terms from every component when one component, such as a constant one, has fewer nonzero divided differences. [#14161](https://github.com/CesiumGS/cesium/pull/14161)
+- Fixed `AttributeCompression.octEncodeInRange` returning (0, 0) for unit vectors just off (0, 0, -1), which `czm_octDecode` decodes as a zero vector. [#14017](https://github.com/CesiumGS/cesium/issues/14017)
 
 ### @cesium/engine
 
